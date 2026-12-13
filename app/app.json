@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "SwitchMonitor",
+    "slug": "switchmonitor",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0D1015",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.switchmonitor.app",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "O SwitchMonitor conversa com os agentes do PC e do Mac na sua rede local para trocar a entrada dos monitores.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0D1015",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

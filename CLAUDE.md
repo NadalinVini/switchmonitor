@@ -1,0 +1,42 @@
+# SwitchMonitor
+
+Troca a entrada de vídeo de dois monitores entre um **PC Windows** (jogos, DisplayPort) e um **Mac mini M4** (trabalho, HDMI) usando **DDC/CI** (VCP 0x60), sem KVM físico. Quem comanda é um **app de iPhone** (Expo/React Native) que fala, pela rede local, com um **agente** em cada computador.
+
+Leia antes de mexer:
+- [docs/descobertas.md](docs/descobertas.md): o que já foi testado no hardware real, com data e resultado. **Atualize sempre que rodar um teste novo.**
+- [docs/arquitetura.md](docs/arquitetura.md): componentes, decisões e a API HTTP do agente (contrato entre app e agentes).
+- [reports/Troca de entrada de monitores via DDC.md](reports/Troca%20de%20entrada%20de%20monitores%20via%20DDC.md): pesquisa de viabilidade (fontes, riscos por fabricante, Mac/Windows).
+
+## Hardware
+
+| Item | Detalhe |
+|---|---|
+| PC | Windows 11, NVIDIA RTX 5070 Ti, IP fixo esperado na LAN (hoje 192.168.1.27) |
+| Mac | Mac mini M4 (DDC pelo HDMI ainda não testado) |
+| Monitor 1 | Alienware AW2518HF: DP1 = 0x0F (PC), HDMI1 = 0x11 (Mac), HDMI2 = 0x12 |
+| Monitor 2 | Dell P2419H: DP = 0x0F (PC, cabo DP ainda não chegou), HDMI = 0x11 (Mac) |
+
+## Estrutura
+
+```
+agent/windows/   agente .NET (Dxva2 + API HTTP) que roda no PC
+app/             app Expo (iPhone) — cadastro de computadores, monitores e botão de troca
+scripts/         ddc-probe.ps1: lê/grava VCP 0x60 direto, para testes manuais
+docs/            conhecimento do projeto (descobertas, arquitetura)
+reports/, research_notes/   pesquisa inicial
+```
+
+## Comandos
+
+- Testar DDC à mão no PC: `powershell -ExecutionPolicy Bypass -File .\scripts\ddc-probe.ps1` (só leitura); `-Index 0 -SetInput 0x11` grava.
+- Agente do PC: `dotnet run --project agent/windows` (porta 7480; token em `%APPDATA%\SwitchMonitor\agent.json`).
+- App: `cd app; npx expo start` (iPhone: Expo Go na mesma rede). Versão web para testar aqui: `scripts\app-web.cmd` (porta 8081; também é a config `app-web` em `.claude/launch.json` para o navegador embutido, em tamanho de iPhone). Detalhes em [app/README.md](app/README.md).
+- Antes de concluir mudanças no app: `cd app; npx tsc --noEmit`. Use `npx expo install` para dependências (ver `app/AGENTS.md`); o plugin oficial do Expo para o Claude está habilitado em `app/.claude/settings.json`.
+- Node.js e .NET foram instalados via winget: se `node`/`dotnet` não forem achados no shell, recarregue o PATH (`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`).
+
+## Regras do projeto
+
+- Nunca decida a lógica por "ler a entrada atual e alternar": envie códigos explícitos por monitor. Leitura de 0x60 em Dell volta em 2 bytes (0x0F0F); use o byte baixo.
+- Trocar a entrada de um monitor tira a tela do usuário: só faça isso em teste com autorização dele.
+- O PC é o executor principal (comprovado: ele troca o AW2518HF para o Mac e traz de volta pela DP inativa). O Mac é executor secundário.
+- Documentação e textos do app em português do Brasil.

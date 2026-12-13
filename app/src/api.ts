@@ -1,0 +1,46 @@
+import type { AgentHealth, AgentMonitor, Computer, SwitchResult } from './types';
+
+export class AgentError extends Error {}
+
+function baseUrl(computer: Computer): string {
+  return computer.agentUrl.trim().replace(/\/+$/, '');
+}
+
+async function request<T>(computer: Computer, path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<T> {
+  if (!computer.agentUrl.trim()) throw new AgentError(`${computer.name}: sem agente configurado`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(baseUrl(computer) + path, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Switch-Token': computer.token.trim(),
+        ...(init.headers ?? {}),
+      },
+    });
+    if (res.status === 401) throw new AgentError(`${computer.name}: token inválido`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new AgentError(`${computer.name}: ${body?.error ?? `HTTP ${res.status}`}`);
+    }
+    return (await res.json()) as T;
+  } catch (e) {
+    if (e instanceof AgentError) throw e;
+    if (e instanceof Error && e.name === 'AbortError') throw new AgentError(`${computer.name}: sem resposta (tempo esgotado)`);
+    throw new AgentError(`${computer.name}: não foi possível conectar`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const agent = {
+  health: (c: Computer) => request<AgentHealth>(c, '/health'),
+  monitors: (c: Computer) => request<AgentMonitor[]>(c, '/monitors', {}, 15000),
+  setInput: (c: Computer, monitorId: string, input: number) =>
+    request<SwitchResult>(c, `/monitors/${encodeURIComponent(monitorId)}/input`, {
+      method: 'POST',
+      body: JSON.stringify({ input }),
+    }, 12000),
+};

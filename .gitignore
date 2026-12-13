@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.user
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Builds nativos gerados (Expo CNG)
+app/ios/
+app/android/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/
+
+# Segredos e config local
+.env
+.env.*
+agent.json
+.claude/settings.local.json
