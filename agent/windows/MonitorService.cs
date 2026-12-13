@@ -114,7 +114,12 @@ public sealed class MonitorService(ILogger<MonitorService> log)
             : $"{manufacturer}-{edid?.ProductCode ?? 0:X4}-{p.GdiDevice.Replace("\\\\.\\", "")}";
 
         var current = ReadInput(p.Handle);
-        var ddc = current is not null || Native.GetVCPFeatureAndVCPFeatureReply(p.Handle, 0x10, out _, out _, out _);
+        // Logo após uma troca, o monitor pode falhar nas leituras; se já respondeu DDC antes, continua "com DDC".
+        var ddc = current is not null
+                  || Native.GetVCPFeatureAndVCPFeatureReply(p.Handle, 0x10, out _, out _, out _)
+                  || (_capsCache.TryGetValue(id, out var known) && known.Length > 0);
+        log.LogDebug("  {Dev} {Model}: entrada={Input} ddc={Ddc} conexão={Conn}", p.GdiDevice, model, current, ddc,
+            t is null ? "?" : Native.OutputTechnologyName(t.OutputTechnology));
 
         int[] supported = [];
         if (ddc)
@@ -146,19 +151,31 @@ public sealed class MonitorService(ILogger<MonitorService> log)
             .Select(s => Convert.ToInt32(s, 16)).Distinct().ToArray();
     }
 
-    private static List<Physical> EnumeratePhysical()
+    private List<Physical> EnumeratePhysical()
     {
         var result = new List<Physical>();
-        Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (hMon, _, _, _) =>
+        var hmons = 0;
+        var ok = Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (hMon, _, _, _) =>
         {
+            hmons++;
             var info = new Native.MONITORINFOEX { cbSize = Marshal.SizeOf<Native.MONITORINFOEX>() };
-            Native.GetMonitorInfo(hMon, ref info);
-            if (!Native.GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out var n) || n == 0) return true;
+            var infoOk = Native.GetMonitorInfo(hMon, ref info);
+            if (!Native.GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out var n) || n == 0)
+            {
+                log.LogWarning("HMONITOR 0x{H:X} ({Dev}, info={InfoOk}): GetNumberOfPhysicalMonitors falhou n={N} erro=0x{Err:X}",
+                    hMon, info.szDevice, infoOk, n, Marshal.GetLastWin32Error());
+                return true;
+            }
             var arr = new Native.PHYSICAL_MONITOR[n];
-            if (!Native.GetPhysicalMonitorsFromHMONITOR(hMon, n, arr)) return true;
+            if (!Native.GetPhysicalMonitorsFromHMONITOR(hMon, n, arr))
+            {
+                log.LogWarning("HMONITOR 0x{H:X} ({Dev}): GetPhysicalMonitors falhou erro=0x{Err:X}", hMon, info.szDevice, Marshal.GetLastWin32Error());
+                return true;
+            }
             result.AddRange(arr.Select(a => new Physical(a.hPhysicalMonitor, info.szDevice, a.szPhysicalMonitorDescription)));
             return true;
         }, IntPtr.Zero);
+        log.LogDebug("Enumeração: EnumDisplayMonitors={Ok} hmonitors={HMons} físicos={Phys}", ok, hmons, result.Count);
         return result;
     }
 

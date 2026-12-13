@@ -9,6 +9,9 @@
     <AssemblyName>SwitchMonitor.Agent</AssemblyName>
     <Version>0.1.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- O repositório usa SHA-256 e o SourceLink só aceita hashes SHA-1; não precisamos dele. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
 </Project>

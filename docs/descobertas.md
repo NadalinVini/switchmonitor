@@ -33,7 +33,8 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - Agente (`agent/windows`) identificou o AW2518HF pela série do EDID (`ABC1234567XY`), conexão DisplayPort, entrada 15, entradas 15/17/18; a TV LG apareceu com `ddc: false`. Sem token → 401.
 - App (Expo web, 393×852) conectou ao agente por `http://192.168.1.27:7480`, descobriu o monitor e sugeriu PC = DP 1, Mac = HDMI 1. Tela principal mostra "PC — Na tela agora".
 - **Botão de troca pelo app (web) funcionou de ponta a ponta**: "Mac mini M4" → agente gravou 0x11 na 1ª tentativa → app mostrou "Mostrando Mac mini M4 (HDMI 1)", "ok via PC"; "PC" → 0x0F na 1ª tentativa → "Mostrando PC (DisplayPort 1)". Cerca de 10 s entre os dois comandos.
-- **Não testado ainda**: o app rodando no iPhone via Expo Go.
+- **iPhone (Expo Go) funcionou**: trocou para o Mac e voltou para o PC pelo celular. Expo Go 57+ exige a mesma conta Expo logada no PC (`npx expo login`) e no app.
+- Bug visto no iPhone: depois de voltar para o PC, o indicador do PC ficava apagado. Causa provável: a leitura feita ~1,5 s após trocar para a DP vinha vazia ou antiga, e o app sobrescrevia o estado. Correção: o app mostra o resultado da troca na hora e relê em 2,5 s e 6,5 s sem apagar o valor gravado; o agente mantém `ddc: true` para monitores que já responderam antes. Falta confirmar no iPhone.
 - Rede do PC está como **Pública**; o Windows já criou regras de entrada liberando `SwitchMonitor.Agent` e `Node.js` nesse perfil. Um executável publicado em outro caminho precisará de regra nova.
 
 ## Próximos testes (em ordem)

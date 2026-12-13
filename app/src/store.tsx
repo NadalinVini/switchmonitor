@@ -32,6 +32,8 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('useStore fora do StoreProvider');
@@ -56,6 +58,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [lastSwitch, setLastSwitch] = useState<Store['lastSwitch']>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const liveRef = useRef(live);
+  liveRef.current = live;
 
   useEffect(() => {
     loadState().then((s) => {
@@ -72,7 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const refreshLive = useCallback(async () => {
+  const refreshLive = useCallback(async (expected?: Record<string, number>) => {
     const { computers } = stateRef.current;
     const withAgent = computers.filter((c) => c.agentUrl.trim());
     setRefreshing(true);
@@ -94,6 +98,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         for (const m of r.monitors.filter((m) => m.ddc)) {
           (view[m.id] ??= []).push({ computerId: r.c.id, monitor: m });
         }
+      }
+      // Logo após uma troca o monitor ainda está mudando de entrada e a leitura DDC pode falhar.
+      // Para os monitores recém-trocados, uma leitura vazia não apaga o valor que acabamos de gravar.
+      for (const [id, input] of Object.entries(expected ?? {})) {
+        const fresh = view[id];
+        if (fresh?.some((s) => s.monitor.currentInput != null)) continue;
+        const previous = liveRef.current[id];
+        if (previous?.length) view[id] = previous.map((s) => ({ ...s, monitor: { ...s.monitor, currentInput: input } }));
       }
       setLive(view);
       setAgentErrors(errors);
@@ -139,6 +151,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!target) return;
       setSwitching(computerId);
       const outcomes: MonitorSwitchOutcome[] = [];
+      const expected: Record<string, number> = {};
       try {
         for (const m of monitors) {
           const input = m.inputs[computerId];
@@ -146,7 +159,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             outcomes.push({ monitorId: m.id, model: m.model, status: 'skip', message: `sem código de entrada para ${target.name}` });
             continue;
           }
-          const sightings = live[m.id] ?? [];
+          const sightings = liveRef.current[m.id] ?? [];
           // Executores: agentes que enxergam o monitor, na ordem do cadastro. Sem leitura recente, tenta todos.
           const executors = computers.filter(
             (c) => c.agentUrl.trim() && (sightings.length === 0 || sightings.some((x) => x.computerId === c.id)),
@@ -173,12 +186,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (!done) outcomes.push({ monitorId: m.id, model: m.model, status: 'fail', message: errors.join(' · ') });
         }
         setLastSwitch({ computerId, outcomes, at: Date.now() });
+
+        // Mostra já o resultado da troca (o agente aceitou o comando) e confirma lendo de novo depois:
+        // logo após mudar de entrada, o monitor pode responder a leitura DDC com falha ou valor antigo.
+        for (const o of outcomes) if (o.status === 'ok') expected[o.monitorId] = monitors.find((m) => m.id === o.monitorId)!.inputs[computerId]!;
+        setLive((prev) => {
+          const next = { ...prev };
+          for (const [id, input] of Object.entries(expected)) {
+            next[id] = (prev[id] ?? []).map((s) => ({ ...s, monitor: { ...s.monitor, currentInput: input } }));
+          }
+          return next;
+        });
       } finally {
         setSwitching(null);
       }
-      await refreshLive();
+      await sleep(2500);
+      await refreshLive(expected);
+      await sleep(4000);
+      await refreshLive(expected);
     },
-    [live, refreshLive],
+    [refreshLive],
   );
 
   const store = useMemo<Store>(
@@ -190,7 +217,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refreshing,
       switching,
       lastSwitch,
-      refreshLive,
+      // Embrulhado: usado direto em onPress, que passaria o evento como argumento.
+      refreshLive: () => refreshLive(),
       switchTo,
       upsertComputer: (c) => update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === c.id ? c : x)) })),
       addComputer: (kind) =>

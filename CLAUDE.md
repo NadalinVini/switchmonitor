@@ -29,7 +29,8 @@ reports/, research_notes/   pesquisa inicial
 ## Comandos
 
 - Testar DDC à mão no PC: `powershell -ExecutionPolicy Bypass -File .\scripts\ddc-probe.ps1` (só leitura); `-Index 0 -SetInput 0x11` grava.
-- Agente do PC: `dotnet run --project agent/windows` (porta 7480; token em `%APPDATA%\SwitchMonitor\agent.json`).
+- Agente do PC: `dotnet run --project agent/windows` (porta 7480; token em `%USERPROFILE%\.switchmonitor\agent.json`). Rode o agente no Terminal do usuário (`run_in_terminal`), não num shell do Claude: o app desktop do Claude virtualiza `%APPDATA%`/`%LOCALAPPDATA%`, e o que ele grava lá fica invisível para o usuário.
+- Build do agente: o repositório é **SHA-256**, por isso o SourceLink está desligado no `.csproj` (ele só aceita hashes SHA-1).
 - App: `cd app; npx expo start` (iPhone: Expo Go na mesma rede). Versão web para testar aqui: `scripts\app-web.cmd` (porta 8081; também é a config `app-web` em `.claude/launch.json` para o navegador embutido, em tamanho de iPhone). Detalhes em [app/README.md](app/README.md).
 - Antes de concluir mudanças no app: `cd app; npx tsc --noEmit`. Use `npx expo install` para dependências (ver `app/AGENTS.md`); o plugin oficial do Expo para o Claude está habilitado em `app/.claude/settings.json`.
 - Node.js e .NET foram instalados via winget: se `node`/`dotnet` não forem achados no shell, recarregue o PATH (`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`).
