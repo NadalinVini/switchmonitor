@@ -41,12 +41,12 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - Launcher (`SwitchMonitor.Agent.exe` sem argumentos) subiu o agente na 7480 e o Expo na 8081 sozinho (Metro pronto em ~4 s), abriu a janela com os dois QR codes na primeira execução e gravou o início automático em `HKCU\...\Run`. O token antigo foi mantido; `id` do agente foi criado.
 - Matar o launcher pelo processo encerrou o Expo junto (Job Object). Sem isso, o node ficava órfão segurando a 8081.
 - App web: abrir `http://localhost:8081/pair?...` pareou sem digitar nada. Com o app zerado, um único link criou o PC, o destino "Mac" e o AW2518HF já com PC = DP 1 e Mac = HDMI 1. Com o PC já cadastrado, o pareamento só atualizou o existente (casou pela URL).
-- **Ainda não testado no iPhone**: o QR pela câmera (Expo Go) e pelo scanner do app. Nenhuma troca de entrada foi feita neste teste.
 - Depois a janela passou a ter um QR code só (o scanner do app já lê o link `exp://`, então o segundo era redundante).
+- **iPhone pareou** escaneando o QR code único do launcher (usuário confirmou). Ainda não confirmados: leitura pelo scanner dentro do app e o QR de reserva `switchmonitor://` (Expo fora do ar).
 
 ## Próximos testes (em ordem)
 
-0. **Pareamento no iPhone**: Configurações → Avançado → Restaurar app; depois câmera do iPhone no QR code do launcher. Testar também o scanner (Computadores → Escanear QR code, mesmo QR) e uma troca ida e volta.
+0. **Scanner do app** (Computadores → Escanear QR code) no mesmo QR, e uma troca ida e volta depois do pareamento novo.
 
 1. **Mac mini M4 pelo HDMI** com `m1ddc` (`brew install m1ddc`): `display list`, `get input`, depois `set input 15` no AW2518HF e, com ele mostrando o PC, `set input 17`. Não gravar no P2419H antes do cabo DP chegar.
 2. **P2419H pelo PC** quando o cabo DP chegar: mesmo teste de ida e volta do AW2518HF.
