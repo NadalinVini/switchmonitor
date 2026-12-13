@@ -13,16 +13,17 @@ Setup de referência: PC Windows ligado aos monitores por DisplayPort, Mac mini 
 ## Status
 
 - ✅ Troca DP ⇄ HDMI do AW2518HF pelo PC, nos dois sentidos, inclusive com a DisplayPort fora da tela.
-- ✅ Agente Windows com API HTTP e token.
-- ✅ App (Expo) com cadastro de computadores/monitores e botão de troca, testado na versão web.
-- ⏳ App no iPhone (Expo Go), P2419H, agente do Mac (m1ddc).
+- ✅ Agente Windows com API HTTP e token, dentro de um launcher de bandeja que inicia com o Windows.
+- ✅ App (Expo) com botão de troca, testado no iPhone (Expo Go).
+- ✅ Pareamento por QR code, sem digitar IP nem token (testado na versão web).
+- ⏳ Pareamento por QR no iPhone, P2419H, launcher do Mac (m1ddc).
 
 Detalhes e evidências em [docs/descobertas.md](docs/descobertas.md).
 
 ## Como usar
 
-1. **Agente no PC** (.NET 10): `dotnet run --project agent/windows` — veja [agent/windows/README.md](agent/windows/README.md).
-2. **App** (Node.js + Expo Go no iPhone): `cd app; npm install; npx expo start` — veja [app/README.md](app/README.md).
+1. **Launcher no PC** (.NET 10): fica na bandeja, roda o agente e mostra um QR code de pareamento — veja [agent/windows/README.md](agent/windows/README.md).
+2. **App** (Node.js + Expo Go no iPhone): `cd app; npm install` uma vez; o launcher sobe o Expo e o QR code abre o app já pareado — veja [app/README.md](app/README.md).
 3. **Teste manual de DDC** sem app: `powershell -ExecutionPolicy Bypass -File .\scripts\ddc-probe.ps1`.
 
 Ative a opção **DDC/CI** no menu do monitor. Nem todo monitor aceita troca de entrada por DDC; a pesquisa de viabilidade está em [reports/](reports/Troca%20de%20entrada%20de%20monitores%20via%20DDC.md).

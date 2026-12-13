@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { Card, colors, Dot, Muted, SectionTitle } from '../ui';
 
 export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
-  const { state, live, agentErrors, refreshing, switching, lastSwitch, refreshLive, switchTo } = useStore();
+  const { state, live, agentErrors, refreshing, switching, lastFailure, refreshLive, switchTo } = useStore();
   const { computers, monitors } = state;
 
   useEffect(() => {
@@ -64,34 +64,28 @@ export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
         );
       })}
 
-      {lastSwitch && (
-        <Card>
-          <Text style={styles.cardTitle}>
-            Última troca: {computers.find((c) => c.id === lastSwitch.computerId)?.name ?? '?'}
-          </Text>
-          {lastSwitch.outcomes.map((o) => (
-            <View key={o.monitorId} style={styles.row}>
-              <Dot color={o.status === 'ok' ? colors.ok : o.status === 'skip' ? colors.warn : colors.danger} />
-              <Text style={styles.rowText}>
-                {o.model}:{' '}
-                {o.status === 'ok'
-                  ? `ok via ${o.via}${o.verified === false ? ' (leitura não confirmou)' : ''}`
-                  : o.message}
-              </Text>
-            </View>
+      {lastFailure && (
+        <Card style={{ borderColor: colors.danger }}>
+          <Text style={[styles.cardTitle, { color: colors.danger }]}>Não deu para trocar tudo para {lastFailure.computerName}</Text>
+          {lastFailure.messages.map((msg) => (
+            <Text key={msg} style={styles.rowText}>
+              {msg}
+            </Text>
           ))}
         </Card>
       )}
 
-      <SectionTitle>Monitores</SectionTitle>
-      {monitors.length === 0 && (
+      {computers.length === 0 && (
         <Card>
-          <Muted>Nenhum monitor cadastrado ainda.</Muted>
+          <Text style={styles.cardTitle}>Vamos começar</Text>
+          <Muted>Abra o SwitchMonitor no computador e escaneie o QR code que aparece na tela.</Muted>
           <Pressable onPress={onGoToSetup}>
-            <Text style={styles.link}>Configurar computadores e buscar monitores →</Text>
+            <Text style={styles.link}>Escanear QR code →</Text>
           </Pressable>
         </Card>
       )}
+
+      {monitors.length > 0 && <SectionTitle>Monitores</SectionTitle>}
       {monitors.map((m) => {
         const s = showing(m.id);
         const who = computers.find((c) => c.id === s.computerId)?.name;

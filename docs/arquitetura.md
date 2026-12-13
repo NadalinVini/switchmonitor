@@ -18,7 +18,27 @@
 | Agente do PC roda **na sessão do usuário** (inicia no logon), não como serviço do Windows | A API Dxva2 precisa dos monitores da área de trabalho; um serviço na sessão 0 não os enxerga. |
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante+modelo+instância) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
+| **Pareamento por QR code**: o launcher mostra endereço + token num QR; o app lê e se configura | Ninguém digita IP nem token. O token pode ser longo (24 caracteres) porque só a câmera o lê. |
+| O PC roda um **launcher de bandeja** (agente + QR + servidor do Expo) que inicia com o Windows | Instalação sem configuração: abrir uma vez e escanear. |
+| Ao parear o primeiro computador, o app cria sozinho o **"outro computador"** como destino sem launcher (PC → Mac, Mac → PC) | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
 | App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac mini M4 pode compilar um build standalone depois. |
+
+## Pareamento (QR code)
+
+O launcher gera dois links com os mesmos parâmetros:
+
+| Link | Quem lê |
+|---|---|
+| `exp://<ip>:8081/--/pair?<params>` | câmera do iPhone → abre o app no Expo Go e pareia |
+| `switchmonitor://pair?<params>` | botão "Escanear QR code" dentro do app |
+
+`<params>` = `v=1&id=<id do agente>&name=<nome>&os=windows&url=<http://ip:7480 codificado>&token=<token>`.
+
+O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
+1. testa `GET /monitors` com o token (se falhar, não salva nada);
+2. reaproveita o computador com o mesmo `id` de agente ou a mesma URL (parear de novo só atualiza endereço e token);
+3. cria o "outro computador" se ainda não houver destino sem agente;
+4. busca os monitores e sugere a entrada de cada computador (a entrada atual para quem enxerga o monitor; HDMI para Mac e DP para Windows nos demais).
 
 ## API do agente (v1)
 
@@ -26,8 +46,9 @@ Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem `X-Switch-Token
 
 ### `GET /health`
 ```json
-{ "name": "PC", "os": "windows", "hostname": "DESKTOP-XYZ", "version": "0.1.0" }
+{ "id": "05a0e2c1d6a9", "name": "PC", "os": "windows", "hostname": "DESKTOP-XYZ", "version": "0.2.0" }
 ```
+`id` é fixo por instalação (fica no `agent.json`).
 
 ### `GET /monitors`
 ```json
@@ -73,5 +94,7 @@ Corpo: `{ "inputs": [ { "monitorId": "...", "input": 17 }, ... ] }` → executa 
 ## Pendências conhecidas
 
 - Agente do Mac (m1ddc) — depende do teste no Mac mini M4.
-- Firewall do Windows: liberar a porta 7480 na rede privada (comando no README do agente).
+- Firewall do Windows: o Windows pergunta na primeira execução; regra manual no README do agente.
+- Launcher no Mac (mesmo fluxo de QR code) e instalador do launcher do Windows (hoje roda do build do repositório).
+- O QR do Expo Go depende do servidor do Expo rodando no PC; com build próprio do app basta o QR "Dentro do app".
 - Build standalone do app (sem Expo Go) exige Xcode no Mac mini e conta Apple; com conta gratuita o app expira em 7 dias.

@@ -1,85 +1,100 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { agent } from '../api';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../store';
 import type { Computer } from '../types';
-import { Button, Card, Chip, colors, Field, Muted, SectionTitle } from '../ui';
+import { Button, Card, Chip, colors, Dot, Muted, SectionTitle } from '../ui';
 
 function ComputerCard({ computer }: { computer: Computer }) {
-  const { upsertComputer, removeComputer } = useStore();
-  const [draft, setDraft] = useState(computer);
-  const [testing, setTesting] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(computer);
+  const { agentErrors, renameComputer, removeComputer } = useStore();
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(computer.name);
+  const hasAgent = !!computer.agentUrl.trim();
+  const error = agentErrors[computer.id];
 
-  const test = async () => {
-    setTesting(true);
-    setResult(null);
-    try {
-      const h = await agent.health(draft);
-      const monitors = await agent.monitors(draft);
-      const ddc = monitors.filter((m) => m.ddc);
-      setResult({
-        ok: true,
-        text: `Conectado a ${h.hostname} (${h.os}, agente ${h.version}). ${ddc.length} monitor(es) com DDC: ${ddc.map((m) => m.model).join(', ') || 'nenhum'}.`,
-      });
-    } catch (e) {
-      setResult({ ok: false, text: (e as Error).message });
-    } finally {
-      setTesting(false);
-    }
-  };
+  const status = !hasAgent
+    ? { color: colors.muted, text: 'Destino da troca (sem launcher). Outro computador pareado faz a troca.' }
+    : error === undefined
+      ? { color: colors.warn, text: 'Verificando…' }
+      : error
+        ? { color: colors.danger, text: error.replace(/^[^:]+: /, '') }
+        : { color: colors.ok, text: `Conectado · ${computer.agentUrl.replace(/^https?:\/\//, '')}` };
 
   return (
     <Card>
-      <Field label="Nome" value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} autoCapitalize="words" />
-      <Text style={styles.label}>Sistema</Text>
-      <View style={styles.chips}>
-        <Chip label="Windows" selected={draft.kind === 'windows'} onPress={() => setDraft({ ...draft, kind: 'windows' })} />
-        <Chip label="macOS" selected={draft.kind === 'mac'} onPress={() => setDraft({ ...draft, kind: 'mac' })} />
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.kind}>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Text>
+          {renaming ? (
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              autoFocus
+              onSubmitEditing={() => {
+                renameComputer(computer.id, name);
+                setRenaming(false);
+              }}
+              onBlur={() => {
+                renameComputer(computer.id, name);
+                setRenaming(false);
+              }}
+              style={styles.nameInput}
+              returnKeyType="done"
+            />
+          ) : (
+            <Text style={styles.name} onPress={() => setRenaming(true)}>
+              {computer.name}
+            </Text>
+          )}
+        </View>
       </View>
-      <Field
-        label="Endereço do agente (vazio = sem agente)"
-        value={draft.agentUrl}
-        onChangeText={(agentUrl) => setDraft({ ...draft, agentUrl })}
-        placeholder="http://192.168.1.27:7480"
-        keyboardType="url"
-      />
-      <Field
-        label="Token (aparece no console do agente)"
-        value={draft.token}
-        onChangeText={(token) => setDraft({ ...draft, token: token.toUpperCase() })}
-        placeholder="ABCD2345EFGH"
-        secureTextEntry={false}
-      />
-
-      {result && <Text style={[styles.result, { color: result.ok ? colors.ok : colors.danger }]}>{result.text}</Text>}
-
+      <View style={styles.row}>
+        <Dot color={status.color} />
+        <Text style={[styles.status, { color: hasAgent ? status.color : colors.muted }]}>{status.text}</Text>
+      </View>
       <View style={styles.actions}>
-        <Button title="Salvar" variant="primary" disabled={!dirty} onPress={() => upsertComputer(draft)} style={{ flex: 1 }} />
-        <Button title="Testar conexão" onPress={test} loading={testing} disabled={!draft.agentUrl.trim()} style={{ flex: 1 }} />
+        <Button title="Renomear" onPress={() => setRenaming(true)} style={{ flex: 1 }} />
+        <Button title="Remover" variant="danger" onPress={() => removeComputer(computer.id)} style={{ flex: 1 }} />
       </View>
-      <Button title="Remover computador" variant="danger" onPress={() => removeComputer(computer.id)} style={{ marginTop: 10 }} />
     </Card>
   );
 }
 
-export function ComputersScreen() {
-  const { state, addComputer } = useStore();
+export function ComputersScreen({ onScan }: { onScan: () => void }) {
+  const { state, addDestination, refreshLive } = useStore();
+  const paired = state.computers.filter((c) => c.agentUrl.trim());
+  const destinations = state.computers.filter((c) => !c.agentUrl.trim());
+
+  useEffect(() => {
+    if (paired.length) refreshLive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Computadores</Text>
-      <Muted>
-        Cada computador com agente instalado pode trocar a entrada dos monitores. Hoje só o PC tem agente; o Mac é o destino da troca.
-      </Muted>
+      <Muted>Para parear, abra o SwitchMonitor no computador e escaneie o QR code. Não precisa digitar nada.</Muted>
       <View style={{ height: 16 }} />
-      {state.computers.map((c) => (
-        <ComputerCard key={c.id + c.name + c.agentUrl + c.token + c.kind} computer={c} />
+      <Button title="Escanear QR code do computador" variant="primary" onPress={onScan} />
+
+      <SectionTitle>Pareados</SectionTitle>
+      {paired.length === 0 && (
+        <Card>
+          <Muted>Nenhum computador pareado ainda.</Muted>
+        </Card>
+      )}
+      {paired.map((c) => (
+        <ComputerCard key={c.id} computer={c} />
       ))}
-      <SectionTitle>Adicionar</SectionTitle>
-      <View style={styles.actions}>
-        <Button title="+ Windows" onPress={() => addComputer('windows')} style={{ flex: 1 }} />
-        <Button title="+ Mac" onPress={() => addComputer('mac')} style={{ flex: 1 }} />
+
+      <SectionTitle>Destinos sem launcher</SectionTitle>
+      <Muted>Computadores que só recebem a imagem, como um Mac sem o launcher instalado.</Muted>
+      <View style={{ height: 10 }} />
+      {destinations.map((c) => (
+        <ComputerCard key={c.id} computer={c} />
+      ))}
+      <View style={styles.chips}>
+        <Chip label="+ Mac" onPress={() => addDestination('mac')} />
+        <Chip label="+ Windows" onPress={() => addDestination('windows')} />
       </View>
     </ScrollView>
   );
@@ -88,8 +103,20 @@ export function ComputersScreen() {
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 40 },
   title: { color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 4 },
-  label: { color: colors.muted, fontSize: 12, marginBottom: 6 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  kind: { color: colors.muted, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8 },
+  name: { color: colors.text, fontSize: 20, fontWeight: '700', marginTop: 2 },
+  nameInput: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+    marginTop: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.accent,
+    paddingVertical: 2,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  status: { fontSize: 13, flexShrink: 1 },
   actions: { flexDirection: 'row', gap: 10 },
-  result: { fontSize: 13, marginBottom: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
 });

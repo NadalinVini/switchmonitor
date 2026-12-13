@@ -7,16 +7,9 @@ export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
-/** Cadastro inicial: o setup do projeto (ver CLAUDE.md). Tudo é editável no app. */
+/** Cadastro inicial vazio: os computadores entram pelo QR code do launcher. */
 export function defaultState(): PersistedState {
-  return {
-    version: 1,
-    computers: [
-      { id: 'pc', name: 'PC', kind: 'windows', agentUrl: 'http://192.168.1.27:7480', token: '' },
-      { id: 'mac', name: 'Mac mini M4', kind: 'mac', agentUrl: '', token: '' },
-    ],
-    monitors: [],
-  };
+  return { version: 1, computers: [], monitors: [], history: [] };
 }
 
 export async function loadState(): Promise<PersistedState> {
