@@ -23,7 +23,9 @@ Na primeira execução:
   - **1. Câmera do iPhone**: abre o app no Expo Go e já pareia (`exp://<ip>:8081/--/pair?...`);
   - **2. Dentro do app**: para o botão "Escanear QR code" da aba Computadores (`switchmonitor://pair?...`).
 
-Depois disso ele inicia só na bandeja. Clique duas vezes no ícone para ver os QR codes de novo. Menu da bandeja: Parear celular, Iniciar com o Windows, Abrir pasta de logs e Sair.
+Depois disso ele inicia só na bandeja. Para ver os QR codes de novo, clique duas vezes no ícone ou simplesmente abra o exe outra vez (a instância que já roda mostra a janela).
+
+Visual: tema escuro monocromático desenhado à mão (`Theme.cs`, `Controls.cs`, `PairingForm.cs`), com barra de título escura no Windows 11 e menu da bandeja no mesmo tema. Menu da bandeja: Parear celular, Iniciar com o Windows, Abrir pasta de logs e Sair.
 
 "Gerar novo token" (na janela de pareamento) derruba na hora os celulares já pareados; eles precisam escanear de novo.
 

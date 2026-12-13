@@ -31,9 +31,22 @@ internal static class Program
         using var mutex = new Mutex(true, @"Local\SwitchMonitor.Agent", out var firstInstance);
         if (!firstInstance)
         {
-            if (!console) MessageBox.Show("O SwitchMonitor já está rodando. Procure o ícone na bandeja do Windows.", "SwitchMonitor");
-            else Console.Error.WriteLine("O SwitchMonitor já está rodando.");
-            return 1;
+            if (console)
+            {
+                Console.Error.WriteLine("O SwitchMonitor já está rodando.");
+                return 1;
+            }
+            // Abrir o exe de novo é o jeito natural de "procurar" o app: a instância que já roda mostra o QR code.
+            try
+            {
+                using var show = EventWaitHandle.OpenExisting(TrayContext.ShowEventName);
+                show.Set();
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+                MessageBox.Show("O SwitchMonitor já está rodando.", "SwitchMonitor");
+            }
+            return 0;
         }
 
         var web = AgentHost.Build(config, args.Where(a => !a.StartsWith("--console")).ToArray(), console);
