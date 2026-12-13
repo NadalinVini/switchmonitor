@@ -39,6 +39,8 @@ internal sealed class PillButton : Control
 
     public Size Preferred(float scale)
     {
+        var height = (int)(38 * scale);
+        if (string.IsNullOrEmpty(Text)) return new Size(height, height); // só ícone: quadrado
         var text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding);
         var glyph = Glyph is null ? 0 : TextRenderer.MeasureText(Glyph, _iconFont, Size.Empty, TextFormatFlags.NoPadding).Width + (int)(8 * scale);
         return new Size(text.Width + glyph + (int)(40 * scale), (int)(38 * scale));
@@ -94,9 +96,9 @@ internal sealed class PillButton : Control
         }
 
         const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.SingleLine;
-        var textW = TextRenderer.MeasureText(g, Text, Font, Size.Empty, flags).Width;
+        var textW = string.IsNullOrEmpty(Text) ? 0 : TextRenderer.MeasureText(g, Text, Font, Size.Empty, flags).Width;
         var glyphW = Glyph is null ? 0 : TextRenderer.MeasureText(g, Glyph, _iconFont, Size.Empty, flags).Width;
-        var gap = Glyph is null ? 0 : (int)(Height * 0.2f);
+        var gap = Glyph is null || textW == 0 ? 0 : (int)(Height * 0.2f);
         var x = (Width - (glyphW + gap + textW)) / 2;
         if (Glyph is not null)
             TextRenderer.DrawText(g, Glyph, _iconFont, new Rectangle(x, 1, glyphW + 2, Height), fg, fill, flags);

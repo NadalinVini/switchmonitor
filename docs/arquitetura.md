@@ -25,12 +25,12 @@
 
 ## Pareamento (QR code)
 
-O launcher gera dois links com os mesmos parâmetros:
+A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com os mesmos parâmetros:
 
-| Link | Quem lê |
-|---|---|
-| `exp://<ip>:8081/--/pair?<params>` | câmera do iPhone → abre o app no Expo Go e pareia |
-| `switchmonitor://pair?<params>` | botão "Escanear QR code" dentro do app |
+| Link | Quando | Quem lê |
+|---|---|---|
+| `exp://<ip>:8081/--/pair?<params>` | servidor do Expo rodando | câmera do iPhone (abre o app no Expo Go e pareia) e o scanner do app |
+| `switchmonitor://pair?<params>` | Expo fora do ar | só o scanner do app ("Escanear QR code") |
 
 `<params>` = `v=1&id=<id do agente>&name=<nome>&os=windows&url=<http://ip:7480 codificado>&token=<token>`.
 
@@ -96,5 +96,5 @@ Corpo: `{ "inputs": [ { "monitorId": "...", "input": 17 }, ... ] }` → executa 
 - Agente do Mac (m1ddc) — depende do teste no Mac mini M4.
 - Firewall do Windows: o Windows pergunta na primeira execução; regra manual no README do agente.
 - Launcher no Mac (mesmo fluxo de QR code) e instalador do launcher do Windows (hoje roda do build do repositório).
-- O QR do Expo Go depende do servidor do Expo rodando no PC; com build próprio do app basta o QR "Dentro do app".
+- O link do Expo Go depende do servidor do Expo rodando no PC; com build próprio do app, o QR passa a levar sempre `switchmonitor://pair?...` (a câmera do iPhone abre o app instalado).
 - Build standalone do app (sem Expo Go) exige Xcode no Mac mini e conta Apple; com conta gratuita o app expira em 7 dias.

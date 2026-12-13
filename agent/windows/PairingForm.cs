@@ -6,14 +6,16 @@ using QRCoder;
 namespace SwitchMonitor.Agent;
 
 /// <summary>
-/// Janela "Parear celular": dois QR codes em cartões, desenhada à mão no tema escuro (ver Theme).
+/// Janela "Parear celular": um QR code só, desenhado à mão no tema escuro (ver Theme).
+/// Com o Expo rodando, o QR leva o link do Expo Go (a câmera do iPhone abre o app e pareia; o scanner do app
+/// também lê). Sem o Expo, leva o link switchmonitor:// (só o scanner do app lê).
 /// Medidas em pixels lógicos (96 dpi), multiplicadas pela escala da tela.
 /// </summary>
 public sealed class PairingForm : Form
 {
-    private const int W = 720, H = 624, Pad = 32;
-    private const int CardTop = 112, CardH = 400, CardGap = 16, CardW = (W - 2 * Pad - CardGap) / 2;
-    private const int FooterLine = 536, Tile = 224;
+    private const int W = 520, H = 644, Pad = 32;
+    private const int CardTop = 100, CardH = 436, CardW = W - 2 * Pad;
+    private const int FooterLine = 556, Tile = 256;
 
     private enum Status { Ok, Pending, Error }
 
@@ -21,8 +23,9 @@ public sealed class PairingForm : Form
     private readonly ExpoRunner _expo;
     private readonly float _s;
     private readonly PillButton _close = new() { Text = "Fechar", Primary = true };
-    private readonly PillButton _regen = new() { Text = "Gerar novo token", Glyph = Theme.GlyphRefresh };
+    private readonly PillButton _regen = new() { Text = "", Glyph = Theme.GlyphRefresh, AccessibleName = "Gerar novo token" };
     private readonly ToggleSwitch _autostart = new() { Text = "Iniciar com o Windows" };
+    private readonly ToolTip _tip = new() { OwnerDraw = true, InitialDelay = 300 };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private readonly Dictionary<string, Bitmap> _qrCache = [];
     private readonly Font _title = Theme.Display(17f);
@@ -65,6 +68,8 @@ public sealed class PairingForm : Form
         _close.Click += (_, _) => Close();
         _regen.Click += (_, _) => OnRegenerate();
         Controls.AddRange([_autostart, _regen, _close]);
+        SetupTooltip();
+        _tip.SetToolTip(_regen, "Gerar novo token");
         LayoutControls();
 
         _timer.Tick += (_, _) => Tick();
@@ -75,6 +80,7 @@ public sealed class PairingForm : Form
         {
             _timer.Stop();
             _expo.Changed -= OnExpoChanged;
+            _tip.Dispose();
             foreach (var bmp in _qrCache.Values) bmp.Dispose();
             foreach (var f in new[] { _title, _subtitle, _eyebrow, _cardTitle, _body, _small, _bold, _icon, _button }) f.Dispose();
         };
@@ -94,6 +100,24 @@ public sealed class PairingForm : Form
     {
         if (e.KeyCode == Keys.Escape) Close();
         base.OnKeyDown(e);
+    }
+
+    /// <summary>Dica no mesmo tema (a padrão do Windows é clara).</summary>
+    private void SetupTooltip()
+    {
+        _tip.Popup += (_, e) =>
+        {
+            var size = TextRenderer.MeasureText(_tip.GetToolTip(e.AssociatedControl!), _small);
+            e.ToolTipSize = new Size(size.Width + S(16), size.Height + S(10));
+        };
+        _tip.Draw += (_, e) =>
+        {
+            using (var brush = new SolidBrush(Theme.Raised)) e.Graphics.FillRectangle(brush, e.Bounds);
+            using (var pen = new Pen(Theme.BorderStrong))
+                e.Graphics.DrawRectangle(pen, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
+            TextRenderer.DrawText(e.Graphics, e.ToolTipText, _small, e.Bounds, Theme.Text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        };
     }
 
     private void LayoutControls()
@@ -119,21 +143,22 @@ public sealed class PairingForm : Form
         if (_confirmUntil != default && DateTime.Now > _confirmUntil) SetConfirming(false);
         _links = PairingLinks.Build(_config);
         var (expoStatus, expoText) = ExpoState();
-        var key = string.Join("|", _links.ExpoLink, _links.AppLink, expoStatus, expoText, TokenJustChanged);
+        var key = string.Join("|", _links.ExpoLink, _links.AppLink, expoStatus, expoText, TokenJustChanged, Confirming);
         if (key == _stateKey) return;
         _stateKey = key;
         Invalidate();
     }
 
     private bool TokenJustChanged => DateTime.Now - _tokenChangedAt < TimeSpan.FromSeconds(8);
+    private bool Confirming => _confirmUntil != default;
 
     private (Status, string) ExpoState()
     {
         var listening = Network.IsListening(_config.ExpoPort);
         return _expo.Status switch
         {
-            ExpoRunner.State.Running or ExpoRunner.State.AlreadyRunning => (Status.Ok, $"Servidor do Expo pronto · porta {_config.ExpoPort}"),
-            ExpoRunner.State.Starting when listening => (Status.Ok, $"Servidor do Expo pronto · porta {_config.ExpoPort}"),
+            ExpoRunner.State.Running or ExpoRunner.State.AlreadyRunning => (Status.Ok, ""),
+            ExpoRunner.State.Starting when listening => (Status.Ok, ""),
             ExpoRunner.State.Starting => (Status.Pending, "Iniciando o servidor do Expo…"),
             _ => (Status.Error, _expo.Detail),
         };
@@ -141,7 +166,7 @@ public sealed class PairingForm : Form
 
     private void OnRegenerate()
     {
-        if (DateTime.Now < _confirmUntil)
+        if (Confirming)
         {
             SetConfirming(false);
             _config.Token = AgentConfig.NewToken();
@@ -151,15 +176,14 @@ public sealed class PairingForm : Form
             return;
         }
         SetConfirming(true);
+        Tick();
     }
 
     /// <summary>Gerar token pede um segundo clique em até 5 s, em vez de abrir uma caixa de diálogo.</summary>
     private void SetConfirming(bool on)
     {
         _confirmUntil = on ? DateTime.Now.AddSeconds(5) : default;
-        _regen.Text = on ? "Clique de novo: desconecta os celulares" : "Gerar novo token";
         _regen.Emphasis = on;
-        LayoutControls();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -169,22 +193,69 @@ public sealed class PairingForm : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
         // Cabeçalho
-        Theme.DrawLogo(g, new RectangleF(S(Pad), S(30), S(44), S(44)), tile: true);
-        Draw(g, "SwitchMonitor", _title, R(Pad + 60, 28, 320, 32), Theme.Text);
-        Draw(g, "Escaneie um dos códigos com o iPhone no mesmo Wi-Fi.", _subtitle, R(Pad + 60, 60, 380, 20), Theme.Muted);
-        DrawPill(g, $"{_config.Name}  ·  {_links.Address}:{_config.Port}");
+        Theme.DrawLogo(g, new RectangleF(S(Pad), S(28), S(44), S(44)), tile: true);
+        Draw(g, "SwitchMonitor", _title, R(Pad + 60, 26, 220, 32), Theme.Text);
+        Draw(g, "Mesmo Wi-Fi deste computador.", _subtitle, R(Pad + 60, 58, 220, 20), Theme.Muted);
+        DrawPill(g, $"{_config.Name}  ·  {_links.Address}");
 
-        // Cartões
+        // Cartão do QR code
         var (expoStatus, expoText) = ExpoState();
-        DrawCard(g, Pad, Theme.GlyphCamera, "PRIMEIRA VEZ", "Câmera do iPhone",
-            "Abre o app no Expo Go e já pareia este computador.",
-            expoStatus == Status.Ok ? _links.ExpoLink : null,
-            expoStatus == Status.Pending ? "Aguarde alguns segundos…" : expoText,
-            expoStatus, expoStatus == Status.Error ? "Expo Go indisponível" : expoText);
-        DrawCard(g, Pad + CardW + CardGap, Theme.GlyphPhone, "JÁ TEM O APP", "Escanear no app",
-            "Computadores → Escanear QR code. Para parear de novo ou outro celular.",
-            _links.AppLink, null,
-            Status.Ok, TokenJustChanged ? "Token novo gerado · escaneie de novo" : $"Agente pronto · porta {_config.Port}");
+        var card = R(Pad, CardTop, CardW, CardH);
+        using (var shape = Theme.Round(card, S(14)))
+        {
+            using var brush = new SolidBrush(Theme.Card);
+            g.FillPath(brush, shape);
+            using var pen = new Pen(Theme.Border);
+            g.DrawPath(pen, shape);
+        }
+
+        string glyph, eyebrow, title, description;
+        string? qr;
+        if (expoStatus == Status.Error)
+        {
+            (glyph, eyebrow, title) = (Theme.GlyphPhone, "PAREAR CELULAR", "Escaneie pelo app");
+            description = "O Expo não está rodando, então a câmera do iPhone não abre o app. No app: Computadores → Escanear QR code.";
+            qr = _links.AppLink;
+        }
+        else
+        {
+            (glyph, eyebrow, title) = (Theme.GlyphCamera, "PAREAR CELULAR", "Aponte a câmera do iPhone");
+            description = "Abre o app no Expo Go e já pareia. Dentro do app, também dá para ler em Computadores → Escanear QR code.";
+            qr = expoStatus == Status.Ok ? _links.ExpoLink : null;
+        }
+
+        var badge = R(Pad + 20, CardTop + 20, 38, 38);
+        using (var shape = Theme.Round(badge, S(10)))
+        {
+            using var brush = new SolidBrush(Theme.Raised);
+            g.FillPath(brush, shape);
+            using var pen = new Pen(Theme.BorderStrong);
+            g.DrawPath(pen, shape);
+        }
+        Draw(g, glyph, _icon, badge, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        Draw(g, eyebrow, _eyebrow, R(Pad + 72, CardTop + 20, CardW - 92, 16), Theme.Muted);
+        Draw(g, title, _cardTitle, R(Pad + 72, CardTop + 35, CardW - 92, 26), Theme.Text);
+        Draw(g, description, _body, R(Pad + 20, CardTop + 72, CardW - 40, 40), Theme.Muted, TextFormatFlags.WordBreak);
+
+        var tile = R(Pad + (CardW - Tile) / 2f, CardTop + 120, Tile, Tile);
+        if (qr is not null) DrawQr(g, tile, qr);
+        else DrawPlaceholder(g, tile, "Aguarde…", expoText);
+
+        // Rodapé do cartão: o que está acontecendo agora
+        var (status, statusText) =
+            Confirming ? (Status.Error, "Clique de novo para trocar o token (desconecta os celulares)")
+            : TokenJustChanged ? (Status.Ok, "Token novo gerado · escaneie de novo")
+            : expoStatus switch
+            {
+                Status.Ok => (Status.Ok, $"Pronto · agente na porta {_config.Port} · Expo na {_config.ExpoPort}"),
+                Status.Pending => (Status.Pending, expoText),
+                _ => (Status.Error, $"Expo indisponível: {expoText}"),
+            };
+        using (var pen = new Pen(Theme.Border))
+            g.DrawLine(pen, S(Pad + 20), S(CardTop + CardH - 44), S(Pad + CardW - 20), S(CardTop + CardH - 44));
+        DrawDot(g, S(Pad + 24), S(CardTop + CardH - 22), status);
+        Draw(g, statusText, _small, R(Pad + 38, CardTop + CardH - 32, CardW - 58, 20),
+            status == Status.Error ? Theme.Text : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
         using var line = new Pen(Theme.Border);
         g.DrawLine(line, S(Pad), S(FooterLine), S(W - Pad), S(FooterLine));
@@ -196,7 +267,7 @@ public sealed class PairingForm : Form
         var text = TextRenderer.MeasureText(g, label, _small, Size.Empty, flags);
         var h = S(30);
         var w = text.Width + S(46);
-        var rect = new Rectangle(S(W - Pad) - w, S(37), w, h);
+        var rect = new Rectangle(S(W - Pad) - w, S(35), w, h);
         using (var shape = Theme.Round(rect, h / 2f))
         {
             using var brush = new SolidBrush(Theme.Card);
@@ -206,45 +277,6 @@ public sealed class PairingForm : Form
         }
         DrawDot(g, rect.X + S(17), rect.Y + h / 2f, Status.Ok);
         Draw(g, label, _small, new Rectangle(rect.X + S(31), rect.Y, text.Width + 4, h), Theme.Text, TextFormatFlags.VerticalCenter);
-    }
-
-    private void DrawCard(Graphics g, int x, string glyph, string eyebrow, string title, string description,
-        string? qrText, string? placeholder, Status status, string statusText)
-    {
-        var card = R(x, CardTop, CardW, CardH);
-        using (var shape = Theme.Round(card, S(14)))
-        {
-            using var brush = new SolidBrush(Theme.Card);
-            g.FillPath(brush, shape);
-            using var pen = new Pen(Theme.Border);
-            g.DrawPath(pen, shape);
-        }
-
-        // Ícone num quadrado, rótulo pequeno e título
-        var badge = R(x + 20, CardTop + 20, 38, 38);
-        using (var shape = Theme.Round(badge, S(10)))
-        {
-            using var brush = new SolidBrush(Theme.Raised);
-            g.FillPath(brush, shape);
-            using var pen = new Pen(Theme.BorderStrong);
-            g.DrawPath(pen, shape);
-        }
-        Draw(g, glyph, _icon, badge, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        Draw(g, eyebrow, _eyebrow, R(x + 72, CardTop + 20, CardW - 92, 16), Theme.Muted);
-        Draw(g, title, _cardTitle, R(x + 72, CardTop + 35, CardW - 92, 26), Theme.Text);
-        Draw(g, description, _body, R(x + 20, CardTop + 72, CardW - 40, 40), Theme.Muted, TextFormatFlags.WordBreak);
-
-        // QR code (ou aviso no lugar dele)
-        var tile = R(x + (CardW - Tile) / 2f, CardTop + 120, Tile, Tile);
-        if (qrText is not null) DrawQr(g, tile, qrText);
-        else DrawPlaceholder(g, tile, placeholder ?? "");
-
-        // Rodapé do cartão
-        using (var pen = new Pen(Theme.Border))
-            g.DrawLine(pen, S(x + 20), S(CardTop + CardH - 44), S(x + CardW - 20), S(CardTop + CardH - 44));
-        DrawDot(g, S(x + 24), S(CardTop + CardH - 22), status);
-        Draw(g, statusText, _small, R(x + 38, CardTop + CardH - 32, CardW - 58, 20),
-            status == Status.Error ? Theme.Text : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 
     private void DrawQr(Graphics g, Rectangle tile, string text)
@@ -265,7 +297,7 @@ public sealed class PairingForm : Form
         g.Restore(state);
     }
 
-    private void DrawPlaceholder(Graphics g, Rectangle tile, string detail)
+    private void DrawPlaceholder(Graphics g, Rectangle tile, string heading, string detail)
     {
         using (var shape = Theme.Round(tile, S(14)))
         {
@@ -275,13 +307,13 @@ public sealed class PairingForm : Form
             g.DrawPath(pen, shape);
         }
         var inner = Rectangle.Inflate(tile, -S(24), -S(24));
-        Draw(g, "Expo Go indisponível", _bold, new Rectangle(inner.X, tile.Y + tile.Height / 2 - S(30), inner.Width, S(22)),
+        Draw(g, heading, _bold, new Rectangle(inner.X, tile.Y + tile.Height / 2 - S(30), inner.Width, S(22)),
             Theme.Text, TextFormatFlags.HorizontalCenter);
         Draw(g, detail, _small, new Rectangle(inner.X, tile.Y + tile.Height / 2 - S(4), inner.Width, S(60)),
             Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
     }
 
-    /// <summary>Ponto de status: cheio com halo (ok), cinza (aguardando), anel (erro).</summary>
+    /// <summary>Ponto de status: cheio com halo (ok), cinza (aguardando), anel (atenção).</summary>
     private void DrawDot(Graphics g, float cx, float cy, Status status)
     {
         var d = 7 * _s;
