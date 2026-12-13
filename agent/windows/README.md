@@ -19,9 +19,10 @@ dotnet build agent/windows
 Na primeira execução:
 - cria `%USERPROFILE%\.switchmonitor\agent.json` com id, nome (o nome do computador), porta (7480) e um **token** aleatório;
 - liga o **início automático com o Windows** (`HKCU\...\Run`, dá para desligar no menu da bandeja);
-- abre a janela **Parear celular** com dois QR codes:
-  - **1. Câmera do iPhone**: abre o app no Expo Go e já pareia (`exp://<ip>:8081/--/pair?...`);
-  - **2. Dentro do app**: para o botão "Escanear QR code" da aba Computadores (`switchmonitor://pair?...`).
+- abre a janela **Parear celular** com **um QR code**:
+  - com o Expo rodando, ele leva o link do Expo Go (`exp://<ip>:8081/--/pair?...`): a câmera do iPhone abre o app e já pareia, e o botão "Escanear QR code" do app também lê;
+  - sem o Expo, ele leva `switchmonitor://pair?...`, que só o botão "Escanear QR code" do app lê (a janela avisa).
+- O botão ↻ gera um token novo (pede um segundo clique, porque desconecta os celulares pareados).
 
 Depois disso ele inicia só na bandeja. Para ver os QR codes de novo, clique duas vezes no ícone ou simplesmente abra o exe outra vez (a instância que já roda mostra a janela).
 
