@@ -9,6 +9,7 @@ builder.WebHost.UseUrls($"http://0.0.0.0:{config.Port}");
 builder.Services.AddSingleton<MonitorService>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
+builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
 var app = builder.Build();
 app.UseCors();
@@ -80,20 +81,36 @@ record InputRequest(int Input);
 record SwitchItem(string MonitorId, int Input);
 record SwitchRequest(List<SwitchItem>? Inputs);
 
-/// <summary>Config em %APPDATA%\SwitchMonitor\agent.json, criada na primeira execução.</summary>
+/// <summary>
+/// Config em %USERPROFILE%\.switchmonitor\agent.json (ou SWITCHMONITOR_CONFIG), criada na primeira execução.
+/// Fica fora de %APPDATA% de propósito: apps empacotados (MSIX) virtualizam o AppData, e o arquivo
+/// ficaria invisível para o PowerShell do usuário.
+/// </summary>
 sealed class AgentConfig
 {
     public string Name { get; set; } = "PC";
     public int Port { get; set; } = 7480;
     public string Token { get; set; } = "";
 
-    public static string FilePath => Path.Combine(
+    public static string FilePath =>
+        Environment.GetEnvironmentVariable("SWITCHMONITOR_CONFIG") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".switchmonitor", "agent.json");
+
+    /// <summary>Local antigo (v0.1.0), migrado automaticamente.</summary>
+    private static string LegacyPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SwitchMonitor", "agent.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static AgentConfig LoadOrCreate()
     {
+        if (!File.Exists(FilePath) && File.Exists(LegacyPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.Copy(LegacyPath, FilePath);
+        }
+
         AgentConfig cfg;
         if (File.Exists(FilePath))
             cfg = JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(FilePath), Json) ?? new AgentConfig();
