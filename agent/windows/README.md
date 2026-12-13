@@ -1,40 +1,57 @@
-# Agente do PC (Windows)
+# Launcher do PC (Windows)
 
-API HTTP que troca a entrada dos monitores via DDC/CI (Dxva2). O app do iPhone fala com ele. Contrato da API: [docs/arquitetura.md](../../docs/arquitetura.md).
+Um único executável que fica na **bandeja do Windows** e faz três coisas:
+
+1. roda o **agente HTTP** que troca a entrada dos monitores via DDC/CI (Dxva2). Contrato da API: [docs/arquitetura.md](../../docs/arquitetura.md);
+2. mostra os **QR codes de pareamento** (nenhuma digitação no celular);
+3. sobe o **servidor do Expo** quando roda de dentro do repositório, para o Expo Go abrir o app.
 
 ## Rodar
 
 ```powershell
-dotnet run --project agent/windows
+dotnet build agent/windows
 ```
-
-Na primeira execução ele cria `%USERPROFILE%\.switchmonitor\agent.json` com nome, porta (7480) e um **token**. O console mostra a URL e o token para cadastrar no app. Para usar outro arquivo, defina a variável `SWITCHMONITOR_CONFIG`.
-
-Para ver o token depois:
 
 ```powershell
-(Get-Content "$env:USERPROFILE\.switchmonitor\agent.json" | ConvertFrom-Json).token
+& .\agent\windows\bin\Debug\net10.0-windows\SwitchMonitor.Agent.exe
 ```
 
-## Liberar no firewall (uma vez, PowerShell como administrador)
+Na primeira execução:
+- cria `%USERPROFILE%\.switchmonitor\agent.json` com id, nome (o nome do computador), porta (7480) e um **token** aleatório;
+- liga o **início automático com o Windows** (`HKCU\...\Run`, dá para desligar no menu da bandeja);
+- abre a janela **Parear celular** com dois QR codes:
+  - **1. Câmera do iPhone**: abre o app no Expo Go e já pareia (`exp://<ip>:8081/--/pair?...`);
+  - **2. Dentro do app**: para o botão "Escanear QR code" da aba Computadores (`switchmonitor://pair?...`).
+
+Depois disso ele inicia só na bandeja. Clique duas vezes no ícone para ver os QR codes de novo. Menu da bandeja: Parear celular, Iniciar com o Windows, Abrir pasta de logs e Sair.
+
+"Gerar novo token" (na janela de pareamento) derruba na hora os celulares já pareados; eles precisam escanear de novo.
+
+Logs: `%USERPROFILE%\.switchmonitor\agent.log` (agente) e `expo.log` (servidor do Expo). A config fica fora de `%APPDATA%` de propósito (ver CLAUDE.md). Para usar outro arquivo de config, defina `SWITCHMONITOR_CONFIG`.
+
+### Modos de linha de comando
+
+| Argumento | O que faz |
+|---|---|
+| (nenhum) | bandeja + agente + Expo |
+| `--console` | só o agente, com log no terminal (desenvolvimento) |
+| `--print-pairing` | imprime os dois links de pareamento e sai |
+
+Só uma instância roda por vez (mutex `Local\SwitchMonitor.Agent`). Ao fechar o launcher, o Expo é encerrado junto (Job Object), mesmo se o processo for morto.
+
+### Servidor do Expo
+
+O launcher procura a pasta `app/` subindo a partir do executável (ou usa `appDir` da config) e roda `npx expo start --port 8081`. Se a porta 8081 já estiver em uso, ele reaproveita o servidor existente. Precisa de Node.js instalado e `npm install` feito em `app/`. Para desligar: `"startExpo": false` no `agent.json`.
+
+## Liberar no firewall
+
+Na primeira execução o Windows pergunta se libera o acesso do `SwitchMonitor.Agent` e do `Node.js`: permita. Se preferir criar a regra à mão (PowerShell como administrador):
 
 ```powershell
 New-NetFirewallRule -DisplayName "SwitchMonitor Agent" -Direction Inbound -Protocol TCP -LocalPort 7480 -Profile Private -Action Allow
 ```
 
-A rede do PC precisa estar como **Privada** no Windows.
-
-## Iniciar junto com o Windows
-
-O agente precisa rodar **na sessão do usuário** (não como serviço), porque a API de monitores só enxerga a área de trabalho logada.
-
-```powershell
-dotnet publish agent/windows -c Release -o "$env:USERPROFILE\.switchmonitor\agent"
-```
-
-```powershell
-$exe = "$env:USERPROFILE\.switchmonitor\agent\SwitchMonitor.Agent.exe"; Register-ScheduledTask -TaskName "SwitchMonitor Agent" -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) -Action (New-ScheduledTaskAction -Execute $exe) -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries) -RunLevel Limited
-```
+O agente precisa rodar **na sessão do usuário** (não como serviço), porque a API de monitores só enxerga a área de trabalho logada. Por isso o início automático é pelo `Run` do usuário.
 
 ## Testar sem o app
 
@@ -43,5 +60,5 @@ Invoke-RestMethod http://localhost:7480/health
 ```
 
 ```powershell
-$t = (Get-Content "$env:USERPROFILE\.switchmonitor\agent.json" | ConvertFrom-Json).token; Invoke-RestMethod http://localhost:7480/monitors -Headers @{ "X-Switch-Token" = $t }
+$t = (Get-Content "$env:USERPROFILE\.switchmonitor\agent.json" | ConvertFrom-Json).token; (Invoke-WebRequest http://localhost:7480/monitors -Headers @{ "X-Switch-Token" = $t } -UseBasicParsing).Content
 ```

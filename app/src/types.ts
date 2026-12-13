@@ -7,6 +7,22 @@ export interface Computer {
   kind: ComputerKind;
   agentUrl: string;
   token: string;
+  /** Id do agente (vem do QR code); reconhece o mesmo PC ao parear de novo. */
+  agentId?: string;
+}
+
+/** Uma troca feita pelo app, guardada em Configurações → Histórico. */
+export interface HistoryEntry {
+  at: number;
+  computerId: string;
+  computerName: string;
+  outcomes: {
+    monitorId: string;
+    model: string;
+    status: 'ok' | 'fail' | 'skip';
+    via?: string;
+    message?: string;
+  }[];
 }
 
 /** Monitor conhecido + qual código de entrada (VCP 0x60) leva a cada computador. */
@@ -14,14 +30,15 @@ export interface MonitorConfig {
   id: string;
   model: string;
   supportedInputs: number[];
-  /** computerId -> código MCCS (ex.: 15 = DP1, 17 = HDMI1). */
-  inputs: Record<string, number | undefined>;
+  /** computerId -> código MCCS (ex.: 15 = DP1, 17 = HDMI1); null = sem entrada para esse computador. */
+  inputs: Record<string, number | null | undefined>;
 }
 
 export interface PersistedState {
   version: 1;
   computers: Computer[];
   monitors: MonitorConfig[];
+  history?: HistoryEntry[];
 }
 
 /** Formato devolvido pelo agente em GET /monitors. */
@@ -38,6 +55,7 @@ export interface AgentMonitor {
 }
 
 export interface AgentHealth {
+  id?: string;
   name: string;
   os: string;
   hostname: string;
