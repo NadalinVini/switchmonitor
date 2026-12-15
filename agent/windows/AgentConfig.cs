@@ -21,9 +21,9 @@ public sealed class AgentConfig
     public int ExpoPort { get; set; } = 8081;
     /// <summary>
     /// Link do Expo Go com `<hostname>.local` em vez do IP: o Expo Go reabre o app mesmo depois de o roteador trocar o IP.
-    /// Desligado por padrão até confirmar que o iPhone resolve `.local` (docs/descobertas.md).
+    /// Confirmado no iPhone em 2026-12-15 (docs/descobertas.md). `false` volta ao IP, para redes em que mDNS não funciona.
     /// </summary>
-    public bool ExpoUseHostname { get; set; }
+    public bool ExpoUseHostname { get; set; } = true;
     /// <summary>Pasta do app Expo; vazio = procura app/ subindo a partir do executável.</summary>
     public string? AppDir { get; set; }
 

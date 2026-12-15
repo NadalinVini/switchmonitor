@@ -19,7 +19,8 @@
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante+modelo+instância) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
 | **Pareamento por QR code**: o launcher mostra endereço + token num QR; o app lê e se configura | Ninguém digita IP nem token. O token pode ser longo (24 caracteres) porque só a câmera o lê. |
-| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Em 2026-12-15 o roteador trocou o IP do PC (.27 → .4) e tudo parou até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS (que o PC não consegue provar sozinho que responde) e leva ~12 s no pior caso. |
+| O **link do Expo Go usa `<hostname>.local`**, não o IP | O Expo Go reabre o app mesmo depois de o IP mudar; o iPhone resolveu `.local` (Safari e Expo Go, 2026-12-15). |
+| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Em 2026-12-15 o roteador trocou o IP do PC (.27 → .4) e tudo parou até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS e leva ~12 s no pior caso. |
 | O PC roda um **launcher de bandeja** (agente + QR + servidor do Expo) que inicia com o Windows | Instalação sem configuração: abrir uma vez e escanear. |
 | Ao parear o primeiro computador, o app cria sozinho o **"outro computador"** como destino sem launcher (PC → Mac, Mac → PC) | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
 | App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac mini M4 pode compilar um build standalone depois. |
@@ -30,14 +31,14 @@ A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com o
 
 | Link | Quando | Quem lê |
 |---|---|---|
-| `exp://<ip>:8081/--/pair?<params>` | servidor do Expo rodando | câmera do iPhone (abre o app no Expo Go e pareia) e o scanner do app |
+| `exp://<hostname>.local:8081/--/pair?<params>` | servidor do Expo rodando | câmera do iPhone (abre o app no Expo Go e pareia) e o scanner do app |
 | `switchmonitor://pair?<params>` | Expo fora do ar | só o scanner do app ("Escanear QR code") |
 
 `<params>` = `v=1&id=<id do agente>&name=<nome>&os=windows&url=<http://ip:7480 codificado>&token=<token>&host=<hostname>`.
 
 `host` é o nome do PC na rede (`Dns.GetHostName()`, o mesmo que o Windows anuncia por mDNS como `<hostname>.local`). QR codes antigos sem `host` continuam valendo: o app pega o nome em `GET /health`.
 
-Com `"expoUseHostname": true` no `agent.json`, o link do Expo Go vira `exp://<hostname>.local:8081/--/pair?...`. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (conferido: pedir o manifesto como `desktop-j3m8925.local:8081` devolve o bundle em `http://desktop-j3m8925.local:8081/...`), então o Expo Go reabriria o app mesmo depois de o IP mudar. Fica **desligado** até confirmar que o iPhone resolve `.local` (ver docs/descobertas.md).
+O link do Expo Go usa `<hostname>.local` (mDNS), não o IP. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (pedir o manifesto como `desktop-j3m8925.local:8081` devolve o bundle em `http://desktop-j3m8925.local:8081/...`), então o Expo Go guarda o projeto pelo nome e reabre o app mesmo depois de o IP mudar. Confirmado no iPhone em 2026-12-15 (docs/descobertas.md). `"expoUseHostname": false` no `agent.json` volta ao IP, para redes em que mDNS não funcione. O parâmetro `url` (endereço do agente) continua com o IP; o app usa `.local` só na busca.
 
 O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
 1. testa `GET /monitors` com o token (se falhar, não salva nada);
@@ -55,7 +56,7 @@ Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) 
 - Leitura de estado (`refreshLive`): a busca roda em segundo plano; a tela mostra "Procurando na rede…" no computador e relê tudo quando ele for achado, sem segurar os outros computadores.
 - Troca: espera a busca e manda o comando para o endereço novo.
 - Busca sem sucesso: espera 60 s antes de varrer de novo o mesmo computador. Voltar ao app (AppState `active`) relê os agentes.
-- Limite: com o **Expo Go**, o próprio app (JavaScript) vem do servidor do Expo pelo IP do QR. Se o Expo Go estiver com o app aberto ou em segundo plano, a busca resolve; se ele tiver sido fechado, o Expo Go tenta o IP antigo e mostra erro de conectividade: escaneie o QR de novo (o launcher já mostra o IP novo), ou use `expoUseHostname`, ou um build próprio do app.
+- **Expo Go**: o próprio app (JavaScript) vem do servidor do Expo pelo endereço do QR. Com o link por `<hostname>.local` (padrão), o Expo Go reabre o app depois de uma troca de IP. Quem pareou com um QR antigo (por IP) precisa escanear o QR novo **uma vez**. Com `expoUseHostname: false`, um Expo Go fechado tenta o IP antigo e pede novo QR.
 - O launcher detecta a troca de IP (`NetworkChange.NetworkAddressChanged`): atualiza a dica do ícone (`SwitchMonitor — PC · <ip>`), registra no `agent.log` e avisa num balão. A janela de pareamento já refaz o QR code a cada segundo. O agente escuta em todas as interfaces (`0.0.0.0`), então continua no ar sem reiniciar.
 
 ## API do agente (v1)

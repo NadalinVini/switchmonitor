@@ -7,10 +7,9 @@ namespace SwitchMonitor.Agent;
 /// <summary>
 /// Links de pareamento (formato em docs/arquitetura.md). Os dois carregam os mesmos parâmetros:
 /// - AppLink  (switchmonitor://pair?...) é lido pelo scanner dentro do app;
-/// - ExpoLink (exp://ip:8081/--/pair?...) abre o app no Expo Go e já pareia, pela câmera do iPhone.
+/// - ExpoLink (exp://<hostname>.local:8081/--/pair?...) abre o app no Expo Go e já pareia, pela câmera do iPhone.
 /// `host` leva o nome do PC na rede: se o roteador trocar o IP, o app procura `<host>.local` e depois a sub-rede.
-/// Com `expoUseHostname`, o link do Expo Go usa `<host>.local` no lugar do IP (sobrevive à troca de IP, se o
-/// iPhone resolver mDNS; ver docs/arquitetura.md).
+/// O link do Expo Go usa `<host>.local` (mDNS) para sobreviver à troca de IP; `expoUseHostname: false` volta ao IP.
 /// </summary>
 public sealed record PairingLinks(string Address, string AgentUrl, string AppLink, string ExpoLink)
 {
