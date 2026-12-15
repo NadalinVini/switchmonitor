@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../store';
 import { Button, Card, colors, Dot, Muted, SectionTitle } from '../ui';
+import { ModesSection } from './ModesScreen';
 import { MonitorsSection } from './MonitorsScreen';
 
-type Section = 'monitors' | 'history' | 'advanced';
+type Section = 'monitors' | 'modes' | 'history' | 'advanced';
 
 function formatWhen(at: number): string {
   const d = new Date(at);
@@ -78,6 +79,7 @@ export function SettingsScreen() {
   const [section, setSection] = useState<Section>('monitors');
   const items: { key: Section; label: string }[] = [
     { key: 'monitors', label: 'Monitores' },
+    { key: 'modes', label: 'Modos' },
     { key: 'history', label: 'Histórico' },
     { key: 'advanced', label: 'Avançado' },
   ];
@@ -99,6 +101,7 @@ export function SettingsScreen() {
       </View>
       <SectionTitle>{items.find((i) => i.key === section)?.label}</SectionTitle>
       {section === 'monitors' && <MonitorsSection />}
+      {section === 'modes' && <ModesSection />}
       {section === 'history' && <HistorySection />}
       {section === 'advanced' && <AdvancedSection />}
     </ScrollView>

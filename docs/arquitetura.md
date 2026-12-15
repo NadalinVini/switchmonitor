@@ -16,7 +16,10 @@
 | **Agente do PC é o executor principal** | Testado: ele troca o AW2518HF nos dois sentidos, mesmo com a DP fora da tela. |
 | Para cada monitor, o app tenta os agentes que enxergam aquele monitor, na ordem de prioridade cadastrada, e para no primeiro que responder OK | Cobre o caso de um monitor que só obedece pela entrada ativa (aí o agente da outra máquina assume). |
 | Agente do PC roda **na sessão do usuário** (inicia no logon), não como serviço do Windows | A API Dxva2 precisa dos monitores da área de trabalho; um serviço na sessão 0 não os enxerga. |
-| Identidade do monitor = **número de série do EDID** (fallback: fabricante+modelo+instância) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. |
+| Identidade do monitor = **número de série do EDID** (fallback: fabricante + produto + UID da porta, ex.: `GSM-C0C8-UID4352`) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. O UID não muda quando a tela é desligada no Windows (o `\\.\DISPLAYn` muda). |
+| **Modos** (telas ligadas + saída de áudio) ficam no app e são aplicados pelo agente do PC com `POST /mode` | Não é DDC: é a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV LG, que não tem DDC. |
+| Ao aplicar um modo, o agente liga as telas **antes** de trocar o áudio | A saída de áudio HDMI de uma tela só fica ativa com a tela ligada; o agente espera até 8 s ela aparecer. |
+| Para religar telas, o agente tenta primeiro `SDC_TOPOLOGY_SUPPLIED` | O Windows lembra resolução, posição e tela principal de cada conjunto de telas que já viu e reaplica. Conjunto inédito: monta a configuração na mão e o Windows escolhe o modo das telas que ligaram. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
 | **Pareamento por QR code**: o launcher mostra endereço + token num QR; o app lê e se configura | Ninguém digita IP nem token. O token pode ser longo (24 caracteres) porque só a câmera o lê. |
 | O **link do Expo Go usa `<hostname>.local`**, não o IP | O Expo Go reabre o app mesmo depois de o IP mudar; o iPhone resolveu `.local` (Safari e Expo Go, 2026-12-15). |
@@ -98,6 +101,37 @@ Corpo: `{ "input": 17 }` → troca a entrada daquele monitor.
 
 ### `POST /switch`
 Corpo: `{ "inputs": [ { "monitorId": "...", "input": 17 }, ... ] }` → executa em sequência e devolve a lista de resultados acima.
+
+### `GET /displays` (v0.3.0)
+Telas conectadas ao PC, **ligadas ou não** na área de trabalho (`/monitors` só mostra as ligadas).
+```json
+[
+  { "id": "TXXVM9651ECU", "name": "DELL AW2518HF", "manufacturer": "DEL", "connection": "DisplayPort", "active": true, "primary": true },
+  { "id": "GSM-C0C8-UID4352", "name": "LG TV SSCR2", "manufacturer": "GSM", "connection": "HDMI", "active": true, "primary": false }
+]
+```
+O `id` é o mesmo de `/monitors`.
+
+### `GET /audio` (v0.3.0)
+Saídas de áudio do Windows (ativas e desconectadas).
+```json
+[ { "id": "{0.0.0.00000000}.{5bbf4c1f-...}", "name": "LG TV SSCR2 (NVIDIA High Definition Audio)", "state": "active", "isDefault": true } ]
+```
+`state`: `active` ou `unplugged` (ex.: saída HDMI de uma tela desligada).
+
+### `POST /mode` (v0.3.0)
+Corpo: `{ "displays": ["GSM-C0C8-UID4352"], "primary": null, "audioDeviceId": "{0.0.0.00000000}.{5bbf...}" }`
+- `displays`: as telas que ficam ligadas; **as demais desligam**. `null` = não mexe nas telas; lista vazia = 400.
+- `primary`: tela principal (padrão: a primeira da lista).
+- `audioDeviceId`: saída padrão (console, multimídia e comunicação). `null` = não mexe no áudio.
+```json
+{
+  "ok": true,
+  "displays": { "ok": true, "error": null, "active": ["GSM-C0C8-UID4352"], "primary": "GSM-C0C8-UID4352" },
+  "audio": { "ok": true, "error": null, "deviceId": "{0.0.0.00000000}.{5bbf...}", "name": "LG TV SSCR2 (NVIDIA High Definition Audio)" }
+}
+```
+Uma tela desligada continua conectada, mas o Windows para de falar DDC com ela: enquanto um modo deixa o AW2518HF desligado, trocar a entrada dele pelo PC falha (404). Volte a um modo com ele ligado antes.
 
 ## Códigos MCCS de entrada (0x60)
 

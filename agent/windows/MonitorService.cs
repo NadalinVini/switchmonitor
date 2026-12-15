@@ -109,9 +109,9 @@ public sealed class MonitorService(ILogger<MonitorService> log)
         var manufacturer = edid?.Manufacturer ?? "?";
         var model = edid?.Name ?? (string.IsNullOrWhiteSpace(t?.FriendlyName) ? p.Description : t!.FriendlyName);
         var serial = edid?.Serial;
-        var id = !string.IsNullOrWhiteSpace(serial)
-            ? serial!
-            : $"{manufacturer}-{edid?.ProductCode ?? 0:X4}-{p.GdiDevice.Replace("\\\\.\\", "")}";
+        var id = t is not null
+            ? MonitorIdentity.For(t.DevicePath, edid)
+            : $"{manufacturer}-0000-{p.GdiDevice.Replace("\\\\.\\", "")}";
 
         var current = ReadInput(p.Handle);
         // Logo após uma troca, o monitor pode falhar nas leituras; se já respondeu DDC antes, continua "com DDC".
@@ -212,6 +212,23 @@ public sealed class MonitorService(ILogger<MonitorService> log)
             list.Add(new TargetInfo(tgt.monitorDevicePath, tgt.monitorFriendlyDeviceName, tgt.outputTechnology));
         }
         return map;
+    }
+}
+
+/// <summary>
+/// Id do monitor, igual em /monitors e /displays: a série do EDID; sem série (ex.: TV LG, que grava
+/// 0x01010101), fabricante + produto + UID da porta. O UID vem do caminho do dispositivo e não muda quando
+/// o Windows desliga a tela (o \\.\DISPLAYn muda).
+/// </summary>
+internal static class MonitorIdentity
+{
+    public static string For(string devicePath, Edid? edid)
+    {
+        if (!string.IsNullOrWhiteSpace(edid?.Serial)) return edid!.Serial!;
+        var parts = devicePath.TrimStart('\\', '?').Split('#');
+        var instance = parts.Length >= 3 ? parts[2] : devicePath;
+        var uid = instance.Split('&').Last();
+        return $"{edid?.Manufacturer ?? "?"}-{edid?.ProductCode ?? 0:X4}-{uid}";
     }
 }
 

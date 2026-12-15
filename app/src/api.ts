@@ -1,4 +1,4 @@
-import type { AgentHealth, AgentMonitor, Computer, SwitchResult } from './types';
+import type { AgentAudioDevice, AgentDisplay, AgentHealth, AgentMonitor, Computer, ModeResult, SwitchResult } from './types';
 
 export class AgentError extends Error {}
 
@@ -65,4 +65,9 @@ export const agent = {
       method: 'POST',
       body: JSON.stringify({ input }),
     }, 12000),
+  displays: (c: Computer) => request<AgentDisplay[]>(c, '/displays', {}, 8000),
+  audio: (c: Computer) => request<AgentAudioDevice[]>(c, '/audio', {}, 8000),
+  /** Liga as telas pedidas, desliga as outras e define o áudio. Pode levar ~10 s (espera a saída HDMI aparecer). */
+  applyMode: (c: Computer, body: { displays: string[]; primary?: string | null; audioDeviceId?: string | null }) =>
+    request<ModeResult>(c, '/mode', { method: 'POST', body: JSON.stringify(body) }, 25000),
 };

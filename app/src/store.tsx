@@ -4,7 +4,7 @@ import { agent, AgentError, probeHealth } from './api';
 import { findAgent } from './discovery';
 import type { PairingInfo } from './pairing';
 import { defaultState, loadState, newId, saveState } from './storage';
-import type { AgentMonitor, Computer, ComputerKind, HistoryEntry, LiveView, PersistedState } from './types';
+import type { AgentMonitor, Computer, ComputerKind, DisplayMode, HistoryEntry, LiveView, ModeLive, PersistedState } from './types';
 
 export type MonitorSwitchOutcome = HistoryEntry['outcomes'][number] & { verified?: boolean | null };
 
@@ -28,6 +28,15 @@ interface Store {
   lastFailure: { computerName: string; messages: string[] } | null;
   refreshLive: () => Promise<void>;
   switchTo: (computerId: string) => Promise<void>;
+  /** Telas e áudio de cada computador Windows com agente (null = sem resposta). */
+  modeLive: Record<string, ModeLive | null>;
+  applyingMode: string | null;
+  /** Resultado do último modo aplicado, para mostrar na tela principal. */
+  lastModeResult: { modeId: string; ok: boolean; messages: string[] } | null;
+  refreshModes: () => Promise<void>;
+  applyMode: (modeId: string) => Promise<void>;
+  saveMode: (mode: DisplayMode) => void;
+  removeMode: (id: string) => void;
   pairComputer: (info: PairingInfo) => Promise<PairResult>;
   addDestination: (kind: ComputerKind) => void;
   renameComputer: (id: string, name: string) => void;
@@ -62,6 +71,15 @@ function suggestInput(computer: Computer, seen: AgentMonitor | undefined, suppor
   return preferred.find((p) => pool.includes(p) && !taken.includes(p));
 }
 
+/** Um modo está ativo quando exatamente as telas dele estão ligadas e (se definido) o áudio padrão é o dele. */
+export function isModeActive(mode: DisplayMode, live: ModeLive | null | undefined): boolean {
+  if (!live) return false;
+  const active = live.displays.filter((d) => d.active).map((d) => d.id);
+  const sameDisplays = active.length === mode.displays.length && mode.displays.every((d) => active.includes(d.id));
+  const audioOk = !mode.audio || live.audio.some((a) => a.isDefault && a.id === mode.audio!.id);
+  return sameDisplays && audioOk;
+}
+
 const otherKind = (k: ComputerKind): ComputerKind => (k === 'mac' ? 'windows' : 'mac');
 const kindName = (k: ComputerKind) => (k === 'mac' ? 'Mac' : 'Windows');
 
@@ -74,6 +92,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [locating, setLocating] = useState<Record<string, boolean>>({});
   const [switching, setSwitching] = useState<string | null>(null);
   const [lastFailure, setLastFailure] = useState<Store['lastFailure']>(null);
+  const [modeLive, setModeLive] = useState<Record<string, ModeLive | null>>({});
+  const [applyingMode, setApplyingMode] = useState<string | null>(null);
+  const [lastModeResult, setLastModeResult] = useState<Store['lastModeResult']>(null);
   const stateRef = useRef(state);
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -371,6 +392,56 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refreshLive, update],
   );
 
+  const refreshModes = useCallback(async () => {
+    // Só agentes Windows sabem ligar/desligar telas e trocar o áudio (o do Mac ainda não existe).
+    const pcs = stateRef.current.computers.filter((c) => c.agentUrl.trim() && c.kind === 'windows');
+    const entries = await Promise.all(
+      pcs.map(async (c) => {
+        try {
+          const [displays, audio] = await Promise.all([callAgent(c, agent.displays, true), callAgent(c, agent.audio, true)]);
+          return [c.id, { displays, audio }] as const;
+        } catch {
+          return [c.id, null] as const;
+        }
+      }),
+    );
+    setModeLive(Object.fromEntries(entries));
+  }, [callAgent]);
+
+  const applyMode = useCallback(
+    async (modeId: string) => {
+      const { computers, modes } = stateRef.current;
+      const mode = modes?.find((m) => m.id === modeId);
+      const computer = computers.find((c) => c.id === mode?.computerId);
+      if (!mode || !computer) return;
+      setApplyingMode(modeId);
+      setLastModeResult(null);
+      const messages: string[] = [];
+      let ok = false;
+      try {
+        const r = await callAgent(computer, (x) => agent.applyMode(x, {
+          displays: mode.displays.map((d) => d.id),
+          primary: mode.primaryId ?? null,
+          audioDeviceId: mode.audio?.id ?? null,
+        }));
+        ok = r.ok;
+        if (r.displays && !r.displays.ok) messages.push(`Telas: ${r.displays.error ?? 'falhou'}`);
+        if (r.audio && !r.audio.ok) messages.push(`Áudio: ${r.audio.error ?? 'falhou'}`);
+      } catch (e) {
+        messages.push((e as Error).message);
+      } finally {
+        setApplyingMode(null);
+      }
+      setLastModeResult({ modeId, ok, messages });
+      // Telas ligadas/desligadas mudam o que o DDC enxerga. Uma tela que acabou de ligar leva alguns
+      // segundos para responder DDC (medido no AW2518HF), então relê de novo depois.
+      await Promise.all([refreshModes(), refreshLive()]);
+      await sleep(4000);
+      await refreshLive();
+    },
+    [callAgent, refreshLive, refreshModes],
+  );
+
   // Voltar para o app (ex.: depois de o PC reiniciar e ganhar outro IP) relê os agentes, o que já dispara a busca.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
@@ -392,6 +463,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Embrulhado: usado direto em onPress, que passaria o evento como argumento.
       refreshLive: () => refreshLive(),
       switchTo,
+      modeLive,
+      applyingMode,
+      lastModeResult,
+      refreshModes,
+      applyMode,
+      saveMode: (mode) =>
+        update((s) => {
+          const modes = s.modes ?? [];
+          const idx = modes.findIndex((m) => m.id === mode.id);
+          return { ...s, modes: idx >= 0 ? modes.map((m) => (m.id === mode.id ? mode : m)) : [...modes, mode] };
+        }),
+      removeMode: (id) => update((s) => ({ ...s, modes: (s.modes ?? []).filter((m) => m.id !== id) })),
       pairComputer,
       addDestination: (kind) =>
         update((s) => {
@@ -407,6 +490,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((s) => ({
           ...s,
           computers: s.computers.filter((c) => c.id !== id),
+          modes: (s.modes ?? []).filter((m) => m.computerId !== id),
           monitors: s.monitors.map((m) => {
             const inputs = { ...m.inputs };
             delete inputs[id];
@@ -424,9 +508,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update(() => defaultState());
         setLive({});
         setAgentErrors({});
+        setModeLive({});
+        setLastModeResult(null);
       },
     }),
-    [ready, state, live, agentErrors, refreshing, locating, switching, lastFailure, refreshLive, switchTo, pairComputer, update],
+    [
+      ready, state, live, agentErrors, refreshing, locating, switching, lastFailure, refreshLive, switchTo, pairComputer, update,
+      modeLive, applyingMode, lastModeResult, refreshModes, applyMode,
+    ],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

@@ -36,11 +36,28 @@ export interface MonitorConfig {
   inputs: Record<string, number | null | undefined>;
 }
 
+/**
+ * Modo de um computador Windows: quais telas ficam ligadas na área de trabalho e qual a saída de áudio
+ * padrão (ex.: "Só a TV" = só a LG ligada e o som saindo por ela). Os nomes ficam guardados para
+ * aparecerem mesmo com a tela ou o dispositivo desligado.
+ */
+export interface DisplayMode {
+  id: string;
+  name: string;
+  computerId: string;
+  displays: { id: string; name: string }[];
+  /** Tela principal (a primeira, se não escolher). */
+  primaryId?: string | null;
+  /** null = não mexe no áudio. */
+  audio?: { id: string; name: string } | null;
+}
+
 export interface PersistedState {
   version: 1;
   computers: Computer[];
   monitors: MonitorConfig[];
   history?: HistoryEntry[];
+  modes?: DisplayMode[];
 }
 
 /** Formato devolvido pelo agente em GET /monitors. */
@@ -73,6 +90,36 @@ export interface SwitchResult {
   attempts: number;
   verified: boolean | null;
   error: string | null;
+}
+
+/** GET /displays: telas conectadas ao PC, ligadas ou não na área de trabalho. */
+export interface AgentDisplay {
+  id: string;
+  name: string;
+  manufacturer: string;
+  connection: string;
+  active: boolean;
+  primary: boolean;
+}
+
+/** GET /audio: saídas de áudio do Windows. */
+export interface AgentAudioDevice {
+  id: string;
+  name: string;
+  state: 'active' | 'unplugged';
+  isDefault: boolean;
+}
+
+export interface ModeResult {
+  ok: boolean;
+  displays: { ok: boolean; error: string | null; active: string[]; primary: string | null } | null;
+  audio: { ok: boolean; error: string | null; deviceId: string; name: string | null } | null;
+}
+
+/** Estado atual de telas e áudio de um computador, para saber qual modo está ativo (não é persistido). */
+export interface ModeLive {
+  displays: AgentDisplay[];
+  audio: AgentAudioDevice[];
 }
 
 /** O que cada agente enxerga agora (não é persistido). */

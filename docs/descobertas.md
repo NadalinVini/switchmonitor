@@ -19,6 +19,8 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 | O app reencontra o agente depois de o IP mudar? | **Sim, na versão web**: por varredura da /24 e por `<hostname>.local` | 2026-12-15 |
 | O Windows 11 responde mDNS (`DESKTOP-J3M8925.local`) para outros aparelhos? | **Sim** (o iPhone resolveu; do próprio PC não dá para testar) | 2026-12-15 |
 | O iPhone resolve `<hostname>.local` do PC? | **Sim**: Safari (`/health` do agente) e Expo Go (`exp://desktop-j3m8925.local:8081` abriu o app) | 2026-12-15 |
+| O agente desliga o AW2518HF e deixa só a TV, e liga de volta? | **Sim**: mesma resolução, AW2518HF volta como principal e responde DDC ~5 s depois | 2026-12-15 |
+| A saída de áudio da TV continua ativa com só a TV ligada? | **Sim** (ativa e padrão); trocar a padrão pelo agente funciona | 2026-12-15 |
 
 ## Peculiaridades observadas
 
@@ -48,6 +50,28 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - Depois a janela passou a ter um QR code só (o scanner do app já lê o link `exp://`, então o segundo era redundante).
 - **iPhone pareou** escaneando o QR code único do launcher (usuário confirmou). Ainda não confirmados: leitura pelo scanner dentro do app e o QR de reserva `switchmonitor://` (Expo fora do ar).
 
+### 2026-12-15 — Modos (telas + áudio): leitura
+- Agente v0.3.0 numa segunda instância (porta 7481, `SWITCHMONITOR_CONFIG` apontando para uma cópia do `agent.json`).
+- `GET /displays`: AW2518HF (`TXXVM9651ECU`, DisplayPort, principal) e a TV **LG C2**, que se apresenta como `LG TV SSCR2` (EDID GSM/0xC0C8, HDMI). A série do EDID da TV é `16843009` = 0x01010101 (vazia), então o id dela é `GSM-C0C8-UID4352`. O P2419H não aparece (sem cabo DP).
+- `GET /audio`: saídas `LG TV SSCR2 (NVIDIA High Definition Audio)` (padrão hoje), `DELL AW2518HF (NVIDIA ...)`, `Realtek Digital Output` ativas; `Speakers (Realtek)` desconectada. O headset G935 não aparece quando o receptor está desligado (estado "não presente").
+- App web (393×852): criou os modos "Só a TV" e "Normal" (AW2518HF + TV); "Normal" apareceu como ativo, batendo com o estado real.
+- O Expo do launcher roda com `CI=1` (sem recarregar ao editar): para testar mudanças no app pela web, suba outro Metro (`npx expo start --web --port 8082`) ou reinicie o launcher.
+
+
+### 2026-12-15 — Modos: "Só a TV" e volta para "Normal" (com autorização)
+- App web (porta 8082) → agente de teste (7481), botão **Só a TV**: `SDC_TOPOLOGY_SUPPLIED` funcionou de primeira (código 0). Ficou só a TV ligada, como principal, em **3840×2160 a 60 Hz** (o Windows reaplicou o modo que lembrava para esse conjunto). O AW2518HF continuou em `/displays` com `active: false` e saiu de `/monitors`.
+- Com só a TV ligada, a saída `LG TV SSCR2 (NVIDIA ...)` continuou ativa e padrão; a saída `DELL AW2518HF (NVIDIA ...)` sumiu da lista (não fica nem "desconectada").
+- Botão **Normal**: de novo `SDC_TOPOLOGY_SUPPLIED` = 0. O AW2518HF voltou como principal em 1920×1080 em 0,0, com a TV à direita. Ele passou de `\\.\DISPLAY1` para `\\.\DISPLAY2`, mas os ids não mudam (não dependem do nome GDI).
+- Logo após religar, a leitura DDC do AW2518HF veio vazia (app mostrou "Estado desconhecido"); ~5 s depois respondeu entrada 15. Correção: o app relê de novo 4 s depois de aplicar um modo.
+- Áudio: `POST /mode` só com `audioDeviceId` trocou a saída padrão para `Realtek Digital Output` e de volta para a TV, as duas com `ok: true` (`IPolicyConfig.SetDefaultEndpoint` funciona). Ninguém conferiu de ouvido se o som saiu na TV.
+
+
+### 2026-12-15 — Expo Go não carregava ("verifique a conectividade")
+- Causa: o roteador (DHCP) trocou o IP do PC de 192.168.1.27 para **192.168.1.4**. O launcher aberto em 13/12 e o QR que o iPhone guardou ainda apontavam para o .27 (link do Expo Go e endereço do agente salvo no app).
+- O Metro em si respondia no IP novo (o manifesto usa o host da requisição); o problema era só o endereço guardado no celular.
+- Correção: fechar o launcher, recompilar (v0.3.0), abrir de novo e escanear o QR novo; o pareamento casa pelo `id` do agente e só atualiza endereço e token.
+- Para não repetir: reservar um IP fixo para o PC no roteador (reserva de DHCP pelo MAC da placa Ethernet). Depois disso o app passou a reencontrar o PC sozinho (entrada seguinte).
+
 ### 2026-12-15 — IP do PC mudou (DHCP) e o app reencontra o agente
 - O roteador trocou o IP do PC de 192.168.1.27 para 192.168.1.4; o app e o Expo Go pararam até reabrir o launcher e escanear o QR de novo.
 - mDNS no PC: regras de firewall `mDNS (UDP-In)` habilitadas também no perfil Público; `EnableMDNS` não definido (padrão ligado). Uma consulta mDNS crua (tipo A, `DESKTOP-J3M8925.local`) enviada **do próprio PC** não teve resposta, nem por multicast nem direto para 192.168.1.4:5353; o Windows não responde à própria consulta, então isso **não prova nada** sobre outros aparelhos. A rede tem multicast funcionando: `_services._dns-sd._udp.local` teve respostas de 192.168.1.5 e 192.168.1.3.
@@ -62,7 +86,8 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 
 ## Próximos testes (em ordem)
 
-0. **Troca de IP de ponta a ponta no iPhone**: com o launcher deste branch, escanear o QR novo (link `.local`) uma vez. Depois, numa troca de IP (ou forçando: renovar o DHCP do PC), fechar e reabrir o Expo Go e conferir que ele abre o app e que o app reencontra o PC sem novo QR.
+0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
+0. **Troca de IP de ponta a ponta no iPhone**: com o launcher novo, escanear o QR novo (link `.local`) uma vez. Depois, numa troca de IP (ou forçando: renovar o DHCP do PC), fechar e reabrir o Expo Go e conferir que ele abre o app e que o app reencontra o PC sem novo QR.
 
 0. **Scanner do app** (Computadores → Escanear QR code) no mesmo QR, e uma troca ida e volta depois do pareamento novo.
 
