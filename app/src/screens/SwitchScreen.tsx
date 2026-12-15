@@ -1,15 +1,25 @@
 import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { inputLabel } from '../inputs';
-import { useStore } from '../store';
+import { isModeActive, useStore } from '../store';
 import { Card, colors, Dot, Muted, SectionTitle } from '../ui';
+import { modeSummary } from './ModesScreen';
 
 export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
-  const { state, live, agentErrors, refreshing, switching, lastFailure, refreshLive, switchTo } = useStore();
+  const {
+    state, live, agentErrors, refreshing, switching, lastFailure, refreshLive, switchTo,
+    modeLive, applyingMode, lastModeResult, refreshModes, applyMode,
+  } = useStore();
   const { computers, monitors } = state;
+  const modes = state.modes ?? [];
+
+  const refreshAll = () => {
+    refreshLive();
+    refreshModes();
+  };
 
   useEffect(() => {
-    refreshLive();
+    refreshAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -28,7 +38,7 @@ export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
   return (
     <ScrollView
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshLive} tintColor={colors.muted} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.muted} />}
     >
       <Text style={styles.title}>SwitchMonitor</Text>
       <Muted>Toque no computador que deve aparecer nos monitores.</Muted>
@@ -74,6 +84,39 @@ export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
           ))}
         </Card>
       )}
+
+      {modes.length > 0 && <SectionTitle>Modos</SectionTitle>}
+      {modes.map((m) => {
+        const active = isModeActive(m, modeLive[m.computerId]);
+        const busy = applyingMode === m.id;
+        const failed = lastModeResult?.modeId === m.id && !lastModeResult.ok ? lastModeResult.messages : null;
+        return (
+          <Pressable
+            key={m.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Ativar modo ${m.name}`}
+            disabled={!!applyingMode || !!switching}
+            onPress={() => applyMode(m.id)}
+            style={({ pressed }) => [
+              styles.modeButton,
+              active && styles.bigButtonActive,
+              failed && { borderColor: colors.danger },
+              { opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modeName}>{m.name}</Text>
+              <Text style={styles.bigHint}>{busy ? 'Aplicando… (as telas podem piscar)' : modeSummary(m)}</Text>
+              {failed?.map((msg) => (
+                <Text key={msg} style={[styles.bigHint, { color: colors.danger, marginTop: 4 }]}>
+                  {msg}
+                </Text>
+              ))}
+            </View>
+            {busy ? <ActivityIndicator color={colors.text} /> : <View style={[styles.led, active && { backgroundColor: colors.ok }]} />}
+          </Pressable>
+        );
+      })}
 
       {computers.length === 0 && (
         <Card>
@@ -135,6 +178,17 @@ const styles = StyleSheet.create({
     minHeight: 110,
   },
   bigButtonActive: { borderColor: colors.ok, backgroundColor: '#12201A' },
+  modeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: colors.cardBorder,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 10,
+  },
+  modeName: { color: colors.text, fontSize: 18, fontWeight: '700', marginBottom: 2 },
   bigKind: { color: colors.muted, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8 },
   bigName: { color: colors.text, fontSize: 26, fontWeight: '700', marginVertical: 2 },
   bigHint: { color: colors.muted, fontSize: 14 },

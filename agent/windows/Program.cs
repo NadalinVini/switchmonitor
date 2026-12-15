@@ -28,7 +28,11 @@ internal static class Program
             return 0;
         }
 
-        using var mutex = new Mutex(true, @"Local\SwitchMonitor.Agent", out var firstInstance);
+        // Uma instância por arquivo de config: com SWITCHMONITOR_CONFIG dá para rodar um segundo agente (outra porta) em testes.
+        var mutexName = Environment.GetEnvironmentVariable("SWITCHMONITOR_CONFIG") is { Length: > 0 } custom
+            ? @"Local\SwitchMonitor.Agent." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(custom.ToLowerInvariant())))[..16]
+            : @"Local\SwitchMonitor.Agent";
+        using var mutex = new Mutex(true, mutexName, out var firstInstance);
         if (!firstInstance)
         {
             if (console)

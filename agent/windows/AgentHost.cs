@@ -6,6 +6,8 @@ namespace SwitchMonitor.Agent;
 public record InputRequest(int Input);
 public record SwitchItem(string MonitorId, int Input);
 public record SwitchRequest(List<SwitchItem>? Inputs);
+/// <summary>Modo: telas ligadas no Windows + saída de áudio padrão. Campo nulo = não mexe naquilo.</summary>
+public record ModeRequest(List<string>? Displays, string? Primary, string? AudioDeviceId);
 
 /// <summary>Servidor HTTP do agente (contrato em docs/arquitetura.md).</summary>
 public static class AgentHost
@@ -18,6 +20,8 @@ public static class AgentHost
         builder.WebHost.UseUrls($"http://0.0.0.0:{config.Port}");
         builder.Services.AddSingleton(config);
         builder.Services.AddSingleton<MonitorService>();
+        builder.Services.AddSingleton<DisplayService>();
+        builder.Services.AddSingleton<AudioService>();
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
         builder.Logging.ClearProviders();
         if (console) builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
@@ -77,6 +81,25 @@ public static class AgentHost
                 results.Add(r ?? (object)new { monitorId = item.MonitorId, input = item.Input, ok = false, attempts = 0, verified = (bool?)null, error = "não encontrado" });
             }
             return Results.Ok(results);
+        });
+
+        app.MapGet("/displays", async (DisplayService svc) => await svc.ListAsync());
+
+        app.MapGet("/audio", (AudioService svc) => svc.List());
+
+        // Primeiro as telas (a saída HDMI da TV só aparece com a tela ligada), depois o áudio.
+        app.MapPost("/mode", async (ModeRequest req, DisplayService displays, AudioService audio, CancellationToken ct) =>
+        {
+            if (req.Displays is { Count: 0 }) return Results.BadRequest(new { error = "Escolha pelo menos uma tela." });
+            DisplayApplyResult? d = null;
+            AudioApplyResult? a = null;
+            if (req.Displays is not null) d = await displays.ApplyAsync(req.Displays, req.Primary, ct);
+            if (!string.IsNullOrWhiteSpace(req.AudioDeviceId))
+            {
+                try { a = await audio.SetDefaultAsync(req.AudioDeviceId, TimeSpan.FromSeconds(8), ct); }
+                catch (Exception ex) { a = new AudioApplyResult(false, ex.Message, req.AudioDeviceId, null); }
+            }
+            return Results.Ok(new { ok = (d?.Ok ?? true) && (a?.Ok ?? true), displays = d, audio = a });
         });
 
         return app;

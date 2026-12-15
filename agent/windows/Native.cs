@@ -38,7 +38,18 @@ internal static class Native
     [DllImport("dxva2.dll", SetLastError = true, CharSet = CharSet.Ansi)] public static extern bool CapabilitiesRequestAndCapabilitiesReply(IntPtr hMonitor, StringBuilder caps, uint length);
 
     // ---------- DisplayConfig ----------
+    public const uint QDC_ALL_PATHS = 0x1;
     public const uint QDC_ONLY_ACTIVE_PATHS = 0x2;
+    public const uint DISPLAYCONFIG_PATH_ACTIVE = 0x1;
+    public const uint DISPLAYCONFIG_PATH_MODE_IDX_INVALID = 0xFFFFFFFF;
+    public const uint DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE = 1;
+    public const uint SDC_TOPOLOGY_SUPPLIED = 0x10;
+    public const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x20;
+    public const uint SDC_VALIDATE = 0x40;
+    public const uint SDC_APPLY = 0x80;
+    public const uint SDC_SAVE_TO_DATABASE = 0x200;
+    public const uint SDC_ALLOW_CHANGES = 0x400;
+    public const uint SDC_ALLOW_PATH_ORDER_CHANGES = 0x2000;
     public const uint DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1;
     public const uint DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2;
 
@@ -59,9 +70,22 @@ internal static class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct DISPLAYCONFIG_PATH_INFO { public DISPLAYCONFIG_PATH_SOURCE_INFO sourceInfo; public DISPLAYCONFIG_PATH_TARGET_INFO targetInfo; public uint flags; }
 
-    /// <summary>Só reservamos o tamanho (64 bytes); o conteúdo dos modos não é usado.</summary>
-    [StructLayout(LayoutKind.Sequential, Size = 64)]
-    public struct DISPLAYCONFIG_MODE_INFO { public uint infoType; public uint id; public LUID adapterId; }
+    /// <summary>
+    /// 64 bytes. Depois do cabeçalho vem uma união; só usamos a parte do modo de origem (posição na área de
+    /// trabalho: a origem em 0,0 é o monitor principal). Os demais bytes são copiados como vieram.
+    /// </summary>
+    [StructLayout(LayoutKind.Explicit, Size = 64)]
+    public struct DISPLAYCONFIG_MODE_INFO
+    {
+        [FieldOffset(0)] public uint infoType;
+        [FieldOffset(4)] public uint id;
+        [FieldOffset(8)] public LUID adapterId;
+        [FieldOffset(16)] public uint sourceWidth;
+        [FieldOffset(20)] public uint sourceHeight;
+        [FieldOffset(24)] public uint sourcePixelFormat;
+        [FieldOffset(28)] public int sourcePositionX;
+        [FieldOffset(32)] public int sourcePositionY;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct DISPLAYCONFIG_DEVICE_INFO_HEADER { public uint type; public uint size; public LUID adapterId; public uint id; }
@@ -87,6 +111,7 @@ internal static class Native
     [DllImport("user32.dll")] public static extern int QueryDisplayConfig(uint flags, ref uint numPaths, [Out] DISPLAYCONFIG_PATH_INFO[] paths, ref uint numModes, [Out] DISPLAYCONFIG_MODE_INFO[] modes, IntPtr topology);
     [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_SOURCE_DEVICE_NAME request);
     [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_TARGET_DEVICE_NAME request);
+    [DllImport("user32.dll")] public static extern int SetDisplayConfig(uint numPaths, [In] DISPLAYCONFIG_PATH_INFO[]? paths, uint numModes, [In] DISPLAYCONFIG_MODE_INFO[]? modes, uint flags);
 
     public static string OutputTechnologyName(uint tech) => tech switch
     {
