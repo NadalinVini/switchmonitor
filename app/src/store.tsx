@@ -1,10 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { agent } from './api';
+import { AppState } from 'react-native';
+import { agent, AgentError, probeHealth } from './api';
+import { findAgent } from './discovery';
 import type { PairingInfo } from './pairing';
 import { defaultState, loadState, newId, saveState } from './storage';
 import type { AgentMonitor, Computer, ComputerKind, HistoryEntry, LiveView, PersistedState } from './types';
 
 export type MonitorSwitchOutcome = HistoryEntry['outcomes'][number] & { verified?: boolean | null };
+
+type RelocateResult = { kind: 'moved'; computer: Computer } | { kind: 'same' } | { kind: 'notFound' } | { kind: 'skipped' };
 
 export interface PairResult {
   ok: boolean;
@@ -17,6 +21,8 @@ interface Store {
   live: LiveView;
   agentErrors: Record<string, string | null>;
   refreshing: boolean;
+  /** Computadores cujo agente está sendo procurado na rede (o endereço salvo parou de responder). */
+  locating: Record<string, boolean>;
   switching: string | null;
   /** Só as falhas da última troca, para avisar na tela principal. O detalhe completo fica no histórico. */
   lastFailure: { computerName: string; messages: string[] } | null;
@@ -35,6 +41,10 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 
 const HISTORY_LIMIT = 50;
+/** Depois de uma busca sem sucesso, espera isto antes de varrer a rede de novo para o mesmo computador. */
+const SEARCH_COOLDOWN_MS = 60_000;
+/** Conferência rápida do endereço salvo antes de cada chamada (na LAN, o agente responde em milissegundos). */
+const HEALTH_TIMEOUT_MS = 2500;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -61,11 +71,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<LiveView>({});
   const [agentErrors, setAgentErrors] = useState<Record<string, string | null>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [locating, setLocating] = useState<Record<string, boolean>>({});
   const [switching, setSwitching] = useState<string | null>(null);
   const [lastFailure, setLastFailure] = useState<Store['lastFailure']>(null);
   const stateRef = useRef(state);
   const liveRef = useRef(live);
   liveRef.current = live;
+  const searches = useRef<Record<string, Promise<RelocateResult>>>({});
+  const lastFailedSearch = useRef<Record<string, number>>({});
+  const refreshAfterMove = useRef<() => void>(() => {});
 
   useEffect(() => {
     loadState().then((s) => {
@@ -83,6 +97,81 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveState(next).catch(() => {});
   }, []);
 
+  /**
+   * O endereço salvo de um agente não respondeu: procura o agente na rede (discovery.ts) e, se ele mudou de IP,
+   * atualiza o cadastro. Uma busca por computador de cada vez; depois de uma busca sem sucesso, espera um pouco.
+   */
+  const relocate = useCallback(
+    (c: Computer): Promise<RelocateResult> => {
+      const running = searches.current[c.id];
+      if (running) return running;
+      if (Date.now() - (lastFailedSearch.current[c.id] ?? 0) < SEARCH_COOLDOWN_MS) return Promise.resolve({ kind: 'skipped' });
+      const search = (async (): Promise<RelocateResult> => {
+        setLocating((l) => ({ ...l, [c.id]: true }));
+        try {
+          const found = await findAgent(c);
+          if (!found) {
+            lastFailedSearch.current[c.id] = Date.now();
+            return { kind: 'notFound' };
+          }
+          delete lastFailedSearch.current[c.id];
+          const current = stateRef.current.computers.find((x) => x.id === c.id);
+          if (!current) return { kind: 'notFound' };
+          const hostname = found.health.hostname || current.hostname;
+          if (found.url === current.agentUrl.trim().replace(/\/+$/, '')) {
+            if (hostname !== current.hostname) update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === c.id ? { ...x, hostname } : x)) }));
+            return { kind: 'same' };
+          }
+          const moved: Computer = { ...current, agentUrl: found.url, hostname };
+          update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === c.id ? moved : x)) }));
+          return { kind: 'moved', computer: moved };
+        } finally {
+          delete searches.current[c.id];
+          setLocating((l) => {
+            const next = { ...l };
+            delete next[c.id];
+            return next;
+          });
+        }
+      })();
+      searches.current[c.id] = search;
+      return search;
+    },
+    [update],
+  );
+
+  /**
+   * Chama o agente pelo endereço mais recente do cadastro. Antes, um GET /health rápido confere que quem está
+   * naquele endereço é o mesmo agente (id); se não for ou não responder, procura na rede antes de chamar.
+   * Sem isso, um IP morto só seria notado depois do tempo esgotado da chamada real (até 15 s em /monitors).
+   * `background`: não espera a busca (leitura de estado); falha já e relê tudo quando o agente for achado.
+   */
+  const callAgent = useCallback(
+    async function <T>(c: Computer, fn: (c: Computer) => Promise<T>, background = false): Promise<T> {
+      let target = stateRef.current.computers.find((x) => x.id === c.id) ?? c;
+      const health = await probeHealth(target.agentUrl, HEALTH_TIMEOUT_MS);
+      const same = !!health && (!target.agentId || !health.id || health.id === target.agentId);
+      if (!same && background) {
+        const name = target.name;
+        relocate(target).then((r) => {
+          if (r.kind === 'moved' || r.kind === 'same') refreshAfterMove.current();
+          else if (r.kind === 'notFound') setAgentErrors((e) => ({ ...e, [c.id]: `${name}: não respondeu e não foi achado na rede` }));
+        });
+        const searching = !!searches.current[target.id];
+        throw new AgentError(`${name}: sem resposta no endereço salvo${searching ? '; procurando na rede…' : ''}`);
+      }
+      if (!same) {
+        const r = await relocate(target);
+        if (r.kind === 'moved') target = r.computer;
+        else if (r.kind === 'notFound') throw new AgentError(`${target.name}: não respondeu e não foi achado na rede`);
+        else if (r.kind === 'skipped') throw new AgentError(`${target.name}: não foi possível conectar`);
+        // 'same': respondeu na segunda tentativa, segue no mesmo endereço.
+      }
+      return fn(target);
+    },
+    [relocate],
+  );
+
   const refreshLive = useCallback(
     async (expected?: Record<string, number>) => {
       const { computers } = stateRef.current;
@@ -92,7 +181,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const results = await Promise.all(
           withAgent.map(async (c) => {
             try {
-              return { c, monitors: await agent.monitors(c), error: null as string | null };
+              return { c, monitors: await callAgent(c, agent.monitors, true), error: null as string | null };
             } catch (e) {
               return { c, monitors: [] as AgentMonitor[], error: (e as Error).message };
             }
@@ -116,6 +205,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setLive(view);
         setAgentErrors(errors);
+
+        // Pareados antes de o QR levar o hostname: aprende pelo /health, para a busca por <hostname>.local.
+        for (const r of results) {
+          if (r.error || r.c.hostname) continue;
+          agent
+            .health(stateRef.current.computers.find((x) => x.id === r.c.id) ?? r.c)
+            .then((h) => {
+              if (!h.hostname || (r.c.agentId && h.id && h.id !== r.c.agentId)) return;
+              update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === r.c.id ? { ...x, hostname: h.hostname } : x)) }));
+            })
+            .catch(() => {});
+        }
 
         // Incorpora monitores novos e preenche códigos que faltam (ex.: computador adicionado depois).
         update((s) => {
@@ -149,8 +250,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setRefreshing(false);
       }
     },
-    [update],
+    [callAgent, update],
   );
+  refreshAfterMove.current = () => void refreshLive();
 
   const switchTo = useCallback(
     async (computerId: string) => {
@@ -181,7 +283,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           let done = false;
           for (const ex of executors) {
             try {
-              const r = await agent.setInput(ex, m.id, input);
+              const r = await callAgent(ex, (x) => agent.setInput(x, m.id, input));
               if (r.ok) {
                 outcomes.push({ monitorId: m.id, model: m.model, status: 'ok', via: ex.name, verified: r.verified });
                 expected[m.id] = input;
@@ -222,7 +324,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await sleep(4000);
       await refreshLive(expected);
     },
-    [refreshLive, update],
+    [callAgent, refreshLive, update],
   );
 
   const pairComputer = useCallback(
@@ -233,6 +335,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         return { ok: false, message: `Não consegui falar com ${info.name}: ${(e as Error).message.replace(/^[^:]+: /, '')}` };
       }
+      // QR antigo (sem `host`): pega o nome na rede pelo /health, para reencontrar o PC se o IP mudar.
+      const hostname = info.hostname || (await agent.health(probe).catch(() => null))?.hostname || undefined;
 
       let isNew = false;
       update((s) => {
@@ -242,11 +346,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         let computers: Computer[];
         if (existing) {
           computers = s.computers.map((c) =>
-            c.id === existing.id ? { ...c, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId || c.agentId, kind: info.kind } : c,
+            c.id === existing.id
+              ? { ...c, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId || c.agentId, kind: info.kind, hostname: hostname ?? c.hostname }
+              : c,
           );
         } else {
           isNew = true;
-          computers = [...s.computers, { id: newId(), name: info.name, kind: info.kind, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId }];
+          computers = [
+            ...s.computers,
+            { id: newId(), name: info.name, kind: info.kind, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId, hostname },
+          ];
         }
         // Sem nenhum destino ainda, cria o "outro computador" (o caso comum: PC + Mac), para a troca já funcionar.
         if (!computers.some((c) => !c.agentUrl.trim())) {
@@ -262,6 +371,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [refreshLive, update],
   );
 
+  // Voltar para o app (ex.: depois de o PC reiniciar e ganhar outro IP) relê os agentes, o que já dispara a busca.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && stateRef.current.computers.some((c) => c.agentUrl.trim())) refreshLive();
+    });
+    return () => sub.remove();
+  }, [refreshLive]);
+
   const store = useMemo<Store>(
     () => ({
       ready,
@@ -269,6 +386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       live,
       agentErrors,
       refreshing,
+      locating,
       switching,
       lastFailure,
       // Embrulhado: usado direto em onPress, que passaria o evento como argumento.
@@ -308,7 +426,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAgentErrors({});
       },
     }),
-    [ready, state, live, agentErrors, refreshing, switching, lastFailure, refreshLive, switchTo, pairComputer, update],
+    [ready, state, live, agentErrors, refreshing, locating, switching, lastFailure, refreshLive, switchTo, pairComputer, update],
   );
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

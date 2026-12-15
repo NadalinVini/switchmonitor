@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Net.NetworkInformation;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -12,16 +13,20 @@ public sealed class TrayContext : ApplicationContext
 
     private readonly AgentConfig _config;
     private readonly ExpoRunner _expo;
+    private readonly ILogger _log;
     private readonly NotifyIcon _icon;
     private readonly Control _invoker = new();
     private readonly EventWaitHandle _showSignal = new(false, EventResetMode.AutoReset, ShowEventName);
     private readonly RegisteredWaitHandle _showWait;
     private PairingForm? _form;
+    private string _address;
 
-    public TrayContext(AgentConfig config, ExpoRunner expo)
+    public TrayContext(AgentConfig config, ExpoRunner expo, ILogger log)
     {
         _config = config;
         _expo = expo;
+        _log = log;
+        _address = CurrentAddress();
         _ = _invoker.Handle; // cria a janela invisível usada para voltar à thread da interface
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal,
             (_, _) => _invoker.BeginInvoke((Action)ShowPairing), null, Timeout.Infinite, executeOnlyOnce: false);
@@ -50,11 +55,16 @@ public sealed class TrayContext : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = Theme.AppIcon,
-            Text = $"SwitchMonitor — {config.Name}",
+            Text = TooltipText(),
             ContextMenuStrip = menu,
             Visible = true,
         };
         _icon.DoubleClick += (_, _) => ShowPairing();
+
+        // O roteador pode trocar o IP do PC (DHCP). O agente escuta em todas as interfaces e segue funcionando;
+        // o app reencontra o PC sozinho (hostname.local ou varredura da sub-rede). Aqui só atualizamos o que
+        // aparece no PC e avisamos. A janela de pareamento já refaz o QR code a cada segundo.
+        NetworkChange.NetworkAddressChanged += OnAddressChanged;
 
         if (!config.PairingShown)
         {
@@ -69,6 +79,36 @@ public sealed class TrayContext : ApplicationContext
         {
             _icon.ShowBalloonTip(3000, "SwitchMonitor", "Rodando na bandeja. Clique duas vezes no ícone para parear um celular.", ToolTipIcon.None);
         }
+    }
+
+    private static string CurrentAddress() => Network.LanAddress()?.ToString() ?? "";
+
+    /// <summary>Dica do ícone (o Windows corta em 127 caracteres).</summary>
+    private string TooltipText()
+    {
+        var text = $"SwitchMonitor — {_config.Name}" + (_address.Length > 0 ? $" · {_address}" : " · sem rede");
+        return text.Length > 127 ? text[..127] : text;
+    }
+
+    private void OnAddressChanged(object? sender, EventArgs e)
+    {
+        // Vem de uma thread do sistema, várias vezes por mudança: compara com o último IP e volta para a thread da interface.
+        var now = CurrentAddress();
+        if (now == _address || now.Length == 0) return;
+        try { _invoker.BeginInvoke(() => ApplyAddress(now)); } catch (InvalidOperationException) { }
+    }
+
+    private void ApplyAddress(string now)
+    {
+        if (now == _address) return;
+        var before = _address;
+        _address = now;
+        _log.LogInformation("IP do PC mudou: {Before} -> {Now}", before.Length > 0 ? before : "(nenhum)", now);
+        _icon.Text = TooltipText();
+        if (before.Length == 0) return; // o launcher abriu sem rede: não havia endereço antigo no celular
+        var expoHint = _config.ExpoUseHostname ? "" : " Se o Expo Go não abrir o app, escaneie o QR code de novo.";
+        _icon.ShowBalloonTip(6000, "SwitchMonitor: IP mudou",
+            $"Agora {now} (antes {before}). O app no iPhone reencontra este PC sozinho.{expoHint}", ToolTipIcon.None);
     }
 
     private static ToolStripMenuItem Item(string text, EventHandler? onClick) =>
@@ -89,6 +129,7 @@ public sealed class TrayContext : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         _showWait.Unregister(null);
         _showSignal.Dispose();
         _icon.Visible = false;

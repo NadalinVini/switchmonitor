@@ -11,7 +11,7 @@ Leia antes de mexer:
 
 | Item | Detalhe |
 |---|---|
-| PC | Windows 11, placa NVIDIA, IP fixo esperado na LAN (hoje 192.168.1.20) |
+| PC | Windows 11, placa NVIDIA, IP por DHCP (hoje 192.168.1.10; era .27). O app reencontra o PC se o IP mudar (docs/arquitetura.md) |
 | Mac | Mac mini (DDC pelo HDMI ainda não testado) |
 | Monitor 1 | Monitor1: DP1 = 0x0F (PC), HDMI1 = 0x11 (Mac), HDMI2 = 0x12 |
 | Monitor 2 | ACME Monitor2: DP = 0x0F (PC, cabo DP ainda não chegou), HDMI = 0x11 (Mac) |

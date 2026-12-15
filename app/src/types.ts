@@ -9,6 +9,8 @@ export interface Computer {
   token: string;
   /** Id do agente (vem do QR code); reconhece o mesmo PC ao parear de novo. */
   agentId?: string;
+  /** Nome do computador na rede (vem do QR ou de GET /health); o app tenta `<hostname>.local` se o IP mudar. */
+  hostname?: string;
 }
 
 /** Uma troca feita pelo app, guardada em Configurações → Histórico. */
@@ -59,6 +61,8 @@ export interface AgentHealth {
   name: string;
   os: string;
   hostname: string;
+  /** IP atual do agente na LAN (agentes antigos não mandam). */
+  address?: string | null;
   version: string;
 }
 

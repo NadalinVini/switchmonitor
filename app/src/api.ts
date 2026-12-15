@@ -35,6 +35,28 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
   }
 }
 
+/**
+ * GET /health num endereço qualquer, sem token (a rota é pública). Usado na busca do agente quando o IP muda.
+ * `signal` cancela a busca inteira; devolve null em qualquer falha.
+ */
+export async function probeHealth(url: string, timeoutMs: number, signal?: AbortSignal): Promise<AgentHealth | null> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort);
+  const timer = setTimeout(abort, timeoutMs);
+  try {
+    const res = await fetch(url.replace(/\/+$/, '') + '/health', { signal: controller.signal });
+    if (!res.ok) return null;
+    const body = (await res.json()) as AgentHealth;
+    return body && typeof body === 'object' ? body : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
 export const agent = {
   health: (c: Computer) => request<AgentHealth>(c, '/health'),
   monitors: (c: Computer) => request<AgentMonitor[]>(c, '/monitors', {}, 15000),

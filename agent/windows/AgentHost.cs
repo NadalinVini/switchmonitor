@@ -51,7 +51,9 @@ public static class AgentHost
             id = config.Id,
             name = config.Name,
             os = "windows",
-            hostname = Environment.MachineName,
+            hostname = Network.HostName,
+            // IP atual na LAN: quem achou o agente por <hostname>.local guarda o IP (e continua podendo varrer a sub-rede).
+            address = Network.LanAddress()?.ToString(),
             version = Version,
         });
 

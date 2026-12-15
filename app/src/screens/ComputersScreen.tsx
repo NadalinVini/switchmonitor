@@ -5,7 +5,7 @@ import type { Computer } from '../types';
 import { Button, Card, Chip, colors, Dot, Muted, SectionTitle } from '../ui';
 
 function ComputerCard({ computer }: { computer: Computer }) {
-  const { agentErrors, renameComputer, removeComputer } = useStore();
+  const { agentErrors, locating, renameComputer, removeComputer } = useStore();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(computer.name);
   const hasAgent = !!computer.agentUrl.trim();
@@ -13,11 +13,13 @@ function ComputerCard({ computer }: { computer: Computer }) {
 
   const status = !hasAgent
     ? { color: colors.muted, text: 'Destino da troca (sem launcher). Outro computador pareado faz a troca.' }
-    : error === undefined
-      ? { color: colors.warn, text: 'Verificando…' }
-      : error
-        ? { color: colors.danger, text: error.replace(/^[^:]+: /, '') }
-        : { color: colors.ok, text: `Conectado · ${computer.agentUrl.replace(/^https?:\/\//, '')}` };
+    : locating[computer.id]
+      ? { color: colors.warn, text: 'Sem resposta no endereço salvo. Procurando na rede…' }
+      : error === undefined
+        ? { color: colors.warn, text: 'Verificando…' }
+        : error
+          ? { color: colors.danger, text: error.replace(/^[^:]+: /, '') }
+          : { color: colors.ok, text: `Conectado · ${computer.agentUrl.replace(/^https?:\/\//, '')}` };
 
   return (
     <Card>
