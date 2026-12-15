@@ -17,8 +17,8 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 | O Mac consegue puxar um monitor de volta estando no HDMI inativo? | **Não testado** | — |
 | O IP do PC muda sozinho? | **Sim**: o roteador trocou de 192.168.1.27 para 192.168.1.4 (DHCP) | 2026-12-15 |
 | O app reencontra o agente depois de o IP mudar? | **Sim, na versão web**: por varredura da /24 e por `<hostname>.local` | 2026-12-15 |
-| O Windows 11 responde mDNS (`DESKTOP-J3M8925.local`) para outros aparelhos? | **Não comprovado**: não dá para testar do próprio PC (ele não responde à própria consulta) | 2026-12-15 |
-| O iPhone (Safari / Expo Go) resolve `<hostname>.local` do PC? | **Não testado** | — |
+| O Windows 11 responde mDNS (`DESKTOP-J3M8925.local`) para outros aparelhos? | **Sim** (o iPhone resolveu; do próprio PC não dá para testar) | 2026-12-15 |
+| O iPhone resolve `<hostname>.local` do PC? | **Sim no Safari**: `http://desktop-j3m8925.local:7480/health` abriu. Expo Go ainda não testado | 2026-12-15 |
 
 ## Peculiaridades observadas
 
@@ -57,11 +57,11 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
   - mesmo endereço velho, com hostname: achou por `desktop-j3m8925.local` em **4,7 s** (no Windows, o próprio PC resolve o nome; não vale como teste de mDNS).
   - agente falso (Node, porta 7482, `/health` com `address`): achado por `.local` e gravado o IP informado (`192.168.1.4:7482`) em 2,8 s; achado por varredura com hostname inexistente em 6,8 s, e a tela relida sozinha depois.
   - agente que não existe (porta 7483): "Procurando na rede…" no computador; desistiu em **~17 s** ("não respondeu e não foi achado na rede"); o PC real apareceu na tela em 3,1 s, sem esperar a busca.
+- **iPhone, Safari**: `http://desktop-j3m8925.local:7480/health` abriu no Wi-Fi de casa (usuário confirmou). Logo, o Windows 11 responde mDNS para outros aparelhos e o iOS resolve `.local`: a busca do app por `<hostname>.local` deve funcionar no iPhone, além da varredura.
 
 ## Próximos testes (em ordem)
 
-0. **mDNS no iPhone**: no Safari do iPhone, abrir `http://desktop-j3m8925.local:7480/health` (Wi-Fi de casa). Se abrir, ligar `"expoUseHostname": true` no `agent.json`, reabrir o launcher, escanear o QR e conferir que o Expo Go abre o app. Depois, com o IP trocado (ou o endereço salvo errado), conferir que o app reencontra o PC e que o Expo Go reabre sem novo QR.
-
+0. **Expo Go por `.local`** (Safari já resolveu, ver acima): escanear um QR com `exp://desktop-j3m8925.local:8081` e ver se o Expo Go abre o app. Se abrir, ligar `"expoUseHostname": true` no `agent.json`, reabrir o launcher, escanear o QR e conferir que o Expo Go abre o app. Depois, com o IP trocado (ou o endereço salvo errado), conferir que o app reencontra o PC e que o Expo Go reabre sem novo QR.
 
 0. **Scanner do app** (Computadores → Escanear QR code) no mesmo QR, e uma troca ida e volta depois do pareamento novo.
 
