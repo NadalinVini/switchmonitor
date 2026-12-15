@@ -7,6 +7,7 @@ using SwitchMonitor.Agent;
 ///   (sem argumentos)  ícone na bandeja + agente HTTP + servidor do Expo; primeira vez abre o QR de pareamento.
 ///   --console         só o agente HTTP, com log no terminal (desenvolvimento).
 ///   --print-pairing   imprime os links de pareamento e sai.
+///   --create-shortcut cria o atalho "SwitchMonitor" na Área de Trabalho (com o ícone do app) e sai.
 /// </summary>
 internal static class Program
 {
@@ -16,7 +17,21 @@ internal static class Program
     private static int Main(string[] args)
     {
         var console = args.Contains("--console");
-        if (console || args.Contains("--print-pairing")) AttachConsole(-1);
+        if (console || args.Contains("--print-pairing") || args.Contains("--create-shortcut")) AttachConsole(-1);
+
+        if (args.Contains("--create-shortcut"))
+        {
+            try
+            {
+                Console.WriteLine($"Atalho criado: {DesktopShortcut.Create()}");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Não foi possível criar o atalho: {ex.Message}");
+                return 1;
+            }
+        }
 
         var config = AgentConfig.LoadOrCreate();
 

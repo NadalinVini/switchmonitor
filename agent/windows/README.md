@@ -39,6 +39,7 @@ Logs: `%USERPROFILE%\.switchmonitor\agent.log` (agente) e `expo.log` (servidor d
 | (nenhum) | bandeja + agente + Expo |
 | `--console` | só o agente, com log no terminal (desenvolvimento) |
 | `--print-pairing` | imprime os dois links de pareamento e sai |
+| `--create-shortcut` | cria o atalho "SwitchMonitor" na Área de Trabalho (ícone salvo em `%USERPROFILE%\.switchmonitor\SwitchMonitor.ico`) e sai |
 
 Só uma instância roda por vez (mutex `Local\SwitchMonitor.Agent`). Ao fechar o launcher, o Expo é encerrado junto (Job Object), mesmo se o processo for morto.
 
