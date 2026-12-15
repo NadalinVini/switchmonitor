@@ -19,6 +19,7 @@
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante+modelo+instância) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
 | **Pareamento por QR code**: o launcher mostra endereço + token num QR; o app lê e se configura | Ninguém digita IP nem token. O token pode ser longo (24 caracteres) porque só a câmera o lê. |
+| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Em 2026-12-15 o roteador trocou o IP do PC (.27 → .4) e tudo parou até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS (que o PC não consegue provar sozinho que responde) e leva ~12 s no pior caso. |
 | O PC roda um **launcher de bandeja** (agente + QR + servidor do Expo) que inicia com o Windows | Instalação sem configuração: abrir uma vez e escanear. |
 | Ao parear o primeiro computador, o app cria sozinho o **"outro computador"** como destino sem launcher (PC → Mac, Mac → PC) | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
 | App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac mini M4 pode compilar um build standalone depois. |
@@ -32,7 +33,11 @@ A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com o
 | `exp://<ip>:8081/--/pair?<params>` | servidor do Expo rodando | câmera do iPhone (abre o app no Expo Go e pareia) e o scanner do app |
 | `switchmonitor://pair?<params>` | Expo fora do ar | só o scanner do app ("Escanear QR code") |
 
-`<params>` = `v=1&id=<id do agente>&name=<nome>&os=windows&url=<http://ip:7480 codificado>&token=<token>`.
+`<params>` = `v=1&id=<id do agente>&name=<nome>&os=windows&url=<http://ip:7480 codificado>&token=<token>&host=<hostname>`.
+
+`host` é o nome do PC na rede (`Dns.GetHostName()`, o mesmo que o Windows anuncia por mDNS como `<hostname>.local`). QR codes antigos sem `host` continuam valendo: o app pega o nome em `GET /health`.
+
+Com `"expoUseHostname": true` no `agent.json`, o link do Expo Go vira `exp://<hostname>.local:8081/--/pair?...`. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (conferido: pedir o manifesto como `desktop-j3m8925.local:8081` devolve o bundle em `http://desktop-j3m8925.local:8081/...`), então o Expo Go reabriria o app mesmo depois de o IP mudar. Fica **desligado** até confirmar que o iPhone resolve `.local` (ver docs/descobertas.md).
 
 O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
 1. testa `GET /monitors` com o token (se falhar, não salva nada);
@@ -40,15 +45,28 @@ O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inc
 3. cria o "outro computador" se ainda não houver destino sem agente;
 4. busca os monitores e sugere a entrada de cada computador (a entrada atual para quem enxerga o monitor; HDMI para Mac e DP para Windows nos demais).
 
+### Endereço do agente muda (DHCP)
+
+O app guarda `agentUrl` (IP), `agentId` e `hostname` de cada computador. Antes de cada chamada a um agente (`app/src/store.tsx`, `callAgent`), faz um `GET /health` rápido (2,5 s) no endereço salvo e confere o `id`. Se não responder, ou responder outro `id` (outro aparelho ganhou aquele IP), procura o agente (`app/src/discovery.ts`):
+1. o endereço salvo de novo e `http://<hostname>.local:<porta>`, em paralelo; segue com o primeiro que responder com o mesmo `id`;
+2. se nada respondeu: todos os IPs da mesma /24 do IP antigo, na porta do agente, do mais perto ao mais longe do IP antigo, 32 por vez, 1,5 s cada; para no primeiro com o mesmo `id`.
+
+Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) e segue. Se achou por `.local`, grava o IP que o agente informa em `/health` (`address`), quando ele também responde: assim a próxima busca ainda tem uma sub-rede para varrer. O token só é enviado depois que o `id` bateu (`/health` é público).
+- Leitura de estado (`refreshLive`): a busca roda em segundo plano; a tela mostra "Procurando na rede…" no computador e relê tudo quando ele for achado, sem segurar os outros computadores.
+- Troca: espera a busca e manda o comando para o endereço novo.
+- Busca sem sucesso: espera 60 s antes de varrer de novo o mesmo computador. Voltar ao app (AppState `active`) relê os agentes.
+- Limite: com o **Expo Go**, o próprio app (JavaScript) vem do servidor do Expo pelo IP do QR. Se o Expo Go estiver com o app aberto ou em segundo plano, a busca resolve; se ele tiver sido fechado, o Expo Go tenta o IP antigo e mostra erro de conectividade: escaneie o QR de novo (o launcher já mostra o IP novo), ou use `expoUseHostname`, ou um build próprio do app.
+- O launcher detecta a troca de IP (`NetworkChange.NetworkAddressChanged`): atualiza a dica do ícone (`SwitchMonitor — PC · <ip>`), registra no `agent.log` e avisa num balão. A janela de pareamento já refaz o QR code a cada segundo. O agente escuta em todas as interfaces (`0.0.0.0`), então continua no ar sem reiniciar.
+
 ## API do agente (v1)
 
 Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem `X-Switch-Token: <token>`. JSON em camelCase. CORS liberado (para a versão web do app).
 
 ### `GET /health`
 ```json
-{ "id": "05a0e2c1d6a9", "name": "PC", "os": "windows", "hostname": "DESKTOP-XYZ", "version": "0.2.0" }
+{ "id": "05a0e2c1d6a9", "name": "PC", "os": "windows", "hostname": "DESKTOP-XYZ", "address": "192.168.1.4", "version": "0.2.0" }
 ```
-`id` é fixo por instalação (fica no `agent.json`).
+`id` é fixo por instalação (fica no `agent.json`). `hostname` = `Dns.GetHostName()` (vale `<hostname>.local` por mDNS). `address` = IPv4 atual na LAN (`null` sem rede; agentes antigos não mandam). O app usa `/health` sem token para reencontrar o agente quando o IP muda.
 
 ### `GET /monitors`
 ```json

@@ -46,6 +46,12 @@ Só uma instância roda por vez (mutex `Local\SwitchMonitor.Agent`). Ao fechar o
 
 O launcher procura a pasta `app/` subindo a partir do executável (ou usa `appDir` da config) e roda `npx expo start --port 8081`. Se a porta 8081 já estiver em uso, ele reaproveita o servidor existente. Precisa de Node.js instalado e `npm install` feito em `app/`. Para desligar: `"startExpo": false` no `agent.json`.
 
+Com `"expoUseHostname": true`, o QR code leva `exp://<hostname>.local:8081` em vez do IP, para o Expo Go reabrir o app mesmo depois de o roteador trocar o IP do PC. Desligado por padrão até confirmar no iPhone (docs/descobertas.md).
+
+### IP do PC mudou
+
+O agente continua no ar (escuta em todas as interfaces). O launcher atualiza a dica do ícone e avisa num balão; o app no iPhone reencontra o PC sozinho (`<hostname>.local` ou varredura da sub-rede, docs/arquitetura.md). Para evitar a troca, reserve o IP do PC no DHCP do roteador.
+
 ## Liberar no firewall
 
 Na primeira execução o Windows pergunta se libera o acesso do `SwitchMonitor.Agent` e do `Node.js`: permita. Se preferir criar a regra à mão (PowerShell como administrador):

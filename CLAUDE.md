@@ -11,7 +11,7 @@ Leia antes de mexer:
 
 | Item | Detalhe |
 |---|---|
-| PC | Windows 11, NVIDIA RTX 5070 Ti, IP fixo esperado na LAN (hoje 192.168.1.27) |
+| PC | Windows 11, NVIDIA RTX 5070 Ti, IP por DHCP (hoje 192.168.1.4; era .27). O app reencontra o PC se o IP mudar (docs/arquitetura.md) |
 | Mac | Mac mini M4 (DDC pelo HDMI ainda não testado) |
 | Monitor 1 | Alienware AW2518HF: DP1 = 0x0F (PC), HDMI1 = 0x11 (Mac), HDMI2 = 0x12 |
 | Monitor 2 | Dell P2419H: DP = 0x0F (PC, cabo DP ainda não chegou), HDMI = 0x11 (Mac) |
