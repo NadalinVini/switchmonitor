@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { RestartPc } from '../components/RestartPc';
 import { useStore } from '../store';
 import type { Computer } from '../types';
 import { Button, Card, Chip, colors, Dot, Muted, SectionTitle } from '../ui';
@@ -57,6 +58,7 @@ function ComputerCard({ computer }: { computer: Computer }) {
         <Button title="Renomear" onPress={() => setRenaming(true)} style={{ flex: 1 }} />
         <Button title="Remover" variant="danger" onPress={() => removeComputer(computer.id)} style={{ flex: 1 }} />
       </View>
+      {hasAgent && computer.kind === 'windows' && <RestartPc computer={computer} />}
     </Card>
   );
 }

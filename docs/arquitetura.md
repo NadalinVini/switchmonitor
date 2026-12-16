@@ -92,12 +92,14 @@ Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem `X-Switch-Token
 - Monitores sem DDC aparecem com `ddc: false`.
 
 ### `POST /monitors/{id}/input`
-Corpo: `{ "input": 17 }` → troca a entrada daquele monitor.
+Corpo: `{ "input": 17, "restoreDisplay": false }` → troca a entrada daquele monitor.
 ```json
 { "monitorId": "ABC1234567XY", "input": 17, "ok": true, "attempts": 1, "verified": true, "error": null }
 ```
 - Tenta até 3 vezes. `verified` = leitura posterior bateu com o pedido (`null` se o monitor não permite ler).
-- `404` se o agente não enxerga aquele monitor.
+- **Monitor desligado por um modo** (v0.4.0): se o monitor está conectado mas desligado no Windows, o agente liga a tela, espera até 10 s ela responder DDC e troca a entrada. Com `restoreDisplay: true` (o app manda quando a entrada leva a **outro** computador), desliga a tela de novo depois, para o PC não ficar com um pedaço de área de trabalho invisível.
+- `404` se o monitor não está conectado a este PC.
+- Se o Windows não deixa mexer nas telas, `ok: false` com a explicação em `error` (veja `/displays`).
 
 ### `POST /switch`
 Corpo: `{ "inputs": [ { "monitorId": "...", "input": 17 }, ... ] }` → executa em sequência e devolve a lista de resultados acima.
@@ -110,7 +112,7 @@ Telas conectadas ao PC, **ligadas ou não** na área de trabalho (`/monitors` s�
   { "id": "GSM-C0C8-UID4352", "name": "LG TV SSCR2", "manufacturer": "GSM", "connection": "HDMI", "active": true, "primary": false }
 ]
 ```
-O `id` é o mesmo de `/monitors`.
+O `id` é o mesmo de `/monitors`. Se o Windows não deixa ler as telas, `503` com `{ "error": "<explicação>", "reason": "video-driver" | "locked" | null }`: `video-driver` = código 50 (driver de vídeo travado), `locked` = código 5 (PC na tela de bloqueio). `POST /mode` devolve as mesmas explicações em `displays.error` e o motivo em `displays.reason`.
 
 ### `GET /audio` (v0.3.0)
 Saídas de áudio do Windows (ativas e desconectadas).
@@ -131,7 +133,10 @@ Corpo: `{ "displays": ["GSM-C0C8-UID4352"], "primary": null, "audioDeviceId": "{
   "audio": { "ok": true, "error": null, "deviceId": "{0.0.0.00000000}.{5bbf...}", "name": "LG TV SSCR2 (NVIDIA High Definition Audio)" }
 }
 ```
-Uma tela desligada continua conectada, mas o Windows para de falar DDC com ela: enquanto um modo deixa o AW2518HF desligado, trocar a entrada dele pelo PC falha (404). Volte a um modo com ele ligado antes.
+Uma tela desligada continua conectada, mas o Windows para de falar DDC com ela. Desde a v0.4.0, `POST /monitors/{id}/input` liga a tela sozinho antes de trocar a entrada (antes dava 404).
+
+### `POST /power/restart` (v0.4.0)
+Reinicia o PC em 5 s (`shutdown /r /f`): programas abertos são fechados sem salvar. Para quando o vídeo trava e as telas não voltam (incidente de 2026-12-15 em docs/descobertas.md: o agente continuou no ar, mas o PC só voltou no botão de energia). Resposta `{ "ok": true, "error": null }`. O app pede confirmação antes.
 
 ## Códigos MCCS de entrada (0x60)
 

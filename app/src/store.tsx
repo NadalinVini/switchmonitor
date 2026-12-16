@@ -37,6 +37,8 @@ interface Store {
   applyMode: (modeId: string) => Promise<void>;
   saveMode: (mode: DisplayMode) => void;
   removeMode: (id: string) => void;
+  /** Reinício limpo do PC (programas abertos são fechados sem salvar). Para quando o vídeo trava. */
+  restartComputer: (computerId: string) => Promise<{ ok: boolean; message: string }>;
   pairComputer: (info: PairingInfo) => Promise<PairResult>;
   addDestination: (kind: ComputerKind) => void;
   renameComputer: (id: string, name: string) => void;
@@ -304,7 +306,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           let done = false;
           for (const ex of executors) {
             try {
-              const r = await callAgent(ex, (x) => agent.setInput(x, m.id, input));
+              // Se um modo desligou esse monitor no PC, o agente liga a tela para trocar a entrada. Indo para
+              // outro computador, ele desliga de novo depois (senão o PC ganha uma área de trabalho invisível).
+              const r = await callAgent(ex, (x) => agent.setInput(x, m.id, input, computerId !== ex.id));
               if (r.ok) {
                 outcomes.push({ monitorId: m.id, model: m.model, status: 'ok', via: ex.name, verified: r.verified });
                 expected[m.id] = input;
@@ -475,6 +479,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...s, modes: idx >= 0 ? modes.map((m) => (m.id === mode.id ? mode : m)) : [...modes, mode] };
         }),
       removeMode: (id) => update((s) => ({ ...s, modes: (s.modes ?? []).filter((m) => m.id !== id) })),
+      restartComputer: async (computerId) => {
+        const c = stateRef.current.computers.find((x) => x.id === computerId);
+        if (!c) return { ok: false, message: 'Computador não encontrado.' };
+        try {
+          const r = await callAgent(c, agent.restart);
+          return r.ok
+            ? { ok: true, message: `${c.name} vai reiniciar em alguns segundos.` }
+            : { ok: false, message: `${c.name}: ${r.error ?? 'não foi possível reiniciar'}` };
+        } catch (e) {
+          return { ok: false, message: (e as Error).message };
+        }
+      },
       pairComputer,
       addDestination: (kind) =>
         update((s) => {
@@ -514,7 +530,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready, state, live, agentErrors, refreshing, locating, switching, lastFailure, refreshLive, switchTo, pairComputer, update,
-      modeLive, applyingMode, lastModeResult, refreshModes, applyMode,
+      modeLive, applyingMode, lastModeResult, refreshModes, applyMode, callAgent,
     ],
   );
 

@@ -3,8 +3,9 @@ using System.Text;
 
 namespace SwitchMonitor.Agent;
 
-public record InputRequest(int Input);
-public record SwitchItem(string MonitorId, int Input);
+/// <summary><c>RestoreDisplay</c>: se o monitor estiver desligado no Windows e precisar ser ligado para o DDC, desliga de novo depois (a entrada leva a outro computador).</summary>
+public record InputRequest(int Input, bool? RestoreDisplay = null);
+public record SwitchItem(string MonitorId, int Input, bool? RestoreDisplay = null);
 public record SwitchRequest(List<SwitchItem>? Inputs);
 /// <summary>Modo: telas ligadas no Windows + saída de áudio padrão. Campo nulo = não mexe naquilo.</summary>
 public record ModeRequest(List<string>? Displays, string? Primary, string? AudioDeviceId);
@@ -22,6 +23,7 @@ public static class AgentHost
         builder.Services.AddSingleton<MonitorService>();
         builder.Services.AddSingleton<DisplayService>();
         builder.Services.AddSingleton<AudioService>();
+        builder.Services.AddSingleton<InputSwitcher>();
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
         builder.Logging.ClearProviders();
         if (console) builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
@@ -63,27 +65,56 @@ public static class AgentHost
 
         app.MapGet("/monitors", async (MonitorService svc) => await svc.ListAsync());
 
-        app.MapPost("/monitors/{id}/input", async (string id, InputRequest req, MonitorService svc, CancellationToken ct) =>
+        // Se um modo desligou o monitor no Windows, o InputSwitcher liga a tela antes de mandar o DDC.
+        app.MapPost("/monitors/{id}/input", async (string id, InputRequest req, InputSwitcher svc, CancellationToken ct) =>
         {
             if (req.Input is < 0 or > 0xFFFF) return Results.BadRequest(new { error = "input fora do intervalo" });
-            var result = await svc.SetInputAsync(id, req.Input, ct);
+            var result = await svc.SetInputAsync(id, req.Input, req.RestoreDisplay ?? false, ct);
             return result is null
-                ? Results.NotFound(new { error = $"Monitor '{id}' não está visível para este agente." })
+                ? Results.NotFound(new { error = $"Monitor '{id}' não está conectado a este PC." })
                 : Results.Ok(result);
         });
 
-        app.MapPost("/switch", async (SwitchRequest req, MonitorService svc, CancellationToken ct) =>
+        app.MapPost("/switch", async (SwitchRequest req, InputSwitcher svc, CancellationToken ct) =>
         {
             var results = new List<object>();
             foreach (var item in req.Inputs ?? [])
             {
-                var r = await svc.SetInputAsync(item.MonitorId, item.Input, ct);
+                var r = await svc.SetInputAsync(item.MonitorId, item.Input, item.RestoreDisplay ?? false, ct);
                 results.Add(r ?? (object)new { monitorId = item.MonitorId, input = item.Input, ok = false, attempts = 0, verified = (bool?)null, error = "não encontrado" });
             }
             return Results.Ok(results);
         });
 
-        app.MapGet("/displays", async (DisplayService svc) => await svc.ListAsync());
+        app.MapGet("/displays", async (DisplayService svc) =>
+        {
+            try { return Results.Ok(await svc.ListAsync()); }
+            catch (DisplayUnavailableException ex)
+            {
+                return Results.Json(new { error = ex.Message, reason = ex.Reason }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+        });
+
+        // Reinício limpo pelo celular. Em 2026-12-15 o driver de vídeo travou, as telas apagaram e o agente
+        // continuou no ar: o PC só voltou com desligamento forçado. /f fecha os programas sem perguntar, porque
+        // ninguém vê a tela "programas impedindo o desligamento" com as telas apagadas.
+        app.MapPost("/power/restart", (ILoggerFactory lf) =>
+        {
+            var log = lf.CreateLogger("Power");
+            try
+            {
+                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown.exe",
+                    "/r /f /t 5 /d p:0:0 /c \"SwitchMonitor: reinício pedido pelo celular\"") { UseShellExecute = false, CreateNoWindow = true });
+                p!.WaitForExit(5000);
+                if (p.ExitCode != 0) return Results.Json(new { ok = false, error = $"shutdown.exe saiu com código {p.ExitCode}." }, statusCode: 500);
+                log.LogWarning("Reinício do PC pedido pelo app (em 5 s)");
+                return Results.Ok(new { ok = true, error = (string?)null });
+            }
+            catch (Exception ex)
+            {
+                return Results.Json(new { ok = false, error = ex.Message }, statusCode: 500);
+            }
+        });
 
         app.MapGet("/audio", (AudioService svc) => svc.List());
 

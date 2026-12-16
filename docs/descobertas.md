@@ -84,6 +84,31 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - **iPhone, Safari**: `http://desktop-j3m8925.local:7480/health` abriu no Wi-Fi de casa (usuário confirmou). Logo, o Windows 11 responde mDNS para outros aparelhos e o iOS resolve `.local`: a busca do app por `<hostname>.local` deve funcionar no iPhone, além da varredura.
 - **iPhone, Expo Go**: um QR com `exp://desktop-j3m8925.local:8081`, lido pela câmera, abriu o app no Expo Go (usuário confirmou). Por isso o launcher passou a usar `<hostname>.local` no link do Expo Go por padrão (`expoUseHostname`).
 
+
+### 2026-12-15 — Incidente: telas apagadas jogando na TV (análise dos logs)
+- 22:33:27 modo "Jogar na TV" aplicado (só a TV ligada, `SDC_TOPOLOGY_SUPPLIED` = 0). Nenhuma ação do agente depois disso até o travamento.
+- **23:10:11 o driver da NVIDIA travou**: Windows Error Reporting gravou `LiveKernelEvent 141` (tempo esgotado do motor de vídeo, dump em `C:\Windows\LiveKernelReports\WATCHDOG\WATCHDOG-20261215-2310.dmp`) e `1B8`. A partir de 23:10:21 toda chamada `QueryDisplayConfig` do agente voltou **50** (`ERROR_NOT_SUPPORTED`: sem driver de vídeo funcionando). O app mostrou "QueryDisplayConfig falhou" e, ao tentar "PC", "Monitor 'TXXVM9651ECU' não está visível" (o AW2518HF estava desligado pelo modo).
+- O agente continuou respondendo HTTP o tempo todo (23:10–23:15): só o vídeo morreu.
+- 23:16 boot depois de desligamento forçado (Kernel-Power 41). 23:54:24 **o driver travou de novo** (vários 141/1B8/1A8) e o jogo `tlou-ii.exe` (The Last of Us Part II) fechou com erro às 23:54:39; de novo erro 50 no agente; 23:56 outro desligamento forçado. Depois disso, 23:58–23:59 os modos funcionaram.
+- Nos 60 dias anteriores não há nenhum `LiveKernelEvent` no PC; os de 15/12 são os primeiros. Driver NVIDIA 32.0.16.1088.
+- 16/12 08:03: `SetDisplayConfig` voltou **5** (`ERROR_ACCESS_DENIED`) duas vezes logo após o PC voltar da hibernação (provavelmente na tela de bloqueio); às 08:07 funcionou.
+- Conclusão: a causa foi o driver de vídeo travando durante o jogo, não o SwitchMonitor. Mas o app não ajudou a sair do problema: as mensagens não explicam o erro, e não há como reiniciar o PC de forma limpa pelo celular, mesmo com o agente no ar.
+
+
+### 2026-12-16 — Agente v0.4.0: correções do incidente (só leitura)
+- Mensagens: os códigos 50 e 5 do Windows viram explicação em português (driver de vídeo travado → Win+Ctrl+Shift+B ou reiniciar pelo app; PC na tela de bloqueio → desbloquear). `/displays` devolve 503 com `reason`.
+- `POST /monitors/{id}/input` liga a tela que um modo desligou antes de trocar a entrada (e desliga de novo com `restoreDisplay`). `POST /power/restart` reinicia o PC (`shutdown /r /f /t 5`); o usuário tem `SeShutdownPrivilege`.
+- Testado numa segunda instância (porta 7481): `/health` responde v0.4.0, `/displays` lista o AW2518HF ligado e a TV desligada, e trocar a entrada de um monitor que não existe dá 404 "não está conectado a este PC" sem gravar nada. App: `npx tsc --noEmit` ok.
+- **Não testado**: o reinício pelo app e as mensagens de erro 50/5 (precisam do driver travado ou do PC bloqueado).
+
+
+### 2026-12-16 — v0.4.0: trocar a entrada com o AW2518HF desligado por um modo (com autorização)
+- Pela API do launcher (7480). Estado inicial: só o AW2518HF ligado, entrada 0x0F, áudio na Realtek.
+- Só a TV (`POST /mode`, 5,2 s) → `POST /monitors/TXXVM9651ECU/input` `{input: 15}`: o agente ligou o AW2518HF (`SDC_TOPOLOGY_SUPPLIED` = 0), gravou 0x0F na 1ª tentativa, `verified: true`, **3,6 s** no total. A TV continuou como principal e o AW2518HF ficou ligado.
+- Só a TV de novo → `{input: 17, restoreDisplay: true}`: ligou, gravou 0x11 (Mac), `verified: true`, e desligou o AW2518HF no Windows de novo; **5,5 s**. No fim só a TV ligada.
+- Volta: `{input: 15}` (4,9 s, ligou e voltou para a DP) e `POST /mode` só com o AW2518HF (2,3 s). Estado final igual ao inicial.
+- O DDC do AW2518HF respondeu na 1ª tentativa logo depois de ligar (~1 s); a espera de até 10 s não foi necessária.
+
 ## Próximos testes (em ordem)
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.

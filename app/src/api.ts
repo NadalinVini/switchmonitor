@@ -60,11 +60,17 @@ export async function probeHealth(url: string, timeoutMs: number, signal?: Abort
 export const agent = {
   health: (c: Computer) => request<AgentHealth>(c, '/health'),
   monitors: (c: Computer) => request<AgentMonitor[]>(c, '/monitors', {}, 15000),
-  setInput: (c: Computer, monitorId: string, input: number) =>
+  /**
+   * `restoreDisplay`: se um modo desligou o monitor no Windows, o agente liga a tela para o DDC funcionar e,
+   * com isto em true, desliga de novo depois. Ligar e esperar o DDC voltar pode levar ~15 s.
+   */
+  setInput: (c: Computer, monitorId: string, input: number, restoreDisplay = false) =>
     request<SwitchResult>(c, `/monitors/${encodeURIComponent(monitorId)}/input`, {
       method: 'POST',
-      body: JSON.stringify({ input }),
-    }, 12000),
+      body: JSON.stringify({ input, restoreDisplay }),
+    }, 30000),
+  /** Reinício limpo do PC (shutdown /r /f em 5 s). */
+  restart: (c: Computer) => request<{ ok: boolean; error: string | null }>(c, '/power/restart', { method: 'POST' }, 10000),
   displays: (c: Computer) => request<AgentDisplay[]>(c, '/displays', {}, 8000),
   audio: (c: Computer) => request<AgentAudioDevice[]>(c, '/audio', {}, 8000),
   /** Liga as telas pedidas, desliga as outras e define o áudio. Pode levar ~10 s (espera a saída HDMI aparecer). */
