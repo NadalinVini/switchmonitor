@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, Activity
 import { inputLabel } from '../inputs';
 import { isModeActive, useStore } from '../store';
 import { Card, colors, Dot, Muted, SectionTitle } from '../ui';
+import { RestartPc } from '../components/RestartPc';
 import { modeSummary } from './ModesScreen';
 
 export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
@@ -12,6 +13,7 @@ export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
   } = useStore();
   const { computers, monitors } = state;
   const modes = state.modes ?? [];
+  const pcs = computers.filter((c) => c.kind === 'windows' && c.agentUrl.trim());
 
   const refreshAll = () => {
     refreshLive();
@@ -117,6 +119,20 @@ export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
           </Pressable>
         );
       })}
+
+      {/* Depois de uma falha: o caminho para sair sem o botão de energia (incidente de 2026-12-15). */}
+      {(lastFailure || (lastModeResult && !lastModeResult.ok)) && pcs.length > 0 && (
+        <Card>
+          <Text style={styles.cardTitle}>Telas não voltam?</Text>
+          <Muted>
+            Se o vídeo do PC travou (telas pretas mesmo trocando de modo), tente Win+Ctrl+Shift+B no teclado do PC: isso reinicia o driver de
+            vídeo. Se não resolver, reinicie o PC por aqui, sem precisar do botão de energia.
+          </Muted>
+          {pcs.map((c) => (
+            <RestartPc key={c.id} computer={c} compact />
+          ))}
+        </Card>
+      )}
 
       {computers.length === 0 && (
         <Card>

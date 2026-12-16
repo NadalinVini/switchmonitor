@@ -5,7 +5,14 @@ namespace SwitchMonitor.Agent;
 /// <summary>Tela conectada ao PC, ligada ou não na área de trabalho do Windows.</summary>
 public sealed record DisplayDto(string Id, string Name, string Manufacturer, string Connection, bool Active, bool Primary);
 
-public sealed record DisplayApplyResult(bool Ok, string? Error, string[] Active, string? Primary);
+/// <summary><c>Reason</c>: "video-driver" (driver de vídeo travado), "locked" (PC bloqueado) ou null.</summary>
+public sealed record DisplayApplyResult(bool Ok, string? Error, string[] Active, string? Primary, string? Reason = null);
+
+/// <summary>O Windows não deixou ler/mudar as telas; a mensagem já vem explicada para o usuário.</summary>
+public sealed class DisplayUnavailableException(string message, string? reason) : Exception(message)
+{
+    public string? Reason { get; } = reason;
+}
 
 /// <summary>
 /// Liga e desliga telas na área de trabalho do Windows (o mesmo que Win+P / Configurações de vídeo),
@@ -34,7 +41,7 @@ public sealed class DisplayService(ILogger<DisplayService> log)
         try
         {
             var all = Query(Native.QDC_ALL_PATHS);
-            if (all is null) return Fail("QueryDisplayConfig falhou.");
+            if (all is null) return Fail(_lastRc);
             var targets = DescribeTargets(all.Paths);
 
             var wanted = ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -65,7 +72,7 @@ public sealed class DisplayService(ILogger<DisplayService> log)
                     rc = Native.SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes,
                         Native.SDC_APPLY | Native.SDC_USE_SUPPLIED_DISPLAY_CONFIG | Native.SDC_ALLOW_CHANGES | Native.SDC_SAVE_TO_DATABASE);
                     log.LogInformation("Telas -> {Ids}: SDC_USE_SUPPLIED_DISPLAY_CONFIG = {Rc}", string.Join(", ", wanted), rc);
-                    if (rc != 0) return Fail($"SetDisplayConfig falhou (código {rc}).");
+                    if (rc != 0) return Fail(rc);
                 }
                 await Task.Delay(1500, ct);
             }
@@ -88,12 +95,27 @@ public sealed class DisplayService(ILogger<DisplayService> log)
 
     private static DisplayApplyResult Fail(string error) => new(false, error, [], null);
 
+    private static DisplayApplyResult Fail(int rc) => new(false, Explain(rc), [], null, ReasonFor(rc));
+
+    /// <summary>
+    /// Códigos que já vimos no PC real (docs/descobertas.md, 2026-12-15/16): 50 com o driver da NVIDIA travado
+    /// (LiveKernelEvent 141) e 5 logo depois de voltar da hibernação, com o PC na tela de bloqueio.
+    /// </summary>
+    public static string Explain(int rc) => rc switch
+    {
+        50 => "O driver de vídeo do PC parou de responder (o Windows não consegue mexer nas telas). No PC, tente Win+Ctrl+Shift+B; se a imagem não voltar, reinicie o PC pelo app.",
+        5 => "O PC está na tela de bloqueio (ou em outra sessão): desbloqueie o PC e tente de novo.",
+        _ => $"O Windows recusou a configuração de telas (código {rc}).",
+    };
+
+    public static string? ReasonFor(int rc) => rc switch { 50 => "video-driver", 5 => "locked", _ => null };
+
     private static (uint, int, uint) Key(Native.LUID adapter, uint id) => (adapter.LowPart, adapter.HighPart, id);
 
     private List<DisplayDto> List()
     {
         var all = Query(Native.QDC_ALL_PATHS);
-        if (all is null) return [];
+        if (all is null) throw new DisplayUnavailableException(Explain(_lastRc), ReasonFor(_lastRc));
         var targets = DescribeTargets(all.Paths);
         var active = ActiveIds(all.Paths, targets);
         var primary = PrimaryId(all, targets);
@@ -105,15 +127,20 @@ public sealed class DisplayService(ILogger<DisplayService> log)
             .ToList();
     }
 
+    /// <summary>Código do Windows da última falha de Query (para explicar o erro).</summary>
+    private int _lastRc;
+
     private Config? Query(uint flags)
     {
         for (var tries = 0; tries < 3; tries++)
         {
-            if (Native.GetDisplayConfigBufferSizes(flags, out var np, out var nm) != 0) return null;
+            var rc = Native.GetDisplayConfigBufferSizes(flags, out var np, out var nm);
+            if (rc != 0) { _lastRc = rc; log.LogWarning("GetDisplayConfigBufferSizes({Flags}) = {Rc}", flags, rc); return null; }
             var paths = new Native.DISPLAYCONFIG_PATH_INFO[np];
             var modes = new Native.DISPLAYCONFIG_MODE_INFO[nm];
-            var rc = Native.QueryDisplayConfig(flags, ref np, paths, ref nm, modes, IntPtr.Zero);
+            rc = Native.QueryDisplayConfig(flags, ref np, paths, ref nm, modes, IntPtr.Zero);
             if (rc == 0) return new Config(paths.Take((int)np).ToArray(), modes.Take((int)nm).ToArray());
+            _lastRc = rc;
             if (rc != 122) { log.LogWarning("QueryDisplayConfig({Flags}) = {Rc}", flags, rc); return null; } // 122 = buffer pequeno (mudou no meio)
         }
         return null;
