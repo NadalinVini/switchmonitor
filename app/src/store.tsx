@@ -4,7 +4,7 @@ import { agent, AgentError, probeHealth } from './api';
 import { findAgent } from './discovery';
 import type { PairingInfo } from './pairing';
 import { defaultState, loadState, newId, saveState } from './storage';
-import type { AgentMonitor, Computer, ComputerKind, DisplayMode, HistoryEntry, LiveView, ModeLive, PersistedState } from './types';
+import type { AgentAudioDevice, AgentMonitor, Computer, ComputerKind, DisplayMode, HistoryEntry, LiveView, ModeLive, PersistedState } from './types';
 
 export type MonitorSwitchOutcome = HistoryEntry['outcomes'][number] & { verified?: boolean | null };
 
@@ -35,6 +35,16 @@ interface Store {
   lastModeResult: { modeId: string; ok: boolean; messages: string[] } | null;
   refreshModes: () => Promise<void>;
   applyMode: (modeId: string) => Promise<void>;
+  /**
+   * O modo não conseguiu definir a saída de áudio (ex.: a saída salva sumiu do PC): a tela principal abre a
+   * escolha de uma saída disponível. null = nada pendente.
+   */
+  audioPrompt: { modeId: string; computerId: string; error: string } | null;
+  dismissAudioPrompt: () => void;
+  /** Saídas de áudio que o PC tem agora (falha se o agente não responder). */
+  listAudio: (computerId: string) => Promise<AgentAudioDevice[]>;
+  /** Define a saída de áudio padrão do PC; com `modeId`, ela também passa a ser a saída daquele modo. */
+  chooseAudio: (computerId: string, device: { id: string; name: string }, modeId?: string | null) => Promise<{ ok: boolean; message: string }>;
   saveMode: (mode: DisplayMode) => void;
   removeMode: (id: string) => void;
   /** Reinício limpo do PC (programas abertos são fechados sem salvar). Para quando o vídeo trava. */
@@ -97,6 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [modeLive, setModeLive] = useState<Record<string, ModeLive | null>>({});
   const [applyingMode, setApplyingMode] = useState<string | null>(null);
   const [lastModeResult, setLastModeResult] = useState<Store['lastModeResult']>(null);
+  const [audioPrompt, setAudioPrompt] = useState<Store['audioPrompt']>(null);
   const stateRef = useRef(state);
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -420,6 +431,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!mode || !computer) return;
       setApplyingMode(modeId);
       setLastModeResult(null);
+      setAudioPrompt(null);
       const messages: string[] = [];
       let ok = false;
       try {
@@ -427,10 +439,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           displays: mode.displays.map((d) => d.id),
           primary: mode.primaryId ?? null,
           audioDeviceId: mode.audio?.id ?? null,
+          audioDeviceName: mode.audio?.name ?? null,
         }));
         ok = r.ok;
         if (r.displays && !r.displays.ok) messages.push(`Telas: ${r.displays.error ?? 'falhou'}`);
-        if (r.audio && !r.audio.ok) messages.push(`Áudio: ${r.audio.error ?? 'falhou'}`);
+        if (r.audio && !r.audio.ok) {
+          messages.push(`Áudio: ${r.audio.error ?? 'falhou'}`);
+          setAudioPrompt({ modeId, computerId: computer.id, error: r.audio.error ?? 'Não deu para definir a saída de áudio.' });
+        }
+        // O agente achou a saída pelo nome porque o id mudou (acontece com o HDMI da NVIDIA): guarda o id novo.
+        if (r.audio?.ok && mode.audio && r.audio.deviceId && r.audio.deviceId !== mode.audio.id) {
+          const fixed = { id: r.audio.deviceId, name: r.audio.name ?? mode.audio.name };
+          update((s) => ({ ...s, modes: (s.modes ?? []).map((m) => (m.id === modeId ? { ...m, audio: fixed } : m)) }));
+        }
       } catch (e) {
         messages.push((e as Error).message);
       } finally {
@@ -443,7 +464,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await sleep(4000);
       await refreshLive();
     },
-    [callAgent, refreshLive, refreshModes],
+    [callAgent, refreshLive, refreshModes, update],
+  );
+
+  const chooseAudio = useCallback<Store['chooseAudio']>(
+    async (computerId, device, modeId) => {
+      const computer = stateRef.current.computers.find((c) => c.id === computerId);
+      if (!computer) return { ok: false, message: 'Computador não encontrado.' };
+      try {
+        // Sem `displays`: o agente só troca o áudio.
+        const r = await callAgent(computer, (x) => agent.applyMode(x, { audioDeviceId: device.id, audioDeviceName: device.name }));
+        if (!r.audio?.ok) return { ok: false, message: r.audio?.error ?? 'Não deu para definir a saída de áudio.' };
+        const chosen = { id: r.audio.deviceId || device.id, name: r.audio.name ?? device.name };
+        if (modeId) update((s) => ({ ...s, modes: (s.modes ?? []).map((m) => (m.id === modeId ? { ...m, audio: chosen } : m)) }));
+        setAudioPrompt(null);
+        setLastModeResult((prev) => {
+          if (!prev || prev.modeId !== modeId) return prev;
+          const messages = prev.messages.filter((m) => !m.startsWith('Áudio:'));
+          return { ...prev, ok: messages.length === 0, messages };
+        });
+        refreshModes();
+        return { ok: true, message: `Som saindo por ${chosen.name}.` };
+      } catch (e) {
+        return { ok: false, message: (e as Error).message };
+      }
+    },
+    [callAgent, refreshModes, update],
   );
 
   // Voltar para o app (ex.: depois de o PC reiniciar e ganhar outro IP) relê os agentes, o que já dispara a busca.
@@ -472,6 +518,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lastModeResult,
       refreshModes,
       applyMode,
+      audioPrompt,
+      dismissAudioPrompt: () => setAudioPrompt(null),
+      listAudio: async (computerId) => {
+        const c = stateRef.current.computers.find((x) => x.id === computerId);
+        if (!c) throw new AgentError('Computador não encontrado.');
+        return callAgent(c, agent.audio, true);
+      },
+      chooseAudio,
       saveMode: (mode) =>
         update((s) => {
           const modes = s.modes ?? [];
@@ -526,11 +580,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAgentErrors({});
         setModeLive({});
         setLastModeResult(null);
+        setAudioPrompt(null);
       },
     }),
     [
       ready, state, live, agentErrors, refreshing, locating, switching, lastFailure, refreshLive, switchTo, pairComputer, update,
-      modeLive, applyingMode, lastModeResult, refreshModes, applyMode, callAgent,
+      modeLive, applyingMode, lastModeResult, refreshModes, applyMode, callAgent, audioPrompt, chooseAudio,
     ],
   );
 

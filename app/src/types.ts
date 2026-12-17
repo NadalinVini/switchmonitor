@@ -113,7 +113,8 @@ export interface AgentAudioDevice {
 export interface ModeResult {
   ok: boolean;
   displays: { ok: boolean; error: string | null; active: string[]; primary: string | null } | null;
-  audio: { ok: boolean; error: string | null; deviceId: string; name: string | null } | null;
+  /** `deviceId`: a saída usada de fato (o agente acha pelo nome se o id salvo mudou). `reason`: "not-found" | "unavailable". */
+  audio: { ok: boolean; error: string | null; deviceId: string; name: string | null; reason?: string | null } | null;
 }
 
 /** Estado atual de telas e áudio de um computador, para saber qual modo está ativo (não é persistido). */
