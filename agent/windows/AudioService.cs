@@ -5,7 +5,11 @@ namespace SwitchMonitor.Agent;
 /// <summary>Saída de áudio do Windows. <c>State</c>: "active" ou "unplugged" (ex.: TV desligada na área de trabalho).</summary>
 public sealed record AudioDeviceDto(string Id, string Name, string State, bool IsDefault);
 
-public sealed record AudioApplyResult(bool Ok, string? Error, string DeviceId, string? Name);
+/// <summary>
+/// <c>DeviceId</c>: a saída usada de fato (pode ser outra, de mesmo nome, se o id salvo mudou).
+/// <c>Reason</c>: "not-found" (a saída não existe mais), "unavailable" (existe, mas está desconectada) ou null.
+/// </summary>
+public sealed record AudioApplyResult(bool Ok, string? Error, string DeviceId, string? Name, string? Reason = null);
 
 /// <summary>
 /// Lista as saídas de áudio (Core Audio, IMMDeviceEnumerator) e define a saída padrão. Para definir a padrão
@@ -25,9 +29,11 @@ public sealed class AudioService(ILogger<AudioService> log)
             var list = new List<AudioDeviceDto>();
             for (uint i = 0; i < count; i++)
             {
-                Check(collection.Item(i, out var device));
-                list.Add(Describe(device, defaultId));
-                Marshal.ReleaseComObject(device);
+                if (collection.Item(i, out var device) != 0) continue;
+                // Uma saída sendo recriada (telas acabaram de mudar) pode falhar sozinha: pula só ela.
+                try { list.Add(Describe(device, defaultId)); }
+                catch (COMException) { }
+                finally { Marshal.ReleaseComObject(device); }
             }
             Marshal.ReleaseComObject(collection);
             return list.OrderByDescending(d => d.State == "active").ThenBy(d => d.Name).ToList();
@@ -38,20 +44,43 @@ public sealed class AudioService(ILogger<AudioService> log)
     /// <summary>
     /// Define a saída padrão (multimídia, console e comunicação). A saída HDMI de uma tela só fica ativa depois
     /// que a tela liga, então espera até <paramref name="waitForActive"/> o dispositivo aparecer.
+    /// O id de uma saída HDMI pode mudar quando as telas são religadas; se o id salvo não estiver ativo, vale uma
+    /// saída ativa com o mesmo nome (<paramref name="deviceName"/>), e o id novo volta no resultado.
     /// </summary>
-    public async Task<AudioApplyResult> SetDefaultAsync(string deviceId, TimeSpan waitForActive, CancellationToken ct)
+    public async Task<AudioApplyResult> SetDefaultAsync(string deviceId, string? deviceName, TimeSpan waitForActive, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow + waitForActive;
-        AudioDeviceDto? device;
+        AudioDeviceDto? device = null;
         while (true)
         {
-            device = List().FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+            IReadOnlyList<AudioDeviceDto> all;
+            // Logo depois de ligar/desligar telas, o Windows recria as saídas HDMI e a enumeração pode falhar.
+            try { all = List(); }
+            catch (Exception ex) when (ex is COMException or InvalidCastException)
+            {
+                log.LogWarning("Áudio: falha ao listar saídas ({Error}); tentando de novo", ex.Message);
+                if (DateTime.UtcNow >= deadline) throw;
+                await Task.Delay(500, ct);
+                continue;
+            }
+            device = all.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+            if (device?.State != "active" && !string.IsNullOrWhiteSpace(deviceName)
+                && all.FirstOrDefault(d => d.State == "active" && SameName(d.Name, deviceName)) is { } byName)
+            {
+                log.LogInformation("Áudio: id salvo {Old} não está ativo; usando {Name} pelo nome ({New})", deviceId, byName.Name, byName.Id);
+                device = byName;
+            }
             if (device?.State == "active" || DateTime.UtcNow >= deadline) break;
             await Task.Delay(500, ct);
         }
-        if (device is null) return new AudioApplyResult(false, "Saída de áudio não encontrada neste PC.", deviceId, null);
-        if (device.State != "active") return new AudioApplyResult(false, $"{device.Name} não está disponível (tela desligada ou cabo solto).", deviceId, device.Name);
-        if (device.IsDefault) return new AudioApplyResult(true, null, deviceId, device.Name);
+        if (device is null)
+        {
+            log.LogWarning("Áudio: saída {Name} ({Id}) não encontrada", deviceName, deviceId);
+            return new AudioApplyResult(false, $"Não encontrei a saída de áudio {deviceName ?? "do modo"} neste PC.", deviceId, deviceName, "not-found");
+        }
+        if (device.State != "active")
+            return new AudioApplyResult(false, $"{device.Name} não está disponível (tela desligada ou cabo solto).", device.Id, device.Name, "unavailable");
+        if (device.IsDefault) return new AudioApplyResult(true, null, device.Id, device.Name);
 
         var policy = (Com.IPolicyConfig)new Com.PolicyConfigClient();
         try
@@ -59,13 +88,15 @@ public sealed class AudioService(ILogger<AudioService> log)
             foreach (var role in new[] { Com.ERole.Console, Com.ERole.Multimedia, Com.ERole.Communications })
             {
                 var hr = policy.SetDefaultEndpoint(device.Id, role);
-                if (hr != 0) return new AudioApplyResult(false, $"SetDefaultEndpoint falhou (0x{hr:X8}).", deviceId, device.Name);
+                if (hr != 0) return new AudioApplyResult(false, $"SetDefaultEndpoint falhou (0x{hr:X8}).", device.Id, device.Name);
             }
         }
         finally { Marshal.ReleaseComObject(policy); }
         log.LogInformation("Áudio padrão -> {Name} ({Id})", device.Name, device.Id);
-        return new AudioApplyResult(true, null, deviceId, device.Name);
+        return new AudioApplyResult(true, null, device.Id, device.Name);
     }
+
+    private static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static string? DefaultId(Com.IMMDeviceEnumerator e)
     {

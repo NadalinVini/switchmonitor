@@ -4,6 +4,7 @@ import { inputLabel } from '../inputs';
 import { isModeActive, useStore } from '../store';
 import { Card, colors, Dot, Muted, SectionTitle } from '../ui';
 import { RestartPc } from '../components/RestartPc';
+import { AudioPicker } from '../components/AudioPicker';
 import { modeSummary } from './ModesScreen';
 
 export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
@@ -42,6 +43,7 @@ export function SwitchScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.muted} />}
     >
+      <AudioPicker />
       <Text style={styles.title}>SwitchMonitor</Text>
       <Muted>Toque no computador que deve aparecer nos monitores.</Muted>
 

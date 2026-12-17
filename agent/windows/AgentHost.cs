@@ -7,8 +7,11 @@ namespace SwitchMonitor.Agent;
 public record InputRequest(int Input, bool? RestoreDisplay = null);
 public record SwitchItem(string MonitorId, int Input, bool? RestoreDisplay = null);
 public record SwitchRequest(List<SwitchItem>? Inputs);
-/// <summary>Modo: telas ligadas no Windows + saída de áudio padrão. Campo nulo = não mexe naquilo.</summary>
-public record ModeRequest(List<string>? Displays, string? Primary, string? AudioDeviceId);
+/// <summary>
+/// Modo: telas ligadas no Windows + saída de áudio padrão. Campo nulo = não mexe naquilo.
+/// <c>AudioDeviceName</c>: nome salvo da saída, para achá-la se o id mudou.
+/// </summary>
+public record ModeRequest(List<string>? Displays, string? Primary, string? AudioDeviceId, string? AudioDeviceName = null);
 
 /// <summary>Servidor HTTP do agente (contrato em docs/arquitetura.md).</summary>
 public static class AgentHost
@@ -127,8 +130,8 @@ public static class AgentHost
             if (req.Displays is not null) d = await displays.ApplyAsync(req.Displays, req.Primary, ct);
             if (!string.IsNullOrWhiteSpace(req.AudioDeviceId))
             {
-                try { a = await audio.SetDefaultAsync(req.AudioDeviceId, TimeSpan.FromSeconds(8), ct); }
-                catch (Exception ex) { a = new AudioApplyResult(false, ex.Message, req.AudioDeviceId, null); }
+                try { a = await audio.SetDefaultAsync(req.AudioDeviceId, req.AudioDeviceName, TimeSpan.FromSeconds(8), ct); }
+                catch (Exception ex) { a = new AudioApplyResult(false, ex.Message, req.AudioDeviceId, req.AudioDeviceName); }
             }
             return Results.Ok(new { ok = (d?.Ok ?? true) && (a?.Ok ?? true), displays = d, audio = a });
         });

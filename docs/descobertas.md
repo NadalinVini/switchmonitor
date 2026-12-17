@@ -109,6 +109,19 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - Volta: `{input: 15}` (4,9 s, ligou e voltou para a DP) e `POST /mode` só com o AW2518HF (2,3 s). Estado final igual ao inicial.
 - O DDC do AW2518HF respondeu na 1ª tentativa logo depois de ligar (~1 s); a espera de até 10 s não foi necessária.
 
+### 2026-12-17 — Jogo lista só o "AW2518HF" com só a TV ligada (só leitura)
+- Situação: modo "só a TV" aplicado (log 14:24:25); `/displays` confirma só a TV LG ligada e principal, AW2518HF e P2419H desligados. O launcher do The Last of Us Part II listava um único monitor, chamado AW2518HF.
+- Causa provável (`EnumDisplayDevices`): a TV está em `\\.\DISPLAY1`, mas o Windows/NVIDIA lista em `DISPLAY1` os três monitores, e o **primeiro (índice 0) é o AW2518HF** (`DELA103`, flags 0x2 = conectado, não ativo); a TV é o terceiro (flags 0x3 = ativo). Jogos que pegam o nome do monitor 0 de cada `\\.\DISPLAYn` mostram "AW2518HF", mas a saída é a TV. Não é falha do agente: o SwitchMonitor não ligou nada.
+- O que fazer: escolher essa única opção no jogo (é a TV). Não há como mudar a ordem pelo `SetDisplayConfig`.
+
+### 2026-12-17 — v0.4.1: saída de áudio de um modo que some
+- Erro relatado ao trocar de modo: "saída de áudio não encontrada". Suspeita: o id da saída HDMI da NVIDIA muda quando as telas são religadas, e o modo guarda o id antigo. Não reproduzido (precisa trocar de telas).
+- Agente: `POST /mode` aceita `audioDeviceName`; se o id não está ativo, usa uma saída ativa com o mesmo nome e devolve o id novo. Falha de enumeração COM logo depois de mudar as telas agora é repetida até o prazo (8 s) em vez de virar erro. `audio.reason` = `not-found`/`unavailable`.
+- App: quando o áudio falha, abre a janela "Escolha a saída de áudio" com as saídas do PC (relidas a cada 3 s, mais o botão "Atualizar lista"); a escolhida vira a padrão e, com "Usar sempre no modo", a saída do modo.
+- Testado na web (porta 8082, agente v0.4.0 do launcher): modo de teste só com a TV (já ligada, então as telas não mudaram) e um id de áudio falso → a janela abriu listando TV, Realtek Digital e Speakers (desconectada); escolher a TV (já era a padrão) fechou a janela, limpou o erro e gravou o id certo no modo. `npx tsc --noEmit` e `dotnet build` ok.
+- **Não testado**: a busca pelo nome no agente v0.4.1 (precisa recompilar com o launcher fechado) e a janela no iPhone.
+- O Expo do launcher não enxergou o arquivo novo `AudioPicker.tsx` (Metro sem watcher para arquivos criados): depois de mudar arquivos do app, reabrir o launcher.
+
 ## Próximos testes (em ordem)
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.

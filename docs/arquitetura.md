@@ -121,11 +121,12 @@ Saídas de áudio do Windows (ativas e desconectadas).
 ```
 `state`: `active` ou `unplugged` (ex.: saída HDMI de uma tela desligada).
 
-### `POST /mode` (v0.3.0)
-Corpo: `{ "displays": ["GSM-C0C8-UID4352"], "primary": null, "audioDeviceId": "{0.0.0.00000000}.{5bbf...}" }`
+### `POST /mode` (v0.3.0; nome da saída e `reason` desde a v0.4.1)
+Corpo: `{ "displays": ["GSM-C0C8-UID4352"], "primary": null, "audioDeviceId": "{0.0.0.00000000}.{5bbf...}", "audioDeviceName": "LG TV SSCR2 (NVIDIA High Definition Audio)" }`
 - `displays`: as telas que ficam ligadas; **as demais desligam**. `null` = não mexe nas telas; lista vazia = 400.
 - `primary`: tela principal (padrão: a primeira da lista).
 - `audioDeviceId`: saída padrão (console, multimídia e comunicação). `null` = não mexe no áudio.
+- `audioDeviceName` (opcional): nome salvo da saída. Se o id não estiver ativo, o agente usa uma saída ativa com esse nome e devolve o id novo em `audio.deviceId` (o app grava o id novo no modo).
 ```json
 {
   "ok": true,
@@ -133,6 +134,8 @@ Corpo: `{ "displays": ["GSM-C0C8-UID4352"], "primary": null, "audioDeviceId": "{
   "audio": { "ok": true, "error": null, "deviceId": "{0.0.0.00000000}.{5bbf...}", "name": "LG TV SSCR2 (NVIDIA High Definition Audio)" }
 }
 ```
+Se o áudio falhar, `audio.reason` diz por quê: `not-found` (a saída não existe mais no PC) ou `unavailable` (existe, mas está desconectada). Nesses casos o app abre uma janela com as saídas de `GET /audio` (relida a cada 3 s); a escolhida é aplicada com `POST /mode` sem `displays` (só áudio) e, por padrão, passa a ser a saída do modo.
+
 Uma tela desligada continua conectada, mas o Windows para de falar DDC com ela. Desde a v0.4.0, `POST /monitors/{id}/input` liga a tela sozinho antes de trocar a entrada (antes dava 404).
 
 ### `POST /power/restart` (v0.4.0)

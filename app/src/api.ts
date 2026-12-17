@@ -74,6 +74,7 @@ export const agent = {
   displays: (c: Computer) => request<AgentDisplay[]>(c, '/displays', {}, 8000),
   audio: (c: Computer) => request<AgentAudioDevice[]>(c, '/audio', {}, 8000),
   /** Liga as telas pedidas, desliga as outras e define o áudio. Pode levar ~10 s (espera a saída HDMI aparecer). */
-  applyMode: (c: Computer, body: { displays: string[]; primary?: string | null; audioDeviceId?: string | null }) =>
+  /** Sem `displays`, só troca o áudio. `audioDeviceName` acha a saída se o id salvo mudou. */
+  applyMode: (c: Computer, body: { displays?: string[]; primary?: string | null; audioDeviceId?: string | null; audioDeviceName?: string | null }) =>
     request<ModeResult>(c, '/mode', { method: 'POST', body: JSON.stringify(body) }, 25000),
 };
