@@ -80,7 +80,7 @@ function AgentHistory({ view }: { view: AgentView }) {
   );
 }
 
-function HistorySection() {
+export function HistorySection() {
   const { views } = useStore();
   return (
     <View>
@@ -94,7 +94,7 @@ function HistorySection() {
   );
 }
 
-function AdvancedSection() {
+export function AdvancedSection() {
   const { resetAll } = useStore();
   const [confirm, setConfirm] = useState(false);
   return (

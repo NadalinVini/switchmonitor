@@ -1,41 +1,30 @@
 import { useURL } from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QrScanner } from './src/components/QrScanner';
+import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation';
 import { parsePairingLink, type PairingInfo } from './src/pairing';
-import { ComputersScreen } from './src/screens/ComputersScreen';
-import { HomeScreen } from './src/screens/HomeScreen';
-import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StoreProvider, useStore } from './src/store';
-import { colors } from './src/ui';
-
-type Tab = 'switch' | 'computers' | 'settings';
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'switch', label: 'Início' },
-  { key: 'computers', label: 'Computadores' },
-  { key: 'settings', label: 'Configurações' },
-];
+import { useTheme } from './src/theme';
+import { Toast, type ToastMessage } from './src/ui';
 
 function Main() {
+  const t = useTheme();
   const { ready, pairComputer } = useStore();
-  const [tab, setTab] = useState<Tab>('switch');
   const [scanning, setScanning] = useState(false);
-  const [pairing, setPairing] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [notice, setNotice] = useState<ToastMessage | null>(null);
   const url = useURL();
   const handledUrl = useRef<string | null>(null);
 
   const pair = useCallback(
     async (info: PairingInfo) => {
       setScanning(false);
-      setPairing(true);
+      setNotice({ text: 'Pareando com o computador…', tone: 'info', loading: true });
       const result = await pairComputer(info);
-      setPairing(false);
-      setNotice({ ok: result.ok, text: result.message });
-      if (result.ok) setTab('switch');
+      setNotice({ text: result.message, tone: result.ok ? 'ok' : 'error' });
+      if (result.ok && navigationRef.isReady()) navigationRef.navigate('TelasTab');
     },
     [pairComputer],
   );
@@ -49,46 +38,23 @@ function Main() {
     pair(info);
   }, [ready, url, pair]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 5000);
-    return () => clearTimeout(t);
-  }, [notice]);
+  const openScanner = useCallback(() => setScanning(true), []);
+  const hideNotice = useCallback(() => setNotice(null), []);
 
   if (!ready) {
     return (
-      <View style={[styles.flex, styles.center]}>
-        <ActivityIndicator color={colors.text} />
+      <View style={[styles.flex, styles.center, { backgroundColor: t.colors.groupedBg }]}>
+        <ActivityIndicator color={t.colors.secondary} />
       </View>
     );
   }
 
   return (
-    <View style={styles.flex}>
-      {(pairing || notice) && (
-        <View style={[styles.banner, { borderColor: pairing ? colors.accent : notice?.ok ? colors.ok : colors.danger }]}>
-          {pairing && <ActivityIndicator color={colors.text} style={{ marginRight: 10 }} />}
-          <Text style={styles.bannerText}>{pairing ? 'Pareando com o computador…' : notice?.text}</Text>
-        </View>
-      )}
-      <View style={styles.flex}>
-        {tab === 'switch' && <HomeScreen onGoToSetup={() => setScanning(true)} />}
-        {tab === 'computers' && <ComputersScreen onScan={() => setScanning(true)} />}
-        {tab === 'settings' && <SettingsScreen />}
-      </View>
-      <View style={styles.tabBar}>
-        {TABS.map((t) => (
-          <Pressable
-            key={t.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t.key }}
-            onPress={() => setTab(t.key)}
-            style={styles.tab}
-          >
-            <Text style={[styles.tabText, tab === t.key && styles.tabTextActive]}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+    <View style={[styles.flex, { backgroundColor: t.colors.groupedBg }]}>
+      <ScannerProvider value={openScanner}>
+        <RootNavigator />
+      </ScannerProvider>
+      <Toast message={notice} onHide={hideNotice} />
       <QrScanner visible={scanning} onClose={() => setScanning(false)} onPaired={pair} />
     </View>
   );
@@ -98,31 +64,14 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <SafeAreaView style={[styles.flex, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
-          <StatusBar style="light" />
-          <Main />
-        </SafeAreaView>
+        <StatusBar style="auto" />
+        <Main />
       </StoreProvider>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.cardBorder, backgroundColor: colors.card },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 14 },
-  tabText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
-  tabTextActive: { color: colors.accent },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    margin: 12,
-    marginBottom: 0,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    backgroundColor: colors.card,
-  },
-  bannerText: { color: colors.text, fontSize: 14, flexShrink: 1 },
 });
