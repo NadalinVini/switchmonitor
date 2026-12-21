@@ -1,6 +1,22 @@
 import { newId } from './storage';
 import type { ComputerKind, Mode, NamedRef, Setup } from './types';
 
+/** Teclas que o editor oferece: Ctrl+Alt+Shift+1 a 9 e F13 a F24. */
+export const HOTKEY_OPTIONS: string[] = [
+  ...Array.from({ length: 9 }, (_, i) => `Ctrl+Alt+Shift+${i + 1}`),
+  ...Array.from({ length: 12 }, (_, i) => `F${13 + i}`),
+];
+
+/** A primeira tecla de Ctrl+Alt+Shift+1 a 9 que nenhum modo usa; null se acabaram. */
+export function nextFreeHotkey(modes: Mode[]): string | null {
+  const used = new Set(modes.map((m) => m.hotkey?.toLowerCase()).filter(Boolean));
+  for (let n = 1; n <= 9; n++) {
+    const key = `Ctrl+Alt+Shift+${n}`;
+    if (!used.has(key.toLowerCase())) return key;
+  }
+  return null;
+}
+
 /** Modo novo (id vazio) vai para o fim; senão troca o de mesmo id. */
 export function upsertMode(s: Setup, mode: Mode): Setup {
   if (!mode.id) return { ...s, modes: [...s.modes, mode] };

@@ -77,13 +77,14 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+export function Chip({ label, selected, disabled, onPress }: { label: string; selected?: boolean; disabled?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={[styles.chip, selected && { backgroundColor: colors.accent, borderColor: colors.accent }]}
+      style={[styles.chip, selected && { backgroundColor: colors.accent, borderColor: colors.accent }, disabled && { opacity: 0.4 }]}
     >
       <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
     </Pressable>
