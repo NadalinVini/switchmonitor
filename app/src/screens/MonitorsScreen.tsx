@@ -49,7 +49,7 @@ function MonitorCard({ view, monitor }: { view: AgentView; monitor: SetupMonitor
       {error && <Text style={styles.error}>{error}</Text>}
       {confirm ? (
         <>
-          <Text style={styles.confirmText}>{`Esquecer ${monitor.model}? Ele sai dos modos também.`}</Text>
+          <Text style={styles.confirmText}>{`Esquecer ${monitor.model}? Os modos deixam de trocar a entrada dele.`}</Text>
           <View style={styles.actions}>
             <Button title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
             <Button
