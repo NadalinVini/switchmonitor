@@ -8,7 +8,7 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 2. No PC, abra o launcher (`agent/windows`, ver [README](../agent/windows/README.md)). Ele sobe o agente e o servidor do Expo e mostra a janela **Parear celular**.
 3. Aponte a **câmera do iPhone** para o QR code. O Expo Go abre o app e já pareia o PC (cria também o "Mac" como destino e descobre os monitores). O iPhone e o PC precisam estar no mesmo Wi-Fi.
 4. Na primeira vez, o iOS pergunta sobre **acesso à rede local**: permita.
-5. Aba **Trocar** → toque no computador.
+5. Aba **Início** → toque no modo que quer aplicar. Na primeira conexão com o agente v0.5.0, o app migra sozinho para o PC o que o celular tinha (veja "Onde fica o cadastro").
 
 Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba **Computadores** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
@@ -16,9 +16,17 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 
 | Aba | O que tem |
 |---|---|
-| Trocar | um botão por computador e o estado de cada monitor; só mostra aviso se uma troca falhar |
+| Início | os modos de cada computador, com o modo aceso agora; um toque aplica o modo inteiro (telas, entradas, som e Steam) |
 | Computadores | escanear QR code, computadores pareados (status, renomear, remover) e destinos sem launcher (+ Mac / + Windows) |
-| Configurações | **Monitores** (entrada de cada monitor por computador), **Histórico** (últimas 50 trocas, com o resultado por monitor) e **Avançado** (restaurar o app) |
+| Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
+
+## Onde fica o cadastro
+
+O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{id}/apply`), e o estado vem de `GET /status`.
+
+**Migração automática:** na primeira conexão com um agente v0.5.0 que ainda não tem cadastro, o app envia o que o celular tinha (computadores, monitores e modos, sem URL nem token). O agente cria o cadastro e um modo "Tudo no <nome>" para cada computador. Se dois celulares (ou duas aberturas do app) tentarem migrar, o segundo recebe 409 e o app apenas relê o cadastro do PC.
+
+**Cópia de segurança:** o agente guarda o que o celular mandou em `importado-do-celular.json`, ao lado do `agent.json` (`%USERPROFILE%\.switchmonitor\`). Ele não é lido de novo; serve só para recuperar algo se a migração sair diferente do esperado.
 
 ## Testar no Windows (versão web)
 
@@ -43,7 +51,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 
 ## Lógica da troca
 
-Para cada monitor cadastrado, o app pega o código de entrada do computador escolhido e pede a troca ao **primeiro agente que enxerga aquele monitor**, na ordem da lista de computadores. Se um falhar, tenta o próximo. Cada troca vai para Configurações → Histórico.
+Quem aplica o modo é o agente do PC: ele liga as telas necessárias, envia a cada monitor o código de entrada explícito do cadastro (nunca lê a entrada atual para alternar), ajusta o som e abre ou fecha o Steam, e devolve o resultado de cada passo. Cada aplicação vai para Configurações → Histórico.
 
 ## Build standalone (sem Expo Go)
 

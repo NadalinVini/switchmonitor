@@ -14,6 +14,7 @@ Setup de referência: PC Windows ligado aos monitores por DisplayPort, Mac mini 
 
 - ✅ Troca DP ⇄ HDMI do AW2518HF pelo PC, nos dois sentidos, inclusive com a DisplayPort fora da tela.
 - ✅ Agente Windows com API HTTP e token, dentro de um launcher de bandeja que inicia com o Windows.
+- ✅ Modos guardados e aplicados pelo PC (v0.5.0).
 - ✅ App (Expo) com botão de troca, testado no iPhone (Expo Go).
 - ✅ Pareamento por QR code, sem digitar IP nem token (testado na versão web).
 - ⏳ Pareamento por QR no iPhone, P2419H, launcher do Mac (m1ddc).

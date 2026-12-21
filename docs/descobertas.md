@@ -122,6 +122,10 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - **Não testado**: a busca pelo nome no agente v0.4.1 (precisa recompilar com o launcher fechado) e a janela no iPhone.
 - O Expo do launcher não enxergou o arquivo novo `AudioPicker.tsx` (Metro sem watcher para arquivos criados): depois de mudar arquivos do app, reabrir o launcher.
 
+### 2026-12-21 — P2419H na DisplayPort: o agente lê o DDC (só leitura)
+- Com o cabo DP do P2419H ligado, o agente leu o DDC dele pelo PC: entrada atual 0x0F (DP 1), entradas aceitas 1/15/17 (VGA1, DP1, HDMI1) e id `DV9T1Y2`.
+- **Não testado**: gravar (trocar) a entrada do P2419H. A ida e volta fica para o teste no hardware desta branch (fase 1).
+
 ## Próximos testes (em ordem)
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
@@ -129,6 +133,6 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 
 0. **Scanner do app** (Computadores → Escanear QR code) no mesmo QR, e uma troca ida e volta depois do pareamento novo.
 
-1. **Mac mini M4 pelo HDMI** com `m1ddc` (`brew install m1ddc`): `display list`, `get input`, depois `set input 15` no AW2518HF e, com ele mostrando o PC, `set input 17`. Não gravar no P2419H antes do cabo DP chegar.
-2. **P2419H pelo PC** quando o cabo DP chegar: mesmo teste de ida e volta do AW2518HF.
+1. **Mac mini M4 pelo HDMI** com `m1ddc` (`brew install m1ddc`): `display list`, `get input`, depois `set input 15` no AW2518HF e, com ele mostrando o PC, `set input 17`. Não gravar no P2419H antes do teste de ida e volta pelo PC.
+2. **P2419H pelo PC**: o cabo DP chegou e a leitura do DDC funciona (2026-12-21). Falta o teste de ida e volta com gravação, como no AW2518HF, previsto no teste no hardware da fase 1.
 3. Efeitos no Windows com jogo em tela cheia/HDR durante a troca.
