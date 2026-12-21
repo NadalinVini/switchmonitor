@@ -34,6 +34,14 @@ A resposta chega quando o modo termina de aplicar, então o atalho demora alguns
 
 O `origin=iphone` faz o histórico do app mostrar "Atalhos do iPhone" como origem.
 
+## 1b. Atalho "Ligar o PC" (usado pelo botão do app)
+
+O app no Expo Go não manda Wake-on-LAN. Por isso, quando o PC não responde, a tela inicial mostra o botão **Ligar o PC**, que abre o app Atalhos e roda um atalho **pelo nome**.
+
+1. Crie um atalho chamado exatamente **Ligar o PC** (ou outro nome, e então ajuste o mesmo nome em Configurações → Atalhos → "Nome do atalho").
+2. Coloque nele **só** a ação de Wake-on-LAN do app escolhido, com o MAC `<mac>` que aparece em Configurações → Atalhos. Sem Esperar e sem chamadas ao agente.
+3. Depois de tocar no botão, o app volta a perguntar ao PC a cada 3 segundos, por até 3 minutos, e avisa "O PC ligou." quando ele responder.
+
 ## 2. Atalho "Ligar e <modo>" (PC desligado)
 
 Para quando o PC está desligado e você quer ligar e já aplicar o modo.

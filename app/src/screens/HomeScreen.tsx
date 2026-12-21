@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { AudioPicker } from '../components/AudioPicker';
 import { RestartPc } from '../components/RestartPc';
 import { ShutdownPc } from '../components/ShutdownPc';
+import { WakePc } from '../components/WakePc';
 import { inputLabel } from '../inputs';
 import { modeSummary, stepLine } from '../modes';
 import { useStore, type AgentLink, type AgentView } from '../store';
@@ -129,7 +130,11 @@ function AgentSection({ view }: { view: AgentView }) {
               ))}
             </View>
             {computer.id === view.agent.agentId && computer.kind === 'windows' && (
-              <ShutdownPc computer={view.agent} disabled={!!applying || link !== 'online'} />
+              link === 'offline' && view.errorStatus == null ? (
+                <WakePc computer={view.agent} />
+              ) : (
+                <ShutdownPc computer={view.agent} disabled={!!applying || link !== 'online'} />
+              )
             )}
           </View>
         ))}
