@@ -1,0 +1,107 @@
+namespace SwitchMonitor.Agent.Tests;
+
+public class SetupRulesTests
+{
+    const string Self = Fixtures.Pc;
+
+    static Setup WithModes(params Mode[] extra)
+    {
+        var s = Fixtures.UserSetup();
+        return s with { Modes = [.. s.Modes, .. extra] };
+    }
+
+    static Mode NewMode(string name) => new("", name, Self, new() { [Fixtures.Aw] = Self }, null, null, null);
+
+    [Fact]
+    public void Validate_AcceptsTheUserSetup()
+    {
+        var r = SetupRules.Validate(Fixtures.UserSetup(), Self);
+        Assert.Null(r.Error);
+        Assert.Equal(5, r.Setup!.Modes.Count);
+    }
+
+    [Fact]
+    public void Validate_RequiresThisPc() =>
+        Assert.Equal("O cadastro precisa do computador deste PC.",
+            SetupRules.Validate(Fixtures.UserSetup() with { Computers = [new(Fixtures.Mac, "Mac", ComputerKind.Mac)] }, Self).Error);
+
+    [Fact]
+    public void Validate_GivesNewModesAReadableIdAndKeepsExistingIds()
+    {
+        var modes = SetupRules.Validate(WithModes(NewMode("Só a TV"), NewMode("Mesa 2") with { Id = "mesa" }), Self).Setup!.Modes;
+        Assert.Contains(modes, m => m.Id == "so-a-tv");
+        Assert.Contains(modes, m => m.Id == "mesa-2" && m.Name == "Mesa 2");   // "mesa" já era de outro modo
+        Assert.Equal("Jogar na TV", modes.Single(m => m.Id == "jogar-na-tv").Name);
+    }
+
+    [Fact]
+    public void Validate_RejectsSameNameIgnoringCaseAndAccents() =>
+        Assert.Equal("Já existe um modo chamado \"Mesa\".", SetupRules.Validate(WithModes(NewMode("mésa")), Self).Error);
+
+    [Fact]
+    public void Validate_RejectsModeThatChangesNothing() =>
+        Assert.Equal("O modo \"Nada\" não muda nada: escolha monitores, telas, som ou Steam.",
+            SetupRules.Validate(WithModes(NewMode("Nada") with { Desk = new() }), Self).Error);
+
+    [Fact]
+    public void Validate_RejectsUnknownComputerEmptyScreensAndBadSteam()
+    {
+        Assert.Equal("O modo \"X\" é de um computador que não está no cadastro.",
+            SetupRules.Validate(WithModes(NewMode("X") with { ComputerId = "ninguem" }), Self).Error);
+        Assert.Equal("O modo \"X\": escolha pelo menos uma tela ou \"não mexer\".",
+            SetupRules.Validate(WithModes(NewMode("X") with { Screens = new([], null) }), Self).Error);
+        Assert.Equal("O modo \"X\": ação do Steam inválida.",
+            SetupRules.Validate(WithModes(NewMode("X") with { Steam = "pular" }), Self).Error);
+    }
+
+    [Fact]
+    public void Validate_CleansReferences()
+    {
+        var mode = NewMode("X") with
+        {
+            Desk = new() { [Fixtures.Aw] = Self, ["sumiu"] = Self, [Fixtures.P24] = "ninguem" },
+            Screens = new([new(Fixtures.Aw, "AW2518HF")], Fixtures.Tv),
+            Audio = [new("g935", "Headset G935"), new("G935", "Headset G935 (de novo)")],
+        };
+        var saved = SetupRules.Validate(WithModes(mode), Self).Setup!.Modes.Single(m => m.Name == "X");
+        Assert.Equal(new Dictionary<string, string> { [Fixtures.Aw] = Self }, saved.Desk);
+        Assert.Null(saved.Screens!.Primary);
+        Assert.Single(saved.Audio!);
+    }
+
+    [Fact]
+    public void Validate_RejectsInputCodeOutOfRange()
+    {
+        var s = Fixtures.UserSetup();
+        s = s with { Monitors = [s.Monitors[0] with { Inputs = new() { [Self] = 70000 } }, s.Monitors[1]] };
+        Assert.Equal("Código de entrada inválido no monitor AW2518HF.", SetupRules.Validate(s, Self).Error);
+    }
+
+    [Fact]
+    public void FillInputs_SuggestsOnlyMissingKeys()
+    {
+        var m = new SetupMonitor("X", "Novo", [15, 17, 18], new() { [Fixtures.Mac] = null });
+        var filled = SetupRules.FillInputs(m, Fixtures.UserSetup().Computers, Self, seen: null);
+        Assert.Equal(15, filled.Inputs[Self]);        // PC: DisplayPort 1
+        Assert.Null(filled.Inputs[Fixtures.Mac]);     // "nenhuma", escolhida pelo usuário, fica
+    }
+
+    [Fact]
+    public void WithDiscoveredMonitors_AddsNewDdcMonitorWithSuggestedCodes()
+    {
+        var seen = new MonitorDto("NOVO1", "DEL", "U2723QE", "NOVO1", "DisplayPort", @"\\.\DISPLAY3", true, 15, [15, 17, 18]);
+        var m = SetupRules.WithDiscoveredMonitors(Fixtures.UserSetup(), [seen], Self).Monitors.Single(x => x.Id == "NOVO1");
+        Assert.Equal("U2723QE", m.Model);
+        Assert.Equal(15, m.Inputs[Self]);
+        Assert.Equal(17, m.Inputs[Fixtures.Mac]);
+    }
+
+    [Fact]
+    public void WithDiscoveredMonitors_IgnoresNoDdcAndKeepsInstanceWhenNothingChanges()
+    {
+        var setup = Fixtures.UserSetup();
+        var tv = new MonitorDto(Fixtures.Tv, "GSM", "LG TV", null, "HDMI", @"\\.\DISPLAY2", false, null, []);
+        var aw = new MonitorDto(Fixtures.Aw, "DEL", "AW2518HF", "x", "DisplayPort", @"\\.\DISPLAY1", true, 17, [15, 17, 18]);
+        Assert.Same(setup, SetupRules.WithDiscoveredMonitors(setup, [tv, aw], Self));
+    }
+}
