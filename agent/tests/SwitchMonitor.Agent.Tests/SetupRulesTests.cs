@@ -35,6 +35,14 @@ public class SetupRulesTests
     }
 
     [Fact]
+    public void Validate_RejectsReservedDesligarId() =>
+        Assert.Equal("O id \"desligar\" é reservado.", SetupRules.Validate(WithModes(NewMode("Algo") with { Id = "desligar" }), Self).Error);
+
+    [Fact]
+    public void Validate_ModeNamedDesligarGetsDesligar2() =>
+        Assert.Contains(SetupRules.Validate(WithModes(NewMode("Desligar")), Self).Setup!.Modes, m => m.Id == "desligar-2");
+
+    [Fact]
     public void Validate_RejectsSameNameIgnoringCaseAndAccents() =>
         Assert.Equal("Já existe um modo chamado \"Mesa\".", SetupRules.Validate(WithModes(NewMode("mésa")), Self).Error);
 

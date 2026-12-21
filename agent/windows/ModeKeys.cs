@@ -31,7 +31,8 @@ public static partial class ModeKeys
     /// <summary>O slug do nome; se já estiver em uso (sem diferenciar maiúsculas), acrescenta -2, -3...</summary>
     public static string NewId(string name, IEnumerable<string> taken)
     {
-        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase);
+        // "desligar" é o id reservado da entrada do histórico "Desligar o PC".
+        var used = new HashSet<string>(taken, StringComparer.OrdinalIgnoreCase) { PowerService.ModeId };
         var slug = Slug(name);
         if (!used.Contains(slug)) return slug;
         for (var n = 2; ; n++)

@@ -99,6 +99,8 @@ public static partial class SetupRules
                 if (clash != null) return Fail($"O modo \"{name}\" usa a mesma tecla que \"{clash.Name}\".");
             }
 
+            if (string.Equals(m.Id, PowerService.ModeId, StringComparison.OrdinalIgnoreCase))
+                return Fail($"O id \"{PowerService.ModeId}\" é reservado.");
             var used = modes.Select(x => x.Id).ToList();
             var id = m.Id != null && ValidId().IsMatch(m.Id) && !used.Contains(m.Id, StringComparer.OrdinalIgnoreCase)
                 ? m.Id

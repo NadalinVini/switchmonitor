@@ -679,6 +679,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // O PC responde antes de desligar; ele some da rede em uns 5 s e a leitura periódica o mostra como sem resposta.
         return r.error ? { ok: false, message: `${c.name}: ${r.error}` } : { ok: true, message: 'O PC está desligando.' };
       } catch (e) {
+        // Sem resposta a tempo: o pedido pode ter chegado e o PC já estar desligando.
+        if (e instanceof AgentError && e.timedOut) return { ok: true, message: 'O pedido foi enviado; o PC pode desligar em instantes.' };
         return { ok: false, message: (e as Error).message };
       }
     },

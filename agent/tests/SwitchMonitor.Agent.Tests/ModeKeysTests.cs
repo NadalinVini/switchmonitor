@@ -20,6 +20,9 @@ public class ModeKeysTests
         Assert.Equal("mesa-3", ModeKeys.NewId("Mesa", ["mesa", "MESA-2"]));
     }
 
+    [Fact]
+    public void NewId_NeverGeneratesReservedDesligar() => Assert.Equal("desligar-2", ModeKeys.NewId("Desligar", []));
+
     [Theory]
     [InlineData("jogar-na-tv")]
     [InlineData("Jogar na TV")]
