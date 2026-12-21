@@ -8,6 +8,7 @@ using SwitchMonitor.Agent;
 ///   --console         só o agente HTTP, com log no terminal (desenvolvimento).
 ///   --print-pairing   imprime os links de pareamento e sai.
 ///   --create-shortcut cria o atalho "SwitchMonitor" na Área de Trabalho (com o ícone do app) e sai.
+///   --install-command põe a pasta do exe no Path do usuário (comando switchmonitor) e sai.
 /// </summary>
 internal static class Program
 {
@@ -17,7 +18,23 @@ internal static class Program
     private static int Main(string[] args)
     {
         var console = args.Contains("--console");
-        if (console || args.Contains("--print-pairing") || args.Contains("--create-shortcut")) AttachConsole(-1);
+        if (console || args.Contains("--print-pairing") || args.Contains("--create-shortcut") || args.Contains("--install-command")) AttachConsole(-1);
+
+        if (args.Contains("--install-command"))
+        {
+            try
+            {
+                Console.WriteLine(CommandInstall.Install()
+                    ? "Comando instalado. Abra um terminal novo e rode: switchmonitor modos"
+                    : "O comando já está no PATH.");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Não foi possível instalar o comando: {ex.Message}");
+                return 1;
+            }
+        }
 
         if (args.Contains("--create-shortcut"))
         {
