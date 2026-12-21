@@ -162,7 +162,7 @@ public static class AgentHost
 
         app.MapPut("/setup", (Setup body, SetupStore store) =>
         {
-            var check = SetupRules.Validate(body, config.Id);
+            var check = SetupRules.Validate(body, config.Id, store.Current);   // sem power: mantém o guardado (app antigo)
             if (check.Error is not null) return Results.BadRequest(new { error = check.Error });
             try { return Results.Ok(new { initialized = true, setup = store.Save(check.Setup!, body.Revision) }); }
             catch (SetupConflictException ex)

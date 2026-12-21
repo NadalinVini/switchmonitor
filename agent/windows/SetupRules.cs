@@ -11,8 +11,11 @@ public static partial class SetupRules
     private static readonly int[] MacPreferred = [0x11, 0x12, 0x1B];
     private static readonly int[] WindowsPreferred = [0x0F, 0x10];
 
-    /// <summary>Devolve o cadastro limpo (listas novas, Version = 1) ou o primeiro erro encontrado.</summary>
-    public static SetupCheck Validate(Setup incoming, string selfId)
+    /// <summary>
+    /// Devolve o cadastro limpo (listas novas, Version = 1) ou o primeiro erro encontrado.
+    /// current: o cadastro guardado; um pedido sem power (app antigo) herda o power dele.
+    /// </summary>
+    public static SetupCheck Validate(Setup incoming, string selfId, Setup? current = null)
     {
         // Computadores
         var computers = new List<SetupComputer>();
@@ -103,7 +106,20 @@ public static partial class SetupRules
             modes.Add(new Mode(id, name, m.ComputerId, desk, screens, audio, m.Steam, hotkey));
         }
 
-        return new SetupCheck(new Setup(1, incoming.Revision, computers, monitors, modes), null);
+        // Desligar
+        var power = incoming.Power ?? current?.Power;
+        if (power?.ShutdownHotkey is { } rawHotkey && !string.IsNullOrWhiteSpace(rawHotkey))
+        {
+            if (!Hotkeys.TryParse(rawHotkey, out var chord, out var hotkeyError))
+                return Fail($"Tecla de desligar: {hotkeyError}");
+            var text = Hotkeys.Format(chord);
+            var clash = modes.FirstOrDefault(x => x.Hotkey == text);
+            if (clash != null) return Fail($"A tecla de desligar é a mesma do modo \"{clash.Name}\".");
+            power = power with { ShutdownHotkey = text };
+        }
+        else if (power is not null) power = power with { ShutdownHotkey = null };
+
+        return new SetupCheck(new Setup(1, incoming.Revision, computers, monitors, modes, power), null);
     }
 
     /// <summary>Entrada sugerida para um computador num monitor; null se não houver candidata livre.</summary>
