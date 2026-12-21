@@ -34,6 +34,14 @@ public class ExternalShutdownTests
     public void FromEvent1074(string message, string? expected) => Assert.Equal(expected, ShutdownKind.FromEvent1074(message));
 
     [Fact]
+    public void AgentWindow_Is30Seconds()
+    {
+        var reader = new FakeEventReader(new(Now, PtPowerOff));
+        Assert.False(ExternalShutdown.Decide(reader, Now, Now.AddSeconds(-29)).Apply);
+        Assert.True(ExternalShutdown.Decide(reader, Now, Now.AddSeconds(-31)).Apply);
+    }
+
+    [Fact]
     public void Restart_DoesNotApply()
     {
         var d = ExternalShutdown.Decide(new FakeEventReader(new(Now.AddSeconds(-3), EnRestart)), Now, null);

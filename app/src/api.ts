@@ -15,10 +15,14 @@ export class AgentError extends Error {
   /** Status HTTP de uma resposta que não foi ok (401 inclusive); null em erro de rede e tempo esgotado. */
   readonly status: number | null;
 
-  constructor(message: string, status: number | null = null) {
+  /** True quando o agente não respondeu a tempo (o pedido pode ter chegado mesmo assim). */
+  readonly timedOut: boolean;
+
+  constructor(message: string, status: number | null = null, timedOut = false) {
     super(message);
     this.name = 'AgentError';
     this.status = status;
+    this.timedOut = timedOut;
   }
 }
 
@@ -48,7 +52,7 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
     return (await res.json()) as T;
   } catch (e) {
     if (e instanceof AgentError) throw e;
-    if (e instanceof Error && e.name === 'AbortError') throw new AgentError(`${computer.name}: sem resposta (tempo esgotado)`);
+    if (e instanceof Error && e.name === 'AbortError') throw new AgentError(`${computer.name}: sem resposta (tempo esgotado)`, null, true);
     throw new AgentError(`${computer.name}: não foi possível conectar`);
   } finally {
     clearTimeout(timer);
@@ -83,7 +87,7 @@ export const agent = {
   restart: (c: Computer) => request<{ ok: boolean; error: string | null }>(c, '/power/restart', { method: 'POST' }, 10000),
   /** Desliga o PC (shutdown /s /f em 5 s, depois de passar a mesa para o Mac se a regra estiver ligada). */
   shutdown: (c: Computer, origin = 'app') =>
-    request<ModeRunResult>(c, `/power/shutdown?origin=${encodeURIComponent(origin)}`, { method: 'POST' }, 30000),
+    request<ModeRunResult>(c, `/power/shutdown?origin=${encodeURIComponent(origin)}`, { method: 'POST' }, 90000),
   audio: (c: Computer) => request<AgentAudioDevice[]>(c, '/audio', {}, 8000),
   setup: (c: Computer) => request<SetupResponse>(c, '/setup', {}, 15000),
   putSetup: (c: Computer, setup: Setup) =>

@@ -3,7 +3,8 @@ namespace SwitchMonitor.Agent.Tests;
 sealed class FakeShutdown : IShutdown
 {
     public readonly List<string> Origins = [];
-    public void Start(string origin) => Origins.Add(origin);
+    public Action? OnFailed;
+    public void Start(string origin, Action onFailed) { Origins.Add(origin); OnFailed = onFailed; }
 }
 
 public class PowerServiceTests : IDisposable
@@ -91,6 +92,52 @@ public class PowerServiceTests : IDisposable
         await Task.WhenAll(mode, off);
         Assert.Single(shutdown.Origins);
         Assert.Equal("input:AW=17", hw.Calls[^1]);
+    }
+
+    [Fact]
+    public async Task RepeatedRequest_WithinWindow_IsIdempotent()
+    {
+        var hw = new FakeHardware();
+        var (power, _, history, shutdown) = New(hw);
+        await power.ShutdownAsync("hotkey");
+        var calls = hw.Calls.Count;
+        var again = await power.ShutdownAsync("tray");
+        Assert.True(again.Ok);
+        Assert.Empty(again.Steps);
+        Assert.Equal(calls, hw.Calls.Count);
+        Assert.Single(shutdown.Origins);
+        Assert.Single(history.List());
+    }
+
+    [Fact]
+    public async Task FailedShutdownExe_ClearsStartedAt_AllowingRetry()
+    {
+        var (power, _, _, shutdown) = New(new FakeHardware());
+        await power.ShutdownAsync("app");
+        Assert.NotNull(power.StartedAt);
+        shutdown.OnFailed!();
+        Assert.Null(power.StartedAt);
+        await power.ShutdownAsync("app");
+        Assert.Equal(2, shutdown.Origins.Count);
+    }
+
+    [Fact]
+    public async Task Watcher_RunsRuleAgainAfterDebounceWindow_WhenShutdownWasVetoed()
+    {
+        var hw = new FakeHardware();
+        var (power, _, _, _) = New(hw);
+        var now = new DateTimeOffset(2026, 12, 21, 22, 0, 0, TimeSpan.Zero);
+        var watcher = new ExternalShutdownWatcher(power, new FakeEventReader(), NullLogger.Instance, () => now);
+        var reason = Microsoft.Win32.SessionEndReasons.SystemShutdown;
+        watcher.OnSessionEnding(reason);
+        Assert.Equal(1, hw.Calls.Count(c => c.StartsWith("input:")));
+        now = now.AddSeconds(10);
+        watcher.OnSessionEnding(reason);   // repetido logo em seguida: ignorado
+        Assert.Equal(1, hw.Calls.Count(c => c.StartsWith("input:")));
+        now = now.AddSeconds(61);
+        watcher.OnSessionEnding(reason);   // o desligamento foi vetado e tentado de novo
+        Assert.Equal(2, hw.Calls.Count(c => c.StartsWith("input:")));
+        await Task.CompletedTask;
     }
 
     [Fact]

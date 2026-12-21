@@ -5,7 +5,8 @@ namespace SwitchMonitor.Agent;
 /// <summary>Começa o desligamento do Windows. A real chama shutdown.exe; os testes usam um falso.</summary>
 public interface IShutdown
 {
-    void Start(string origin);
+    /// <summary>`onFailed` é chamado se o desligamento não começou (erro ou código de saída diferente de 0).</summary>
+    void Start(string origin, Action onFailed);
 }
 
 /// <summary>
@@ -14,7 +15,7 @@ public interface IShutdown
 /// </summary>
 public sealed class ShutdownExe(ILogger<ShutdownExe> log) : IShutdown
 {
-    public void Start(string origin) => _ = Task.Run(async () =>
+    public void Start(string origin, Action onFailed) => _ = Task.Run(async () =>
     {
         await Task.Delay(500);
         try
@@ -22,10 +23,18 @@ public sealed class ShutdownExe(ILogger<ShutdownExe> log) : IShutdown
             using var p = Process.Start(new ProcessStartInfo("shutdown.exe",
                 $"/s /f /t 5 /d p:0:0 /c \"SwitchMonitor: desligamento pedido ({origin})\"") { UseShellExecute = false, CreateNoWindow = true });
             p!.WaitForExit(5000);
-            if (p.ExitCode != 0) log.LogError("shutdown.exe saiu com código {Code}", p.ExitCode);
+            if (p.ExitCode != 0)
+            {
+                log.LogError("shutdown.exe saiu com código {Code}", p.ExitCode);
+                onFailed();
+            }
             else log.LogWarning("Desligamento do PC pedido ({Origin}, em 5 s)", origin);
         }
-        catch (Exception ex) { log.LogError(ex, "Não deu para chamar o shutdown.exe"); }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Não deu para chamar o shutdown.exe");
+            onFailed();
+        }
     });
 }
 
@@ -46,6 +55,19 @@ public sealed class PowerService(SetupStore store, HistoryStore history, IModeHa
     public async Task<ModeRunResult> ShutdownAsync(string? origin)
     {
         var o = ModeOrigins.Normalize(origin);
+        // Pedido repetido (tecla, bandeja, app): já há um desligamento em andamento, não roda a regra nem chama o Start de novo.
+        // O carimbo é tomado antes da regra, de forma atômica, para dois pedidos simultâneos não passarem juntos.
+        var nowTicks = DateTimeOffset.UtcNow.UtcTicks;
+        while (true)
+        {
+            var prev = Interlocked.Read(ref _startedTicks);
+            if (prev > 0 && nowTicks - prev < ExternalShutdown.AgentWindow.Ticks)
+            {
+                log.LogInformation("Desligar (origem {Origin}): já há um desligamento em andamento; pedido ignorado", o);
+                return new ModeRunResult(DateTimeOffset.Now, o, ModeId, ModeName, Ok: true, Locked: false, Error: null, Steps: []);
+            }
+            if (Interlocked.CompareExchange(ref _startedTicks, nowTicks, prev) == prev) break;
+        }
         var result = await runner.RunExclusiveAsync(async () =>
         {
             var steps = new List<StepResult>();
@@ -59,7 +81,11 @@ public sealed class PowerService(SetupStore store, HistoryStore history, IModeHa
         log.LogInformation("Desligar (origem {Origin}): {Count} monitor(es) para o Mac{Failed}", o,
             result.Steps.Count(s => s.Status == StepStatus.Ok), result.Ok ? "" : " [com falhas]");
         Interlocked.Exchange(ref _startedTicks, DateTimeOffset.UtcNow.UtcTicks);
-        shutdown.Start(o);
+        shutdown.Start(o, () =>
+        {
+            Interlocked.Exchange(ref _startedTicks, 0);
+            log.LogWarning("O desligamento não começou; o pedido do agente foi descartado");
+        });
         return result;
     }
 

@@ -37,6 +37,8 @@ public static class ExternalShutdown
     /// <summary>Quanto o launcher segura o fim da sessão aplicando a regra.</summary>
     public const int LimitMs = 2000;
     static readonly TimeSpan Recent = TimeSpan.FromMinutes(2);
+    /// <summary>Quanto tempo vale "o agente pediu o desligamento" (o shutdown.exe espera 5 s).</summary>
+    public static readonly TimeSpan AgentWindow = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Aplica a regra, a não ser que o próprio agente tenha pedido o desligamento (ele já aplicou) ou que o evento 1074
@@ -44,7 +46,7 @@ public static class ExternalShutdown
     /// </summary>
     public static (bool Apply, string? Kind) Decide(IShutdownEventReader reader, DateTimeOffset now, DateTimeOffset? agentStartedAt)
     {
-        if (agentStartedAt is { } started && now - started < Recent) return (false, "agente");
+        if (agentStartedAt is { } started && now - started < AgentWindow) return (false, "agente");
         ShutdownEvent? ev;
         try { ev = reader.Latest1074(); }
         catch { return (true, null); }
@@ -75,17 +77,28 @@ public sealed class WindowsShutdownEventReader : IShutdownEventReader
 }
 
 /// <summary>Liga o fim da sessão do Windows à regra "ao desligar", com limite de 2 s; nunca cancela o desligamento.</summary>
-public sealed class ExternalShutdownWatcher(PowerService power, IShutdownEventReader reader, ILogger log)
+public sealed class ExternalShutdownWatcher(PowerService power, IShutdownEventReader reader, ILogger log, Func<DateTimeOffset>? clock = null)
 {
-    int _handled;
+    /// <summary>Janela em que um segundo aviso de fim de sessão é ignorado (a regra já rodou).</summary>
+    public static readonly TimeSpan Debounce = TimeSpan.FromSeconds(60);
+
+    readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.Now);
+    readonly object _gate = new();
+    DateTimeOffset? _lastRun;
 
     /// <summary>Chamado no SessionEnding (que vem do WM_QUERYENDSESSION). Só age uma vez e só em desligamento.</summary>
     public void OnSessionEnding(Microsoft.Win32.SessionEndReasons reason)
     {
         if (reason != Microsoft.Win32.SessionEndReasons.SystemShutdown) return;
-        if (Interlocked.Exchange(ref _handled, 1) == 1) return;
+        var now = _now();
+        // Um desligamento vetado (ex.: documento sem salvar) não trava a regra para sempre: só pula se ela rodou há menos de 60 s.
+        lock (_gate)
+        {
+            if (_lastRun is { } last && now - last < Debounce) return;
+            _lastRun = now;
+        }
         var clock = Stopwatch.StartNew();
-        var (apply, kind) = ExternalShutdown.Decide(reader, DateTimeOffset.Now, power.StartedAt);
+        var (apply, kind) = ExternalShutdown.Decide(reader, now, power.StartedAt);
         if (!apply)
         {
             log.LogInformation("Fim da sessão: tipo {Kind}; regra ao desligar não aplicada ({Ms} ms)", kind ?? "?", clock.ElapsedMilliseconds);
