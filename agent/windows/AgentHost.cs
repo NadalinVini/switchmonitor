@@ -224,7 +224,7 @@ public static class AgentHost
         {
             if (store.Current is not { } setup)
                 return Results.Conflict(new { error = "O PC ainda não tem cadastro: abra o app SwitchMonitor no celular uma vez." });
-            // Chave em branco: o slug dela cairia em "modo" e acharia o modo com esse id.
+            // Chave em branco nunca é id nem nome de modo: 404 sem procurar.
             var mode = ModeKeys.Normalize(key).Length == 0 ? null : ModeKeys.Find(setup, key);
             if (mode is null) return Results.NotFound(new { error = $"Modo \"{key}\" não existe." });
             return Results.Ok(await runner.ApplyAsync(mode, ModeOrigins.Normalize(origin)));

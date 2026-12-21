@@ -127,7 +127,7 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
 
 - O PC cria o id a partir do nome: minúsculas, sem acentos, tudo fora de `a-z0-9` vira `-`, no máximo 40 caracteres. "Jogar na TV" → `jogar-na-tv`; "Mesa + TV" → `mesa-tv`. Nome sem letras nem números → `modo`. Id já usado → `-2`, `-3`…
 - O app manda `"id": ""` num modo novo. Um id válido (`^[a-z0-9]+(-[a-z0-9]+)*$`) e ainda livre é mantido: renomear o modo não muda o id, porque os Atalhos do iPhone, a caixa e o comando dependem dele.
-- A `{chave}` de `POST /modes/{chave}/apply` pode ser o id (sem diferenciar maiúsculas), o nome (sem diferenciar maiúsculas, acentos e espaços repetidos) ou um texto cujo id seria o do modo ("Jogar na TV!" → `jogar-na-tv`). Chave em branco: 404.
+- A `{chave}` de `POST /modes/{chave}/apply` pode ser o id (sem diferenciar maiúsculas), o nome (sem diferenciar maiúsculas, acentos e espaços repetidos) ou um texto cujo id seria o do modo ("Jogar na TV!" → `jogar-na-tv`). Uma chave sem letras nem números (em branco, ou só símbolos como `!!!`) não usa essa última regra: só acha o modo pelo id ou pelo nome; senão, 404.
 
 ### Resultado (`ModeRunResult`)
 
