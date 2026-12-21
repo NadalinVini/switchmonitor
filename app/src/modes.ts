@@ -36,6 +36,15 @@ export function modeSummary(mode: Mode, setup: Setup): string {
   return parts.length > 0 ? parts.join(' · ') : 'não muda nada';
 }
 
+/**
+ * Milissegundos de um `at` do agente (ISO 8601 com fuso). O .NET grava até 7 casas na fração de segundo
+ * (`2026-12-21T01:56:50.9470627-03:00`) e o Hermes do iPhone pode devolver NaN para mais de 3: a fração passa a
+ * ter exatamente 3 casas antes do Date.parse. NaN se mesmo assim não der para ler.
+ */
+export function parseAt(at: string): number {
+  return Date.parse(at.replace(/(:\d{2})\.(\d+)/, (_m, sec: string, frac: string) => `${sec}.${frac.slice(0, 3).padEnd(3, '0')}`));
+}
+
 export function stepLine(step: StepResult): string {
   const fallback = step.status === 'ok' ? 'ok' : step.status === 'skip' ? 'pulado' : 'falhou';
   return `${step.label}: ${step.message ?? fallback}`;
