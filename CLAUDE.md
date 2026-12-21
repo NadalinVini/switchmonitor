@@ -22,7 +22,7 @@ Leia antes de mexer:
 ```
 agent/windows/   agente .NET (Dxva2 + API HTTP) que roda no PC
 agent/cli/       comando `switchmonitor` (switchmonitor.exe): modos/modo/estado pelo terminal, falando com o agente
-app/             app Expo (iPhone) — botões dos modos de cada computador (quem aplica é o PC), edição de monitores e modos (cadastro guardado no PC) e histórico, dados para os Atalhos do iPhone
+app/             app Expo (iPhone): abas Telas (modos, ligar e desligar o PC) e Ajustes (monitores, modos, energia, ponte no Mac, atalhos, computadores, histórico), com React Navigation e tema claro/escuro
 devices/caixa-sala/   caixa da sala (ESP32, PlatformIO): 3 botões que ligam o PC por WoL e aplicam modos ou desligam
 agent/mac-bridge/     ponte no Mac (.NET, osx-arm64, LaunchAgent): recebe POST /wol do app e manda o Wake-on-LAN para o PC
 scripts/         ddc-probe.ps1: lê/grava VCP 0x60 direto, para testes manuais
