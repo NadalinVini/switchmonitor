@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../store';
 import type { AgentAudioDevice } from '../types';
-import { Button, Chip, colors, Dot, Muted } from '../ui';
+import { useTheme } from '../theme';
+import { ButtonRow, Chip, ChipRow, Note, SecondaryButton, StatusDot } from '../ui';
 
 /** Com a janela aberta, relê as saídas do PC a cada tanto (a saída HDMI de uma tela aparece segundos depois de ela ligar). */
 const REFRESH_MS = 3000;
@@ -13,6 +14,7 @@ const REFRESH_MS = 3000;
  * escolha também vira a primeira saída do modo no cadastro do PC, para não precisar escolher de novo.
  */
 export function AudioPicker() {
+  const t = useTheme();
   const { audioPrompt, dismissAudioPrompt, chooseAudio, listAudio, views } = useStore();
   const view = views.find((v) => v.agent.id === audioPrompt?.agentLocalId);
   const agentLocalId = view?.agent.id ?? null;
@@ -66,14 +68,14 @@ export function AudioPicker() {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={dismissAudioPrompt}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <Text style={styles.title}>Escolha a saída de áudio</Text>
-          <Muted>{audioPrompt.error}</Muted>
-          <Muted>Saídas disponíveis agora em {view.agent.name}. A lista se atualiza sozinha.</Muted>
+        <View style={[styles.sheet, { backgroundColor: t.colors.groupedBg }]}>
+          <Text style={[t.type.title, { color: t.colors.label, marginBottom: 6 }]}>Escolha a saída de áudio</Text>
+          <Note>{audioPrompt.error}</Note>
+          <Note>Saídas disponíveis agora em {view.agent.name}. A lista se atualiza sozinha.</Note>
 
           <ScrollView style={{ maxHeight: 360, marginTop: 12 }}>
-            {devices === null && !loadError && <ActivityIndicator color={colors.muted} style={{ marginVertical: 20 }} />}
-            {devices !== null && active.length === 0 && <Muted>Nenhuma saída de áudio ativa no PC agora.</Muted>}
+            {devices === null && !loadError && <ActivityIndicator color={t.colors.secondary} style={{ marginVertical: 20 }} />}
+            {devices !== null && active.length === 0 && <Note>Nenhuma saída de áudio ativa no PC agora.</Note>}
             {active.map((d) => (
               <Pressable
                 key={d.id}
@@ -81,38 +83,40 @@ export function AudioPicker() {
                 accessibilityLabel={`Usar ${d.name}`}
                 disabled={!!busyId}
                 onPress={() => pick(d)}
-                style={({ pressed }) => [styles.item, { opacity: pressed ? 0.75 : 1 }]}
+                style={({ pressed }) => [styles.item, { backgroundColor: pressed ? t.colors.fill : t.colors.cellBg }]}
               >
-                <Dot color={d.isDefault ? colors.ok : colors.muted} />
+                <StatusDot color={d.isDefault ? t.colors.green : t.colors.tertiary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.itemName}>{d.name}</Text>
-                  {d.isDefault && <Text style={styles.itemHint}>Padrão agora</Text>}
+                  <Text style={[t.type.body, { color: t.colors.label }]}>{d.name}</Text>
+                  {d.isDefault && <Text style={[t.type.caption, { color: t.colors.secondary }]}>Padrão agora</Text>}
                 </View>
-                {busyId === d.id && <ActivityIndicator color={colors.text} />}
+                {busyId === d.id && <ActivityIndicator color={t.colors.secondary} />}
               </Pressable>
             ))}
             {unplugged.map((d) => (
-              <View key={d.id} style={[styles.item, { opacity: 0.45 }]}>
-                <Dot color={colors.cardBorder} />
+              <View key={d.id} style={[styles.item, { opacity: 0.45, backgroundColor: t.colors.cellBg }]}>
+                <StatusDot color={t.colors.fill} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.itemName}>{d.name}</Text>
-                  <Text style={styles.itemHint}>Desconectada</Text>
+                  <Text style={[t.type.body, { color: t.colors.label }]}>{d.name}</Text>
+                  <Text style={[t.type.caption, { color: t.colors.secondary }]}>Desconectada</Text>
                 </View>
               </View>
             ))}
           </ScrollView>
 
           {mode && (
-            <View style={styles.row}>
-              <Chip label={`Usar sempre no modo "${mode.name}"`} selected={remember} onPress={() => setRemember(!remember)} />
+            <View style={{ marginTop: 8 }}>
+              <ChipRow>
+                <Chip label={`Usar sempre no modo "${mode.name}"`} selected={remember} onPress={() => setRemember(!remember)} />
+              </ChipRow>
             </View>
           )}
-          {(error || loadError) && <Text style={styles.error}>{error ?? loadError}</Text>}
+          {(error || loadError) && <Note tone="red">{error ?? loadError}</Note>}
 
-          <View style={styles.actions}>
-            <Button title="Atualizar lista" onPress={load} loading={loading && devices !== null} style={{ flex: 1 }} />
-            <Button title="Agora não" onPress={dismissAudioPrompt} style={{ flex: 1 }} />
-          </View>
+          <ButtonRow>
+            <SecondaryButton title="Atualizar lista" onPress={load} loading={loading && devices !== null} style={{ flex: 1 }} />
+            <SecondaryButton title="Agora não" onPress={dismissAudioPrompt} style={{ flex: 1 }} />
+          </ButtonRow>
         </View>
       </View>
     </Modal>
@@ -120,29 +124,7 @@ export function AudioPicker() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    padding: 20,
-    paddingBottom: 36,
-  },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700', marginBottom: 6 },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 8,
-  },
-  itemName: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  itemHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
-  error: { color: colors.danger, fontSize: 13, marginTop: 8 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 36 },
+  item: { minHeight: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 14, marginBottom: 8 },
 });

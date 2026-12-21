@@ -15,6 +15,7 @@ import {
   type PressableProps,
   type StyleProp,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -353,63 +354,35 @@ export function EmptyState({ icon, title, message, action }: { icon: IconName; t
   );
 }
 
-// ---- Adaptadores antigos (removidos na Tarefa 4) ----
+type Tone = 'secondary' | 'label' | 'red' | 'green' | 'orange' | 'tertiary';
 
-export const colors = {
-  bg: '#0D1015',
-  card: '#161A21',
-  cardBorder: '#232935',
-  text: '#E8ECF2',
-  muted: '#8A93A3',
-  accent: '#4C8DFF',
-  ok: '#3DD68C',
-  warn: '#F5B83D',
-  danger: '#FF5D5D',
-  chip: '#202633',
-};
-
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[legacy.card, style]}>{children}</View>;
+/** Texto de apoio (nota de rodapé), na cor do tom. */
+export function Note({ children, tone = 'secondary', style }: { children: ReactNode; tone?: Tone; style?: StyleProp<TextStyle> }) {
+  const t = useTheme();
+  return <Text style={[t.type.footnote, { color: t.colors[tone], marginTop: 4 }, style]}>{children}</Text>;
 }
 
-export function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text style={legacy.sectionTitle}>{children}</Text>;
+/** Rótulo pequeno acima de um grupo de chips. */
+export function Label({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 14, marginBottom: 8 }]}>{children}</Text>;
 }
 
-export function Muted({ children }: { children: ReactNode }) {
-  return <Text style={legacy.muted}>{children}</Text>;
+/** Título de um bloco dentro de uma célula. */
+export function CellTitle({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <Text style={[t.type.headline, { color: t.colors.label }]}>{children}</Text>;
 }
 
-export function Button({
-  title,
-  onPress,
-  variant = 'secondary',
-  loading,
-  disabled,
-  style,
-}: {
-  title: string;
-  onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
-  loading?: boolean;
-  disabled?: boolean;
-  style?: ViewStyle;
-}) {
-  const props = { title, onPress, loading, disabled, style };
-  if (variant === 'primary') return <PrimaryButton {...props} />;
-  if (variant === 'danger') return <DestructiveButton {...props} />;
-  return <SecondaryButton {...props} />;
+/** Chips em linhas que quebram. */
+export function ChipRow({ children }: { children: ReactNode }) {
+  return <View style={styles.chipRow}>{children}</View>;
 }
 
-export function Dot({ color }: { color: string }) {
-  return <StatusDot color={color} />;
+/** Botões lado a lado, com a mesma largura. */
+export function ButtonRow({ children }: { children: ReactNode }) {
+  return <View style={styles.buttonRow}>{children}</View>;
 }
-
-const legacy = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderColor: colors.cardBorder, borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
-  sectionTitle: { color: colors.muted, fontSize: 13, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 10, marginTop: 8 },
-  muted: { color: colors.muted, fontSize: 13 },
-});
 
 const styles = StyleSheet.create({
   screenContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 },
@@ -444,5 +417,7 @@ const styles = StyleSheet.create({
   },
   input: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
   chip: { minHeight: 36, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, marginBottom: 8, justifyContent: 'center' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
   empty: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 48, paddingBottom: 24 },
 });

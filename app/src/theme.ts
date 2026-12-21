@@ -12,6 +12,8 @@ export type ThemeColors = {
   orange: string;
   red: string;
   fill: string;
+  /** Cinza do sistema (fundo de ícone neutro). */
+  gray: string;
   /** Texto sobre `tint`, `green` ou `red` cheios (botão principal, chip escolhido). */
   onTint: string;
 };
@@ -41,6 +43,7 @@ const light: ThemeColors = {
   orange: '#FF9500',
   red: '#FF3B30',
   fill: 'rgba(120,120,128,0.12)',
+  gray: '#8E8E93',
   onTint: '#FFFFFF',
 };
 
@@ -56,6 +59,7 @@ const dark: ThemeColors = {
   orange: '#FF9F0A',
   red: '#FF453A',
   fill: 'rgba(120,120,128,0.24)',
+  gray: '#8E8E93',
   onTint: '#FFFFFF',
 };
 
