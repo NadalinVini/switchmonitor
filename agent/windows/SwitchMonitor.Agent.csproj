@@ -21,4 +21,22 @@
     <PackageReference Include="QRCoder" Version="1.*" />
   </ItemGroup>
 
+  <!-- Comando switchmonitor: compilado junto e copiado para a pasta do SwitchMonitor.Agent.exe. -->
+  <ItemGroup>
+    <ProjectReference Include="..\cli\SwitchMonitor.Cli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopySwitchMonitorCli" AfterTargets="Build">
+    <MSBuild Projects="..\cli\SwitchMonitor.Cli.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="CliTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <CliDir>@(CliTargetPath->'%(RootDir)%(Directory)')</CliDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <CliFiles Include="$(CliDir)switchmonitor.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CliFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
