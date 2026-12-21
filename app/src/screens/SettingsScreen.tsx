@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { originLabel, parseAt, stepLine } from '../modes';
@@ -10,6 +11,15 @@ import { PowerSection } from './PowerSection';
 import { ShortcutsSection } from './ShortcutsSection';
 
 type Section = 'monitors' | 'modes' | 'power' | 'shortcuts' | 'history' | 'advanced';
+
+const ITEMS: { key: Section; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'monitors', label: 'Monitores', icon: 'desktop-outline' },
+  { key: 'modes', label: 'Modos', icon: 'layers-outline' },
+  { key: 'power', label: 'Energia', icon: 'power-outline' },
+  { key: 'shortcuts', label: 'Atalhos', icon: 'flash-outline' },
+  { key: 'history', label: 'Histórico', icon: 'time-outline' },
+  { key: 'advanced', label: 'Avançado', icon: 'settings-outline' },
+];
 
 /** Data curta de um `at` já lido por parseAt; vazio se não deu para ler. */
 function formatWhen(at: number): string {
@@ -113,14 +123,7 @@ function AdvancedSection() {
 
 export function SettingsScreen() {
   const [section, setSection] = useState<Section>('modes');
-  const items: { key: Section; label: string }[] = [
-    { key: 'monitors', label: 'Monitores' },
-    { key: 'modes', label: 'Modos' },
-    { key: 'power', label: 'Energia' },
-    { key: 'shortcuts', label: 'Atalhos' },
-    { key: 'history', label: 'Histórico' },
-    { key: 'advanced', label: 'Avançado' },
-  ];
+  const items = ITEMS;
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.title}>Configurações</Text>
@@ -129,11 +132,12 @@ export function SettingsScreen() {
           <Pressable
             key={i.key}
             accessibilityRole="tab"
+            accessibilityLabel={i.label}
             accessibilityState={{ selected: section === i.key }}
             onPress={() => setSection(i.key)}
             style={[styles.segment, section === i.key && styles.segmentActive]}
           >
-            <Text style={[styles.segmentText, section === i.key && styles.segmentTextActive]}>{i.label}</Text>
+            <Ionicons name={i.icon} size={22} color={section === i.key ? colors.text : colors.muted} />
           </Pressable>
         ))}
       </View>
@@ -154,6 +158,4 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: colors.cardBorder },
   segment: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
   segmentActive: { backgroundColor: colors.chip },
-  segmentText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
-  segmentTextActive: { color: colors.text },
 });

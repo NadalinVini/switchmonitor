@@ -7,7 +7,7 @@ import { inputLabel } from '../inputs';
 import { modeSummary, stepLine } from '../modes';
 import { useStore, type AgentLink, type AgentView } from '../store';
 import type { ComputerKind, Mode, ModeRunResult, Setup, SetupMonitor } from '../types';
-import { Button, Card, colors, Dot, Muted, SectionTitle } from '../ui';
+import { Card, colors, Dot, Muted, SectionTitle } from '../ui';
 
 /** Estado do PC ao lado do nome dele. Desatualizado: o cartão vermelho já explica. */
 const LINK_STATE: Record<AgentLink, { color: string; text: string } | null> = {
@@ -78,11 +78,13 @@ function ModeButton({ view, setup, mode }: { view: AgentView; setup: Setup; mode
 
 /** Avisos e grupos de modos de um PC pareado: um grupo por computador do cadastro que tem modos. */
 function AgentSection({ view }: { view: AgentView }) {
-  const { refreshing, refresh, applying } = useStore();
+  const { applying } = useStore();
   const { setup, link } = view;
   const groups = setup
     ? setup.computers.map((c) => ({ computer: c, modes: setup.modes.filter((m) => m.computerId === c.id) })).filter((g) => g.modes.length > 0 || (g.computer.id === view.agent.agentId && g.computer.kind === 'windows'))
     : [];
+  // "Ligar o PC" aparece no grupo do computador Windows deste agente quando ele não responde.
+  const canWake = groups.some((g) => g.computer.id === view.agent.agentId && g.computer.kind === 'windows');
 
   return (
     <View>
@@ -96,10 +98,10 @@ function AgentSection({ view }: { view: AgentView }) {
         <Card>
           <Text style={styles.cardTitle}>{`Sem resposta de ${agentName(view)}`}</Text>
           <Muted>
-            Ele pode estar desligado ou fora da rede. Para ligar, use o botão do gabinete e espere o Windows entrar. Os modos, inclusive os do
-            Mac, precisam do PC ligado.
+            {canWake
+              ? 'Ele pode estar desligado ou fora da rede. Use "Ligar o PC" abaixo, ou puxe a tela para baixo para atualizar. Os modos, inclusive os do Mac, precisam do PC ligado.'
+              : 'Ele pode estar desligado ou fora da rede. Puxe a tela para baixo para atualizar. Os modos, inclusive os do Mac, precisam do PC ligado.'}
           </Muted>
-          <Button title="Tentar de novo" onPress={refresh} loading={refreshing} style={{ marginTop: 12 }} />
         </Card>
       )}
 
@@ -113,7 +115,9 @@ function AgentSection({ view }: { view: AgentView }) {
               <Muted>O token mudou. Escaneie o QR code de novo em Computadores.</Muted>
             </View>
           )}
-          <Button title="Tentar de novo" onPress={refresh} loading={refreshing} style={{ marginTop: 12 }} />
+          <View style={{ marginTop: 6 }}>
+            <Muted>Puxe a tela para baixo para atualizar.</Muted>
+          </View>
         </Card>
       )}
 

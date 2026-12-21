@@ -2,7 +2,7 @@
   "expo": {
     "name": "SwitchMonitor",
     "slug": "switchmonitor",
-    "version": "0.7.0",
+    "version": "0.7.1",
     "scheme": "switchmonitor",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -37,7 +37,8 @@
           "cameraPermission": "O SwitchMonitor usa a câmera só para ler o QR code de pareamento do computador.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }
