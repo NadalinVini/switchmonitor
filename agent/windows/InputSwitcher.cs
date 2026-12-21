@@ -6,7 +6,7 @@ namespace SwitchMonitor.Agent;
 /// a responder DDC (~5 s no AW2518HF) e troca a entrada. Com <c>restoreDisplay</c> (a entrada leva a outro
 /// computador), desliga a tela de novo depois, para o PC não ganhar um pedaço de área de trabalho invisível.
 /// </summary>
-public sealed class InputSwitcher(MonitorService monitors, DisplayService displays, ILogger<InputSwitcher> log)
+public sealed class InputSwitcher(MonitorService monitors, DisplayService displays, DeskMemory desk, ILogger<InputSwitcher> log)
 {
     private static readonly TimeSpan DdcWait = TimeSpan.FromSeconds(10);
 
@@ -14,7 +14,7 @@ public sealed class InputSwitcher(MonitorService monitors, DisplayService displa
     public async Task<SwitchResult?> SetInputAsync(string monitorId, int input, bool restoreDisplay, CancellationToken ct)
     {
         var result = await monitors.SetInputAsync(monitorId, input, ct);
-        if (result is not null) return result;
+        if (result is not null) { desk.Record(result); return result; }
 
         IReadOnlyList<DisplayDto> all;
         try { all = await displays.ListAsync(); }
@@ -50,7 +50,8 @@ public sealed class InputSwitcher(MonitorService monitors, DisplayService displa
         while (true)
         {
             last = await monitors.SetInputAsync(monitorId, input, ct) ?? last;
-            if (last is { Ok: true } || DateTime.UtcNow >= deadline) return last;
+            if (last is { Ok: true }) { desk.Record(last); return last; }
+            if (DateTime.UtcNow >= deadline) return last;
             await Task.Delay(1000, ct);
         }
     }
