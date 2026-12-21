@@ -21,6 +21,7 @@ public sealed class TrayContext : ApplicationContext
     private readonly IServiceProvider _services;
     private readonly SetupStore _store;
     private readonly HotkeyService _hotkeys;
+    private readonly ExternalShutdownWatcher _externalShutdown;
     private PairingForm? _form;
     private string _address;
 
@@ -41,6 +42,10 @@ public sealed class TrayContext : ApplicationContext
         _store.Changed += OnSetupChanged;   // antes do primeiro Refresh: um cadastro gravado no meio não se perde
         _hotkeys.Refresh();
         services.GetRequiredService<HotkeyHolder>().Service = _hotkeys;
+
+        // Desligar por fora (menu Iniciar etc.): SessionEnding vem do WM_QUERYENDSESSION, nesta thread.
+        _externalShutdown = new ExternalShutdownWatcher(services.GetRequiredService<PowerService>(), new WindowsShutdownEventReader(), log);
+        SystemEvents.SessionEnding += OnSessionEnding;
 
         var menu = new ContextMenuStrip
         {
@@ -161,6 +166,13 @@ public sealed class TrayContext : ApplicationContext
         catch (Exception ex) { _log.LogError(ex, "Falha ao aplicar o modo {Mode} ({Origin})", modeId, origin); }
     }
 
+    /// <summary>Nunca cancela (e.Cancel fica false); segura no máximo 2 s.</summary>
+    private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
+    {
+        try { _externalShutdown.OnSessionEnding(e.Reason); }
+        catch (Exception ex) { _log.LogError(ex, "Falha na regra ao desligar por fora"); }
+    }
+
     private static string CurrentAddress() => Network.LanAddress()?.ToString() ?? "";
 
     /// <summary>Dica do ícone (o Windows corta em 127 caracteres).</summary>
@@ -210,6 +222,7 @@ public sealed class TrayContext : ApplicationContext
     protected override void ExitThreadCore()
     {
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
+        SystemEvents.SessionEnding -= OnSessionEnding;
         _store.Changed -= OnSetupChanged;
         _services.GetRequiredService<HotkeyHolder>().Service = null;
         _hotkeys.Dispose();
