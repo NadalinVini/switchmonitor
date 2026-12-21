@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { originLabel, stepLine } from '../modes';
+import { originLabel, parseAt, stepLine } from '../modes';
 import { useStore, type AgentView } from '../store';
 import type { ModeRunResult } from '../types';
 import { Button, Card, colors, Dot, Muted, SectionTitle } from '../ui';
@@ -9,7 +9,9 @@ import { MonitorsSection } from './MonitorsScreen';
 
 type Section = 'monitors' | 'modes' | 'history' | 'advanced';
 
+/** Data curta de um `at` já lido por parseAt; vazio se não deu para ler. */
 function formatWhen(at: number): string {
+  if (Number.isNaN(at)) return '';
   const d = new Date(at);
   const pad = (n: number) => n.toString().padStart(2, '0');
   const today = new Date();
@@ -49,7 +51,7 @@ function AgentHistory({ view }: { view: AgentView }) {
               <Dot color={e.ok ? colors.ok : colors.danger} />
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 }}>{`${e.modeName} · ${originLabel(e.origin)}`}</Text>
             </View>
-            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 6 }}>{formatWhen(Date.parse(e.at))}</Text>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 6 }}>{formatWhen(parseAt(e.at))}</Text>
             {problems.length === 0 ? (
               <Muted>Tudo certo.</Muted>
             ) : (

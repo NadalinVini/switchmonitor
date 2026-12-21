@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { agent, AgentError, probeHealth } from './api';
 import { findAgent } from './discovery';
-import { audioShort } from './modes';
+import { audioShort, parseAt } from './modes';
 import type { PairingInfo } from './pairing';
 import { putAudioFirst } from './setupEdits';
 import { defaultState, loadState, newId, saveState, type PersistedState } from './storage';
@@ -23,8 +23,17 @@ export interface AgentView {
   agent: Computer; // pareamento: id local, endereço, token, agentId
   link: AgentLink;
   error: string | null; // pt-BR, pronto para mostrar
+  /** Status HTTP do erro (401, 500…): o PC respondeu, com erro. null: o PC não respondeu (ou não há erro). */
+  errorStatus: number | null;
   setup: Setup | null; // último cadastro lido; fica na tela se o PC sumir
   status: AgentStatus | null;
+}
+
+/** Modo pedido pelo app que ficou sem resposta do PC, e que o histórico do PC ainda não mostra. */
+export interface NoAnswer {
+  agentLocalId: string;
+  modeId: string;
+  modeName: string;
 }
 
 interface Store {
@@ -35,6 +44,8 @@ interface Store {
   refresh: () => Promise<void>;
   applying: { agentLocalId: string; modeId: string } | null;
   lastResult: { agentLocalId: string; result: ModeRunResult } | null;
+  /** O último modo pedido ficou sem resposta do PC e sem resultado no histórico: aviso neutro, não falha. */
+  noAnswer: NoAnswer | null;
   /** Aplica um modo pelo PC. Um de cada vez: um segundo pedido enquanto o primeiro aplica é ignorado. */
   applyMode: (agentLocalId: string, modeId: string) => Promise<void>;
   /** Grava no PC o cadastro mudado por `change`; se o cadastro mudou no PC (409), refaz a mudança sobre o atual uma vez. */
@@ -65,6 +76,11 @@ const HEALTH_TIMEOUT_MS = 2500;
 const STATUS_POLL_MS = 15000;
 /** Depois de aplicar um modo, relê o estado mais uma vez: a leitura DDC de uma tela que acabou de ligar demora. */
 const STATUS_REREAD_MS = 4000;
+/**
+ * Modo sem resposta do PC: uma aplicação do mesmo modo no histórico do PC, terminada até esta folga antes do toque,
+ * vale como o resultado do toque (a folga cobre a diferença entre os relógios do celular e do PC).
+ */
+const HISTORY_MATCH_MS = 30_000;
 
 /** O que o app sabe de um agente agora (não é persistido). */
 interface AgentRuntime {
@@ -72,11 +88,16 @@ interface AgentRuntime {
   checked: boolean;
   outdated: boolean;
   error: string | null;
+  /** AgentError.status do último erro: o status HTTP se o PC respondeu com erro; null se não respondeu. */
+  errorStatus: number | null;
   setup: Setup | null;
   status: AgentStatus | null;
 }
 
-const EMPTY_RUNTIME: AgentRuntime = { checked: false, outdated: false, error: null, setup: null, status: null };
+const EMPTY_RUNTIME: AgentRuntime = { checked: false, outdated: false, error: null, errorStatus: null, setup: null, status: null };
+
+/** Status HTTP de um erro do agente; null em tempo esgotado, falha de conexão ou erro que não é do agente. */
+const httpStatus = (e: unknown): number | null => (e instanceof AgentError ? e.status : null);
 
 function linkOf(r: AgentRuntime, searching: boolean): AgentLink {
   if (r.outdated) return 'outdated';
@@ -105,11 +126,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [applying, setApplying] = useState<Store['applying']>(null);
   const [lastResult, setLastResult] = useState<Store['lastResult']>(null);
+  const [noAnswer, setNoAnswer] = useState<NoAnswer | null>(null);
   const [audioPrompt, setAudioPrompt] = useState<Store['audioPrompt']>(null);
 
   const persistedRef = useRef(persisted);
   const runtimeRef = useRef(runtime);
   const applyingRef = useRef<Store['applying']>(null);
+  const noAnswerRef = useRef<NoAnswer | null>(null);
   const searches = useRef<Record<string, Promise<RelocateResult>>>({});
   const lastFailedSearch = useRef<Record<string, number>>({});
   const refreshAfterMove = useRef<() => void>(() => {});
@@ -169,6 +192,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const next = { ...runtimeRef.current, [id]: { ...(runtimeRef.current[id] ?? EMPTY_RUNTIME), ...patch } };
     runtimeRef.current = next;
     setRuntime(next);
+  }, []);
+
+  /** Mostra ou tira o aviso de "sem resposta", de forma síncrona para quem confere noAnswerRef depois de uma espera. */
+  const showNoAnswer = useCallback((next: NoAnswer | null) => {
+    noAnswerRef.current = next;
+    setNoAnswer(next);
   }, []);
 
   const dropRuntime = useCallback((ids: string[] | 'all') => {
@@ -237,7 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (r.kind === 'moved' || r.kind === 'same') refreshAfterMove.current();
           // Só se o agente ainda está com erro: uma leitura que deu certo durante a busca vale mais.
           else if (r.kind === 'notFound' && runtimeRef.current[c.id]?.error) {
-            patchRuntime(c.id, { error: `${name}: não respondeu e não foi achado na rede` });
+            patchRuntime(c.id, { error: `${name}: não respondeu e não foi achado na rede`, errorStatus: null });
           }
         });
         const searching = !!searches.current[target.id];
@@ -310,9 +339,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       reads.current[id] = (reads.current[id] ?? 0) + 1;
       try {
         const status = await callAgent(c, agent.status, true);
-        if (tickets.current[key] === ticket) patchRuntime(id, { checked: true, outdated: false, error: null, status });
+        if (tickets.current[key] === ticket) patchRuntime(id, { checked: true, outdated: false, error: null, errorStatus: null, status });
       } catch (e) {
-        if (tickets.current[key] === ticket) patchRuntime(id, { checked: true, error: (e as Error).message, status: null });
+        if (tickets.current[key] === ticket) {
+          patchRuntime(id, { checked: true, error: (e as Error).message, errorStatus: httpStatus(e), status: null });
+        }
       } finally {
         reads.current[id] -= 1;
       }
@@ -347,6 +378,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               outdated: true,
               status: null,
               error: `O SwitchMonitor do PC está desatualizado (v${health.version}). Feche o launcher, atualize e abra de novo.`,
+              errorStatus: null,
             });
             return;
           }
@@ -361,9 +393,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const statusTicket = nextTicket(tickets.current, statusKey);
           const status = await callAgent(c, agent.status, true);
           if (tickets.current[statusKey] === statusTicket) patchRuntime(id, { status });
-          settle({ checked: true, outdated: false, error: null });
+          settle({ checked: true, outdated: false, error: null, errorStatus: null });
         } catch (e) {
-          settle({ checked: true, outdated: false, error: (e as Error).message, status: null });
+          settle({ checked: true, outdated: false, error: (e as Error).message, errorStatus: httpStatus(e), status: null });
         }
       })();
       const entry = { agent: c, promise };
@@ -416,6 +448,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [ready, loadAgent, readStatus]);
 
+  const loadHistory = useCallback(
+    (agentLocalId: string) => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      if (!c) return Promise.reject(new AgentError('Computador não encontrado.'));
+      return callAgent(c, agent.history, true);
+    },
+    [callAgent],
+  );
+
+  /**
+   * A aplicação do modo que o PC gravou no histórico para um toque: a mais recente desse modo terminada a partir de
+   * HISTORY_MATCH_MS antes do toque. null se não há nenhuma, ou se o histórico não respondeu.
+   */
+  const findRun = useCallback(
+    async (agentLocalId: string, modeId: string, tapAt: number): Promise<ModeRunResult | null> => {
+      try {
+        const list = await loadHistory(agentLocalId); // da mais nova para a mais antiga
+        return list.find((r) => r.modeId === modeId && parseAt(r.at) >= tapAt - HISTORY_MATCH_MS) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    [loadHistory],
+  );
+
   const applyMode = useCallback(
     async (agentLocalId: string, modeId: string) => {
       if (applyingRef.current) return;
@@ -425,31 +482,67 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       applyingRef.current = now;
       setApplying(now);
       setLastResult(null);
+      showNoAnswer(null);
       setAudioPrompt(null);
-      let result: ModeRunResult;
-      try {
-        result = await callAgent(c, (x) => agent.runMode(x, modeId, 'app'));
-      } catch (e) {
-        // Sem resposta (ou recusa do PC): o PC pode ter aplicado mesmo assim; o /status logo abaixo mostra.
-        const modeName = runtimeRef.current[agentLocalId]?.setup?.modes.find((m) => m.id === modeId)?.name ?? modeId;
-        result = { at: new Date().toISOString(), origin: 'app', modeId, modeName, ok: false, locked: false, error: (e as Error).message, steps: [] };
-      } finally {
-        applyingRef.current = null;
-        setApplying(null);
-      }
-      if (persistedRef.current.agents.some((a) => a.id === agentLocalId)) {
+      const tapAt = Date.now();
+      const modeName = () => runtimeRef.current[agentLocalId]?.setup?.modes.find((m) => m.id === modeId)?.name ?? modeId;
+      const paired = () => persistedRef.current.agents.some((a) => a.id === agentLocalId);
+      /** Como a resposta do PC: falha no cartão vermelho e, se o som falhou, a escolha de outra saída. */
+      const showResult = (result: ModeRunResult) => {
         setLastResult({ agentLocalId, result });
         const audio = result.steps.find((s) => s.kind === 'audio' && s.status === 'fail');
         if (audio) {
           setAudioPrompt({ agentLocalId, modeId: result.modeId || modeId, error: audio.message ?? 'Não deu para definir a saída de áudio.' });
         }
+      };
+
+      let result: ModeRunResult | null;
+      /** O PC respondeu com erro HTTP: ele recusou o pedido. */
+      let refused = false;
+      try {
+        result = await callAgent(c, (x) => agent.runMode(x, modeId, 'app'));
+      } catch (e) {
+        if (e instanceof AgentError && e.status == null) {
+          // Sem resposta (tempo esgotado, celular bloqueado ou app em segundo plano no meio do pedido): se o pedido
+          // chegou, o PC termina o modo e o grava no histórico. Achado lá, ele é o resultado; senão, aviso neutro.
+          result = await findRun(agentLocalId, modeId, tapAt);
+        } else {
+          // O PC respondeu com erro (400, 401, 404, 409, 500…): a falha é de verdade.
+          refused = e instanceof AgentError;
+          result = { at: new Date().toISOString(), origin: 'app', modeId, modeName: modeName(), ok: false, locked: false, error: (e as Error).message, steps: [] };
+        }
+      } finally {
+        applyingRef.current = null;
+        setApplying(null);
+      }
+
+      let pending: NoAnswer | null = null;
+      if (paired()) {
+        if (result) showResult(result);
+        else {
+          pending = { agentLocalId, modeId, modeName: modeName() };
+          showNoAnswer(pending);
+        }
+      }
+      if (refused) {
+        // O modo pode ter sumido do cadastro do PC, ou o token mudou: relê o agente inteiro (cadastro e estado).
+        await loadAgent(agentLocalId);
+        return;
       }
       // A leitura DDC de uma tela que acabou de ligar demora: relê agora e de novo daqui a pouco.
       await readStatus(agentLocalId);
       await later(STATUS_REREAD_MS);
       await readStatus(agentLocalId);
+      // Ainda o aviso deste toque: o PC pode ter terminado o modo depois da primeira consulta ao histórico.
+      if (pending && noAnswerRef.current === pending) {
+        const late = await findRun(agentLocalId, modeId, tapAt);
+        if (late && noAnswerRef.current === pending && paired()) {
+          showNoAnswer(null);
+          showResult(late);
+        }
+      }
     },
-    [callAgent, later, readStatus],
+    [callAgent, findRun, later, loadAgent, readStatus, showNoAnswer],
   );
 
   const editSetup = useCallback<Store['editSetup']>(
@@ -584,15 +677,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [callAgent],
   );
 
-  const loadHistory = useCallback(
-    (agentLocalId: string) => {
-      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
-      if (!c) return Promise.reject(new AgentError('Computador não encontrado.'));
-      return callAgent(c, agent.history, true);
-    },
-    [callAgent],
-  );
-
   const dismissAudioPrompt = useCallback(() => setAudioPrompt(null), []);
 
   const forgetAgent = useCallback(
@@ -600,23 +684,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       update((s) => ({ ...s, agents: s.agents.filter((a) => a.id !== agentLocalId) }));
       dropRuntime([agentLocalId]);
       setLastResult((r) => (r?.agentLocalId === agentLocalId ? null : r));
+      if (noAnswerRef.current?.agentLocalId === agentLocalId) showNoAnswer(null);
       setAudioPrompt((p) => (p?.agentLocalId === agentLocalId ? null : p));
     },
-    [dropRuntime, update],
+    [dropRuntime, showNoAnswer, update],
   );
 
   const resetAll = useCallback(() => {
     update(() => defaultState());
     dropRuntime('all');
     setLastResult(null);
+    showNoAnswer(null);
     setAudioPrompt(null);
-  }, [dropRuntime, update]);
+  }, [dropRuntime, showNoAnswer, update]);
 
   const views = useMemo<AgentView[]>(
     () =>
       persisted.agents.map((a) => {
         const r = runtime[a.id] ?? EMPTY_RUNTIME;
-        return { agent: a, link: linkOf(r, !!locating[a.id]), error: r.error, setup: r.setup, status: r.status };
+        return { agent: a, link: linkOf(r, !!locating[a.id]), error: r.error, errorStatus: r.errorStatus, setup: r.setup, status: r.status };
       }),
     [persisted.agents, runtime, locating],
   );
@@ -629,6 +715,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refresh,
       applying,
       lastResult,
+      noAnswer,
       applyMode,
       editSetup,
       loadHistory,
@@ -642,8 +729,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resetAll,
     }),
     [
-      ready, views, refreshing, refresh, applying, lastResult, applyMode, editSetup, loadHistory, audioPrompt, dismissAudioPrompt,
-      listAudio, chooseAudio, restartComputer, pairComputer, forgetAgent, resetAll,
+      ready, views, refreshing, refresh, applying, lastResult, noAnswer, applyMode, editSetup, loadHistory, audioPrompt,
+      dismissAudioPrompt, listAudio, chooseAudio, restartComputer, pairComputer, forgetAgent, resetAll,
     ],
   );
 

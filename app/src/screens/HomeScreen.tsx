@@ -90,13 +90,27 @@ function AgentSection({ view }: { view: AgentView }) {
         </Card>
       )}
 
-      {link === 'offline' && (
+      {link === 'offline' && view.errorStatus == null && (
         <Card>
           <Text style={styles.cardTitle}>{`Sem resposta de ${agentName(view)}`}</Text>
           <Muted>
             Ele pode estar desligado ou fora da rede. Para ligar, use o botão do gabinete e espere o Windows entrar. Os modos, inclusive os do
             Mac, precisam do PC ligado.
           </Muted>
+          <Button title="Tentar de novo" onPress={refresh} loading={refreshing} style={{ marginTop: 12 }} />
+        </Card>
+      )}
+
+      {/* O PC respondeu, mas com erro (401 depois de "Gerar novo token", 500…): ele não está desligado. */}
+      {link === 'offline' && view.errorStatus != null && (
+        <Card>
+          <Text style={styles.cardTitle}>{`${agentName(view)} respondeu com erro`}</Text>
+          {!!view.error && <Text style={styles.rowText}>{view.error}</Text>}
+          {view.errorStatus === 401 && (
+            <View style={{ marginTop: 6 }}>
+              <Muted>O token mudou. Escaneie o QR code de novo em Computadores.</Muted>
+            </View>
+          )}
           <Button title="Tentar de novo" onPress={refresh} loading={refreshing} style={{ marginTop: 12 }} />
         </Card>
       )}
@@ -148,6 +162,16 @@ function FailureCard({ result }: { result: ModeRunResult }) {
   );
 }
 
+/** O PC não respondeu ao pedido e o histórico dele ainda não tem o modo: não dá para dizer que falhou. */
+function NoAnswerCard({ modeName }: { modeName: string }) {
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>{`Sem resposta do PC ao aplicar "${modeName}"`}</Text>
+      <Muted>Se o pedido chegou, o PC termina o modo sozinho. O modo aceso e Configurações → Histórico mostram o resultado.</Muted>
+    </Card>
+  );
+}
+
 /** Uma linha por monitor do cadastro, com a entrada lida agora pelo PC. */
 function MonitorLine({ monitor, view, setup }: { monitor: SetupMonitor; view: AgentView; setup: Setup }) {
   const reading = view.status?.monitors.find((m) => m.id === monitor.id)?.currentInput ?? null;
@@ -170,7 +194,7 @@ function MonitorLine({ monitor, view, setup }: { monitor: SetupMonitor; view: Ag
 }
 
 export function HomeScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
-  const { views, refreshing, refresh, lastResult } = useStore();
+  const { views, refreshing, refresh, lastResult, noAnswer } = useStore();
   const failure = lastResult && !lastResult.result.ok ? lastResult : null;
   const failureView = failure ? views.find((v) => v.agent.id === failure.agentLocalId) : undefined;
   // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia (incidente de 2026-12-15).
@@ -207,6 +231,7 @@ export function HomeScreen({ onGoToSetup }: { onGoToSetup: () => void }) {
       ))}
 
       {failure && <FailureCard result={failure.result} />}
+      {noAnswer && <NoAnswerCard modeName={noAnswer.modeName} />}
 
       {screensStuck && failureView && failureView.agent.kind === 'windows' && (
         <Card>
