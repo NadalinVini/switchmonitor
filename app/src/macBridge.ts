@@ -84,7 +84,7 @@ export async function bridgeWake(b: MacBridge, mac: string | null): Promise<{ ok
   } catch {
     return { ok: false, error: 'A ponte no Mac não respondeu.' };
   }
-  if (res.status === 401) return { ok: false, error: 'A ponte no Mac recusou o token. Confira em Configurações > Atalhos.' };
+  if (res.status === 401) return { ok: false, error: 'A ponte no Mac recusou o token. Confira em Ajustes > Ponte no Mac.' };
   let body: { ok?: boolean; error?: string | null } = {};
   try {
     body = await res.json();
