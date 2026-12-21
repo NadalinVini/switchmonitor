@@ -156,6 +156,18 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - O usuário não relatou nada diferente do esperado nas outras aplicações, e o `expo.log` não teve erros.
 - **Não testado:** Steam (nenhum modo tem), PC bloqueado (Win+L), TV em espera e iPhone bloqueado logo depois de tocar num modo.
 
+### 2026-12-21 — Fases 3 e 4: desligar pelo app e ligar pela ponte no Mac (com autorização)
+
+| Teste | Resultado |
+|---|---|
+| Desligar pelo app (12:53 e 13:21) | ✅ A regra "ao desligar" passou os 2 monitores para o Mac, e o PC desligou por completo. O aviso de fim de sessão reconheceu o pedido do próprio agente e não aplicou a regra de novo. |
+| Ligar pelo botão "Ligar o PC", com a ponte no Mac (`POST /wol`) | ✅ O PC ligou pela rede. "Power On By PCI-E" está funcionando com a Inicialização Rápida ligada. O agente respondeu às 13:24:29, uns 3 min depois do desligamento das 13:21. |
+| Entrar sozinho na conta | ❌ O Windows parou na tela de entrada e pediu a senha. O login automático ([ligar-o-pc.md](ligar-o-pc.md), item 3) ainda não estava configurado. O agente só subiu depois que o usuário entrou na conta. |
+| Início automático depois de ligar | ⚠️ Na primeira vez, abriu a versão 0.4.1, porque `HKCU\...\Run` apontava para o exe da pasta principal. Corrigido apontando para a versão 0.7.0. |
+| Ponte no Mac | ✅ O serviço foi instalado com o LaunchAgent, compilado no Mac a partir do repositório (o .NET já estava instalado lá). O botão "Testar a ponte" respondeu pelo `.local`. |
+
+Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e o reinício pelo menu Iniciar; o "Jogar na TV" logo depois do login; a caixa da sala.
+
 ## Próximos testes (em ordem)
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
