@@ -51,6 +51,9 @@ public sealed class TrayContext : ApplicationContext
         };
         menu.Items.Add(new ToolStripLabel($"SwitchMonitor · {config.Name}") { Font = Theme.UI(8.25f, FontStyle.Bold), Padding = new Padding(4, 4, 4, 4) });
         menu.Items.Add(new ToolStripSeparator());
+        var modes = Item("Modos", null);
+        modes.DropDownItems.Add(new ToolStripMenuItem("…") { Enabled = false });   // sem item a seta do submenu não aparece
+        menu.Items.Add(modes);
         menu.Items.Add(Item("Parear celular", (_, _) => ShowPairing()));
         var autostart = Item("Iniciar com o Windows", null);
         autostart.CheckOnClick = true;
@@ -61,7 +64,11 @@ public sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("Sair", (_, _) => ExitThread()));
         // A janela também liga/desliga o início automático: sincroniza ao abrir o menu.
-        menu.Opening += (_, _) => autostart.Checked = AutoStart.IsEnabled;
+        menu.Opening += (_, _) =>
+        {
+            autostart.Checked = AutoStart.IsEnabled;
+            FillModes(modes);
+        };
 
         _icon = new NotifyIcon
         {
@@ -92,6 +99,50 @@ public sealed class TrayContext : ApplicationContext
         }
     }
 
+    /// <summary>Submenu "Modos": o cadastro agrupado por computador; o ✓ dos modos ativos chega depois (ler o estado real demora).</summary>
+    private void FillModes(ToolStripMenuItem parent)
+    {
+        var drop = parent.DropDown;
+        drop.Renderer = new DarkMenuRenderer();
+        drop.BackColor = Theme.Card;
+        parent.DropDownItems.Clear();
+        if (_store.Current is not { } setup || setup.Modes.Count == 0)
+        {
+            parent.DropDownItems.Add(new ToolStripMenuItem("Abra o app no celular uma vez") { Enabled = false, Padding = new Padding(4, 5, 4, 5) });
+            return;
+        }
+        var items = new Dictionary<string, ToolStripMenuItem>();
+        var groups = setup.Computers
+            .Select(c => (Computer: c, Modes: setup.Modes.Where(m => string.Equals(m.ComputerId, c.Id, StringComparison.OrdinalIgnoreCase)).ToList()))
+            .Where(g => g.Modes.Count > 0);
+        foreach (var (computer, list) in groups)
+        {
+            if (parent.DropDownItems.Count > 0) parent.DropDownItems.Add(new ToolStripSeparator());
+            parent.DropDownItems.Add(new ToolStripLabel(computer.Name) { Font = Theme.UI(8.25f, FontStyle.Bold), Padding = new Padding(4, 4, 4, 2) });
+            foreach (var mode in list)
+            {
+                var id = mode.Id;
+                var item = Item(mode.Name, (_, _) => _ = Task.Run(() => ApplyModeAsync(id, "tray")));
+                if (mode.Hotkey is { } hk) item.ShortcutKeyDisplayString = hk;
+                items[id] = item;
+                parent.DropDownItems.Add(item);
+            }
+        }
+        _ = MarkActiveAsync(setup, items);
+    }
+
+    private async Task MarkActiveAsync(Setup setup, Dictionary<string, ToolStripMenuItem> items)
+    {
+        try
+        {
+            var (live, _) = await Task.Run(() => AgentHost.CaptureLiveAsync(_services.GetRequiredService<DisplayService>(),
+                _services.GetRequiredService<AudioService>(), _services.GetRequiredService<MonitorService>()));
+            var active = LiveRules.ActiveModes(setup, live);
+            _invoker.BeginInvoke(() => { foreach (var (id, item) in items) item.Checked = active.Contains(id); });
+        }
+        catch (Exception ex) { _log.LogWarning(ex, "Não deu para ler o estado para o menu Modos."); }
+    }
+
     private void OnSetupChanged(Setup? _)
     {
         try { _invoker.BeginInvoke(_hotkeys.Refresh); } catch (InvalidOperationException) { }
@@ -101,7 +152,12 @@ public sealed class TrayContext : ApplicationContext
     private async Task ApplyModeAsync(string modeId, string origin)
     {
         if (_store.Current is not { } setup || setup.Modes.FirstOrDefault(m => m.Id == modeId) is not { } mode) return;
-        try { await _services.GetRequiredService<ModeRunner>().ApplyAsync(mode, origin); }
+        try
+        {
+            var result = await _services.GetRequiredService<ModeRunner>().ApplyAsync(mode, origin);
+            var (title, text, error) = TrayNotice.From(result);
+            _invoker.BeginInvoke(() => _icon.ShowBalloonTip(error ? 8000 : 3000, title, text, error ? ToolTipIcon.Error : ToolTipIcon.Info));
+        }
         catch (Exception ex) { _log.LogError(ex, "Falha ao aplicar o modo {Mode} ({Origin})", modeId, origin); }
     }
 

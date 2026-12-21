@@ -239,7 +239,7 @@ public static class AgentHost
     }
 
     /// <summary>Estado real do PC, para o modo ativo e o /status. O que não deu para ler fica null.</summary>
-    private static async Task<(LiveState Live, string? DisplaysError)> CaptureLiveAsync(DisplayService displays, AudioService audio, MonitorService monitors)
+    internal static async Task<(LiveState Live, string? DisplaysError)> CaptureLiveAsync(DisplayService displays, AudioService audio, MonitorService monitors)
     {
         IReadOnlyList<DisplayDto>? screens = null;
         string? displaysError = null;
