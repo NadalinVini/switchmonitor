@@ -23,6 +23,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\windows\SwitchMonitor.Agent.csproj" />
+    <ProjectReference Include="..\..\cli\SwitchMonitor.Cli.csproj" />
   </ItemGroup>
 
   <ItemGroup>
