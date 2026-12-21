@@ -12,6 +12,8 @@ public sealed record LiveState(IReadOnlyList<DisplayDto>? Displays, IReadOnlyLis
 /// Regras puras sobre o estado real do PC: que saída de som usar e que modos estão ativos.
 public static class LiveRules
 {
+    static readonly StringComparer Cmp = StringComparer.OrdinalIgnoreCase;
+
     public static AudioEvaluation EvaluateAudio(IReadOnlyList<NamedRef> prefs, IReadOnlyList<AudioDeviceDto> devices)
     {
         var worthWaiting = false;
@@ -27,16 +29,34 @@ public static class LiveRules
         return new AudioEvaluation(null, worthWaiting);
     }
 
-    /// Ids dos modos que batem com o estado real, na ordem do cadastro.
-    public static List<string> ActiveModes(Setup setup, LiveState live) =>
-        setup.Modes.Where(m => Matches(setup, m, live)).Select(m => m.Id).ToList();
+    /// Ids dos modos que batem com o estado real, na ordem do cadastro. Desk: a última entrada que este PC mandou a cada
+    /// monitor (DeskMemory), usada quando o DDC não lê. Um modo não está ativo se algum monitor da mesa de que ele depende
+    /// (no Desk dele ou nas telas ligadas) está mostrando outro computador.
+    public static List<string> ActiveModes(Setup setup, LiveState live, IReadOnlyList<DeskEntry>? desk = null) =>
+        setup.Modes.Where(m => Matches(setup, m, live, desk)).Select(m => m.Id).ToList();
 
-    static bool Matches(Setup setup, Mode mode, LiveState live)
+    /// Entrada atual do monitor: leitura DDC (byte baixo; Dell volta 0x0F0F) ou, sem leitura, a última mandada. null = não se sabe.
+    static int? CurrentInput(string monitorId, LiveState live, IReadOnlyList<DeskEntry>? desk)
+    {
+        if (live.Monitors?.FirstOrDefault(m => Cmp.Equals(m.Id, monitorId))?.CurrentInput is { } read) return read & 0xFF;
+        return desk?.FirstOrDefault(e => Cmp.Equals(e.MonitorId, monitorId))?.Input & 0xFF;
+    }
+
+    static bool Matches(Setup setup, Mode mode, LiveState live, IReadOnlyList<DeskEntry>? desk)
     {
         var checks = 0;
 
         if (mode.Screens is { } screens)
         {
+            // Tela da mesa que o modo quer ligada mas que está com outro computador: o modo não está valendo.
+            foreach (var r in screens.On)
+            {
+                if (setup.Monitors.FirstOrDefault(m => Cmp.Equals(m.Id, r.Id)) is not { } monitor) continue;
+                if (CurrentInput(monitor.Id, live, desk) is not { } input) continue;
+                var mine = monitor.Inputs.FirstOrDefault(kv => Cmp.Equals(kv.Key, mode.ComputerId)).Value;
+                if ((mine & 0xFF) != input) return false;
+            }
+
             if (live.Displays is not { } displays) return false;
             var connected = displays.Select(d => d.Id).ToHashSet();
             var expected = screens.On.Select(r => r.Id).Where(connected.Contains).ToHashSet();
@@ -58,13 +78,14 @@ public static class LiveRules
 
         foreach (var (monitorId, computerId) in mode.Desk)
         {
-            var want = setup.Monitors.FirstOrDefault(m => m.Id == monitorId)?.Inputs.GetValueOrDefault(computerId);
-            var got = live.Monitors?.FirstOrDefault(m => m.Id == monitorId)?.CurrentInput;
+            var want = setup.Monitors.FirstOrDefault(m => Cmp.Equals(m.Id, monitorId))?.Inputs.GetValueOrDefault(computerId);
+            var got = CurrentInput(monitorId, live, desk);
             if (want == null || got == null) continue;
-            if (want != got) return false;
+            if ((want & 0xFF) != got) return false;
             checks++;
         }
 
+        // Nada pôde ser comparado (tudo ignorado): não conta como ativo.
         return checks > 0;
     }
 }
