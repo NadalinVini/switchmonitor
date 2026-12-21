@@ -5,6 +5,12 @@ namespace SwitchMonitor.Cli;
 /// <summary>Texto do comando a partir do JSON do agente (/modes, /modes/{chave}/apply, /status).</summary>
 public static class CliOutput
 {
+    public const string Unexpected = "O SwitchMonitor respondeu algo inesperado.";
+
+    /// <summary>O texto do "error" da recusa; sem ele (ou se não for texto), a mensagem genérica.</summary>
+    public static string RefusedMessage(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Object && Str(body, "error") is { Length: > 0 } e ? e : "O SwitchMonitor recusou o pedido.";
+
     public static string Modes(JsonElement modes)
     {
         var lines = modes.EnumerateArray()

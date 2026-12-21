@@ -17,6 +17,19 @@ public class CliOutputTests
         Assert.Equal("* Mesa (mesa) — PC\n  Trabalho (trabalho) — Mac mini M4", text);
     }
 
+    [Theory]
+    [InlineData("""{"error":"Modo não encontrado."}""", "Modo não encontrado.")]
+    [InlineData("""{"error":null}""", "O SwitchMonitor recusou o pedido.")]
+    [InlineData("""{"error":42}""", "O SwitchMonitor recusou o pedido.")]
+    [InlineData("""{"error":{"a":1}}""", "O SwitchMonitor recusou o pedido.")]
+    [InlineData("""[1,2]""", "O SwitchMonitor recusou o pedido.")]
+    public void RefusedMessage_NeverThrows(string json, string expected) =>
+        Assert.Equal(expected, CliOutput.RefusedMessage(J(json)));
+
+    [Fact]
+    public void RefusedMessage_UndefinedBody() =>
+        Assert.Equal("O SwitchMonitor recusou o pedido.", CliOutput.RefusedMessage(default));
+
     [Fact]
     public void Modes_Empty() =>
         Assert.Equal("Nenhum modo cadastrado. Abra o app no celular uma vez.", CliOutput.Modes(J("[]")));

@@ -48,6 +48,7 @@ internal static class Program
                 {
                     var (ok, body) = await SendAsync(http, HttpMethod.Get, "modes");
                     if (!ok) return Refused(body);
+                    if (body.ValueKind != JsonValueKind.Array) return Unexpected();
                     Console.WriteLine(CliOutput.Modes(body));
                     return 0;
                 }
@@ -55,6 +56,7 @@ internal static class Program
                 {
                     var (ok, body) = await SendAsync(http, HttpMethod.Get, "status");
                     if (!ok) return Refused(body);
+                    if (body.ValueKind != JsonValueKind.Object) return Unexpected();
                     Console.WriteLine(CliOutput.Status(body));
                     return 0;
                 }
@@ -63,16 +65,21 @@ internal static class Program
                     var key = string.Join(' ', args.Skip(1));
                     var (ok, body) = await SendAsync(http, HttpMethod.Post, $"modes/{Uri.EscapeDataString(key)}/apply?origin=cli");
                     if (!ok) return Refused(body);
+                    if (body.ValueKind != JsonValueKind.Object) return Unexpected();
                     var (text, code) = CliOutput.Run(body);
                     (code == 0 ? Console.Out : Console.Error).WriteLine(text);
                     return code;
                 }
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             Console.Error.WriteLine(ex is TaskCanceledException ? "O SwitchMonitor não respondeu a tempo." : NotRunning);
             return 2;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        {
+            return Unexpected();   // 2xx com JSON de formato errado
         }
     }
 
@@ -94,7 +101,13 @@ internal static class Program
 
     static int Refused(JsonElement body)
     {
-        Console.Error.WriteLine(body.GetProperty("error").GetString());
+        Console.Error.WriteLine(CliOutput.RefusedMessage(body));
+        return 2;
+    }
+
+    static int Unexpected()
+    {
+        Console.Error.WriteLine(CliOutput.Unexpected);
         return 2;
     }
 
