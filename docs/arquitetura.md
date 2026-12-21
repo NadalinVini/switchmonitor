@@ -176,7 +176,7 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 
 ### Modo ativo e `GET /status`
 
-`active` (em `/modes`) e `activeModes` (em `/status`) comparam cada modo com o estado real: telas ligadas e a principal, saída de som padrão e entradas lidas por DDC, quando a leitura dá certo. Campos em "não mexer" não contam, telas que não estão ligadas ao PC são ignoradas e mais de um modo pode estar ativo. Não é "o último aplicado", porque o usuário também muda as coisas por fora (Win+P, botão do monitor).
+`active` (em `/modes`) e `activeModes` (em `/status`) comparam cada modo com o estado real: telas ligadas e a principal, saída de som padrão e entradas lidas por DDC, quando a leitura dá certo. Campos em "não mexer" não contam, telas que não estão ligadas ao PC são ignoradas e mais de um modo pode estar ativo. Não é "o último aplicado", porque o usuário também muda as coisas por fora (Win+P, botão do monitor). Quem está em cada monitor da mesa é a leitura DDC (byte baixo) ou, sem leitura, a última entrada que o PC mandou (`desk`). Um modo não está ativo se algum monitor da mesa de que ele depende (os do `desk` dele, ou os que ele quer ligados em `screens.on`, que precisam estar com o computador do modo) está com outro computador; sem leitura nem memória, o monitor não bloqueia. Um modo em que nada pôde ser comparado também não está ativo.
 
 Em `GET /status`:
 - `locked`: o Windows está na tela de bloqueio (um modo falharia com "PC bloqueado");

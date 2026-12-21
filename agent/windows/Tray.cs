@@ -144,7 +144,7 @@ public sealed class TrayContext : ApplicationContext
         {
             var (live, _) = await Task.Run(() => AgentHost.CaptureLiveAsync(_services.GetRequiredService<DisplayService>(),
                 _services.GetRequiredService<AudioService>(), _services.GetRequiredService<MonitorService>()));
-            var active = LiveRules.ActiveModes(setup, live);
+            var active = LiveRules.ActiveModes(setup, live, _services.GetRequiredService<DeskMemory>().List());
             _invoker.BeginInvoke(() => { foreach (var (id, item) in items) item.Checked = active.Contains(id); });
         }
         catch (Exception ex) { _log.LogWarning(ex, "Não deu para ler o estado para o menu Modos."); }

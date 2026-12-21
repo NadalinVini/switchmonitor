@@ -199,11 +199,11 @@ public static class AgentHost
             }
         });
 
-        app.MapGet("/modes", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors) =>
+        app.MapGet("/modes", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors, DeskMemory desk) =>
         {
             if (store.Current is not { } setup) return Results.Ok(Array.Empty<object>());
             var (live, _) = await CaptureLiveAsync(displays, audio, monitors);
-            var active = LiveRules.ActiveModes(setup, live);
+            var active = LiveRules.ActiveModes(setup, live, desk.List());
             return Results.Ok(setup.Modes.Select(m => new
             {
                 id = m.Id,
@@ -217,7 +217,7 @@ public static class AgentHost
         app.MapGet("/status", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors, HotkeyHolder hotkeys, DeskMemory desk) =>
         {
             var (live, displaysError) = await CaptureLiveAsync(displays, audio, monitors);
-            List<string> activeModes = store.Current is { } setup ? LiveRules.ActiveModes(setup, live) : [];
+            List<string> activeModes = store.Current is { } setup ? LiveRules.ActiveModes(setup, live, desk.List()) : [];
             return new
             {
                 locked = SessionLock.IsLocked(),
