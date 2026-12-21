@@ -126,4 +126,11 @@ internal static class Native
         0x80000000 => "Interno",
         _ => $"Outro ({tech})",
     };
+
+    // ---------- user32: teclas de atalho globais ----------
+    public const int WM_HOTKEY = 0x0312;
+    public const uint MOD_NOREPEAT = 0x4000;
+    public const int ERROR_HOTKEY_ALREADY_REGISTERED = 1409;
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 }

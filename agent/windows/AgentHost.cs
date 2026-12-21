@@ -31,6 +31,8 @@ public static class AgentHost
         builder.Services.AddSingleton(sp => new SetupStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<SetupStore>>()));
         builder.Services.AddSingleton(sp => new HistoryStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<HistoryStore>>()));
         builder.Services.AddSingleton<IModeHardware, WindowsModeHardware>();
+        // Teclas de atalho: o launcher põe o HotkeyService aqui no modo bandeja; no --console fica vazio.
+        builder.Services.AddSingleton<HotkeyHolder>();
         // Um executor só: a fila dele é o que faz os pedidos de modo esperarem a vez.
         builder.Services.AddSingleton(sp => new ModeRunner(sp.GetRequiredService<SetupStore>(), sp.GetRequiredService<HistoryStore>(),
             sp.GetRequiredService<IModeHardware>(), config.Id, sp.GetRequiredService<ILogger<ModeRunner>>()));
@@ -203,7 +205,7 @@ public static class AgentHost
             }).ToList());
         });
 
-        app.MapGet("/status", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors) =>
+        app.MapGet("/status", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors, HotkeyHolder hotkeys) =>
         {
             var (live, displaysError) = await CaptureLiveAsync(displays, audio, monitors);
             List<string> activeModes = store.Current is { } setup ? LiveRules.ActiveModes(setup, live) : [];
@@ -215,6 +217,7 @@ public static class AgentHost
                 displaysError,
                 audio = live.Audio,
                 monitors = live.Monitors,
+                hotkeys = hotkeys.States,
             };
         });
 

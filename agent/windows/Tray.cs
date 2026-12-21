@@ -18,11 +18,16 @@ public sealed class TrayContext : ApplicationContext
     private readonly Control _invoker = new();
     private readonly EventWaitHandle _showSignal = new(false, EventResetMode.AutoReset, ShowEventName);
     private readonly RegisteredWaitHandle _showWait;
+    private readonly IServiceProvider _services;
+    private readonly SetupStore _store;
+    private readonly HotkeyService _hotkeys;
     private PairingForm? _form;
     private string _address;
 
-    public TrayContext(AgentConfig config, ExpoRunner expo, ILogger log)
+    public TrayContext(AgentConfig config, ExpoRunner expo, ILogger log, IServiceProvider services)
     {
+        _services = services;
+        _store = services.GetRequiredService<SetupStore>();
         _config = config;
         _expo = expo;
         _log = log;
@@ -30,6 +35,12 @@ public sealed class TrayContext : ApplicationContext
         _ = _invoker.Handle; // cria a janela invisível usada para voltar à thread da interface
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal,
             (_, _) => _invoker.BeginInvoke((Action)ShowPairing), null, Timeout.Infinite, executeOnlyOnce: false);
+
+        // Teclas de atalho: registradas nesta thread; o cadastro gravado (thread do HTTP) volta para cá por BeginInvoke.
+        _hotkeys = new HotkeyService(() => _store.Current, modeId => ApplyModeAsync(modeId, "hotkey"));
+        _hotkeys.Refresh();
+        services.GetRequiredService<HotkeyHolder>().Service = _hotkeys;
+        _store.Changed += OnSetupChanged;
 
         var menu = new ContextMenuStrip
         {
@@ -81,6 +92,19 @@ public sealed class TrayContext : ApplicationContext
         }
     }
 
+    private void OnSetupChanged(Setup? _)
+    {
+        try { _invoker.BeginInvoke(_hotkeys.Refresh); } catch (InvalidOperationException) { }
+    }
+
+    /// <summary>Aplica um modo do cadastro pelo mesmo ModeRunner do app (a fila dele ordena os pedidos).</summary>
+    private async Task ApplyModeAsync(string modeId, string origin)
+    {
+        if (_store.Current is not { } setup || setup.Modes.FirstOrDefault(m => m.Id == modeId) is not { } mode) return;
+        try { await _services.GetRequiredService<ModeRunner>().ApplyAsync(mode, origin); }
+        catch (Exception ex) { _log.LogError(ex, "Falha ao aplicar o modo {Mode} ({Origin})", modeId, origin); }
+    }
+
     private static string CurrentAddress() => Network.LanAddress()?.ToString() ?? "";
 
     /// <summary>Dica do ícone (o Windows corta em 127 caracteres).</summary>
@@ -130,6 +154,9 @@ public sealed class TrayContext : ApplicationContext
     protected override void ExitThreadCore()
     {
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
+        _store.Changed -= OnSetupChanged;
+        _services.GetRequiredService<HotkeyHolder>().Service = null;
+        _hotkeys.Dispose();
         _showWait.Unregister(null);
         _showSignal.Dispose();
         _icon.Visible = false;
