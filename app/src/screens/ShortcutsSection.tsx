@@ -7,6 +7,7 @@ import { useStore, type AgentView } from '../store';
 import type { AgentHealth } from '../types';
 import { Button, Card, colors, Field, Muted } from '../ui';
 import { DEFAULT_WAKE_SHORTCUT, loadWakeShortcutName, saveWakeShortcutName } from '../wakeShortcut';
+import { bridgeHealth, loadBridge, saveBridge } from '../macBridge';
 
 /** Uma linha com o rótulo, o valor e o botão "Copiar". */
 function CopyRow({ label, value, copyKey, copied, onCopy }: { label: string; value: string; copyKey: string; copied: string | null; onCopy: (key: string, value: string) => void }) {
@@ -95,6 +96,74 @@ function AgentShortcuts({ view }: { view: AgentView }) {
   );
 }
 
+/** Ponte no Mac (agent/mac-bridge): com ela configurada, o botão "Ligar o PC" pede o Wake-on-LAN ao Mac. */
+function MacBridgeCard() {
+  const [address, setAddress] = useState('');
+  const [token, setToken] = useState('');
+  const [showToken, setShowToken] = useState(false);
+  const [test, setTest] = useState<{ ok: boolean; text: string; mac?: string | null } | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    loadBridge().then((b) => {
+      setAddress(b.address);
+      setToken(b.token);
+    });
+  }, []);
+  useEffect(() => () => setShowToken(false), []);
+
+  const save = () => saveBridge({ address, token });
+  const runTest = async () => {
+    await save();
+    if (!address.trim()) {
+      setTest({ ok: false, text: 'Preencha o endereço da ponte.' });
+      return;
+    }
+    setTesting(true);
+    const r = await bridgeHealth(address);
+    setTesting(false);
+    if (r.ok) setTest({ ok: true, text: `A ponte respondeu (${r.health.hostname}, v${r.health.version}).`, mac: r.health.pcMac ?? null });
+    else setTest({ ok: false, text: r.error });
+  };
+
+  return (
+    <Card>
+      <Text style={styles.title}>Ponte no Mac</Text>
+      <Field
+        label="Endereço da ponte"
+        value={address}
+        placeholder="<nome-do-mac>.local:7482"
+        onChangeText={setAddress}
+        onEndEditing={save}
+        onBlur={save}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+      />
+      <Field
+        label="Token da ponte"
+        value={token}
+        onChangeText={setToken}
+        onEndEditing={save}
+        onBlur={save}
+        secureTextEntry={!showToken}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      <View style={styles.tokenButtons}>
+        <Button title={showToken ? 'Ocultar o token' : 'Mostrar o token'} onPress={() => setShowToken((s) => !s)} style={{ flex: 1 }} />
+        <Button title={testing ? 'Testando…' : 'Testar a ponte'} disabled={testing} onPress={runTest} style={{ flex: 1 }} />
+      </View>
+      {test && <Text style={[styles.value, { marginTop: 10, color: test.ok ? colors.ok : colors.danger }]}>{test.text}</Text>}
+      {test?.ok && <Muted>{test.mac ? `MAC do PC guardado na ponte: ${test.mac}` : 'A ponte ainda não guardou o MAC do PC: o app manda o que viu por último.'}</Muted>}
+      <Muted>
+        Com endereço e token preenchidos, o botão "Ligar o PC" pede ao Mac para mandar o Wake-on-LAN, sem precisar do app Atalhos. Fica guardado só
+        neste celular. Instalação: agent/mac-bridge/README.md.
+      </Muted>
+    </Card>
+  );
+}
+
 export function ShortcutsSection() {
   const { views } = useStore();
   const windows = views.filter((v) => !v.agent.kind || v.agent.kind === 'windows');
@@ -104,6 +173,7 @@ export function ShortcutsSection() {
   }, []);
   return (
     <View>
+      <MacBridgeCard />
       <Card>
         <Text style={styles.title}>Botão "Ligar o PC"</Text>
         <Field
@@ -115,7 +185,7 @@ export function ShortcutsSection() {
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <Muted>O botão da tela inicial, quando o PC não responde, abre este atalho. Fica guardado só neste celular.</Muted>
+        <Muted>Sem a ponte no Mac, o botão da tela inicial, quando o PC não responde, abre este atalho. Fica guardado só neste celular.</Muted>
       </Card>
       <Muted>Use estes dados nos Atalhos do iPhone e na caixa da sala. O token dá acesso ao PC: não compartilhe.</Muted>
       <View style={{ height: 12 }} />

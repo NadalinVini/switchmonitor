@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { agent, AgentError, probeHealth } from './api';
 import { findAgent } from './discovery';
+import { rememberPcMac } from './macBridge';
 import { audioShort, parseAt } from './modes';
 import type { PairingInfo } from './pairing';
 import { putAudioFirst } from './setupEdits';
@@ -385,6 +386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return;
           }
           learnFromHealth(id, health);
+          void rememberPcMac(id, health.mac);
 
           const setupKey = `setup:${id}`;
           const setupTicket = nextTicket(tickets.current, setupKey);
