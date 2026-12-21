@@ -1,5 +1,6 @@
 // Caixa da sala (SwitchMonitor): liga a lógica pura (lib/caixa) ao hardware do ESP32.
 #include <Arduino.h>
+#include <ESPmDNS.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -24,6 +25,22 @@ const ButtonConfig kButtons[3] = {
 };
 const int kButtonPins[3] = {PINO_BOTAO1, PINO_BOTAO2, PINO_BOTAO3};
 const uint32_t kDebounceMs = 30;
+
+// Codifica o id do modo para a URL (como o encodeURIComponent do app).
+String urlEncode(const std::string& v) {
+  String out;
+  const char* hex = "0123456789ABCDEF";
+  for (unsigned char c : v) {
+    if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+      out += (char)c;
+    } else {
+      out += '%';
+      out += hex[c >> 4];
+      out += hex[c & 0x0F];
+    }
+  }
+  return out;
+}
 
 String baseUrl() { return String("http://") + PC_HOST + ":" + String(PC_PORTA); }
 
@@ -98,7 +115,7 @@ struct EspNet : INet {
 
   bool applyMode(const std::string& modeId) override {
     Serial.printf("Aplicando o modo %s\n", modeId.c_str());
-    return post(String("/modes/") + modeId.c_str() + "/apply?origin=box", 90000);
+    return post(String("/modes/") + urlEncode(modeId) + "/apply?origin=box", 90000);
   }
 
   bool shutdown() override {
@@ -227,6 +244,9 @@ void setup() {
     Serial.printf("Wi-Fi conectado. IP da caixa: %s\n", WiFi.localIP().toString().c_str());
   else
     Serial.println("Sem Wi-Fi por enquanto; tentando de novo no loop");
+
+  // mDNS: a caixa responde como caixa-sala.local e consegue resolver o <hostname>.local do PC.
+  if (!MDNS.begin("caixa-sala")) Serial.println("mDNS não iniciou");
 
   const char* headers[] = {"X-Switch-Token"};
   gServer.collectHeaders(headers, 1);
