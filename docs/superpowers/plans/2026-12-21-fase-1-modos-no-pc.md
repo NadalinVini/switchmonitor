@@ -81,7 +81,7 @@
 
 ---
 
-### Tarefa 1: Projeto de testes, registros do cadastro e ids dos modos
+### Task 1: Projeto de testes, registros do cadastro e ids dos modos
 
 **Arquivos:**
 - Criar: `agent/tests/SwitchMonitor.Agent.Tests/SwitchMonitor.Agent.Tests.csproj`, `Fixtures.cs`, `ModeKeysTests.cs`
@@ -262,7 +262,7 @@ git commit -m "Agente: cadastro de modos e projeto de testes"
 
 ---
 
-### Tarefa 2: Regras do cadastro (validação, códigos sugeridos, monitores descobertos)
+### Task 2: Regras do cadastro (validação, códigos sugeridos, monitores descobertos)
 
 **Arquivos:**
 - Criar: `agent/windows/SetupRules.cs`
@@ -442,7 +442,7 @@ Devolve a mesma instância se nada mudou.
 
 ---
 
-### Tarefa 3: Importação do cadastro do app antigo
+### Task 3: Importação do cadastro do app antigo
 
 **Arquivos:**
 - Criar: `agent/windows/LegacyImport.cs`
@@ -567,7 +567,7 @@ public class LegacyImportTests
 
 ---
 
-### Tarefa 4: Arquivos do cadastro e do histórico
+### Task 4: Arquivos do cadastro e do histórico
 
 **Arquivos:**
 - Criar: `agent/windows/JsonFile.cs`, `agent/windows/SetupStore.cs`, `agent/windows/ModeResults.cs`, `agent/windows/HistoryStore.cs`
@@ -717,7 +717,7 @@ O `HistoryStore` com arquivo ilegível também o renomeia para `.bad-…` e come
 
 ---
 
-### Tarefa 5: Ordem dos passos de um modo (ModePlanner)
+### Task 5: Ordem dos passos de um modo (ModePlanner)
 
 **Arquivos:**
 - Criar: `agent/windows/ModePlanner.cs`
@@ -876,7 +876,7 @@ AfterPrimary = After != null ? finalPrimary : null
 
 ---
 
-### Tarefa 6: Escolha da saída de som e modos ativos
+### Task 6: Escolha da saída de som e modos ativos
 
 **Arquivos:**
 - Criar: `agent/windows/LiveRules.cs`
@@ -1017,7 +1017,7 @@ Em `ActiveModes`, um modo está ativo quando nenhum critério falha e pelo menos
 
 ---
 
-### Tarefa 7: Executor dos modos (ModeRunner)
+### Task 7: Executor dos modos (ModeRunner)
 
 **Arquivos:**
 - Criar: `agent/windows/ModeRunner.cs`
@@ -1271,7 +1271,7 @@ public class ModeRunnerTests : IDisposable
 
 ---
 
-### Tarefa 8: Ligação com o Windows, rotas novas e documentação da API
+### Task 8: Ligação com o Windows, rotas novas e documentação da API
 
 **Arquivos:**
 - Criar: `agent/windows/WindowsModeHardware.cs`, `agent/windows/SessionLock.cs`, `agent/windows/SteamControl.cs`
@@ -1409,7 +1409,7 @@ Expected:
 
 ---
 
-### Tarefa 9: App — tipos, chamadas da API v2 e regras puras
+### Task 9: App — tipos, chamadas da API v2 e regras puras
 
 **Arquivos:**
 - Modificar: `app/src/types.ts`, `app/src/api.ts`
@@ -1488,7 +1488,7 @@ Esta tarefa só acrescenta código. O store atual continua compilando.
 
 ---
 
-### Tarefa 10: App — store novo (cadastro no PC, migração) e tela Início
+### Task 10: App — store novo (cadastro no PC, migração) e tela Início
 
 **Arquivos:**
 - Modificar: `app/src/storage.ts`, `app/src/store.tsx` (reescrito), `app/src/api.ts` (tira as chamadas v1 que ficarem sem uso), `app/src/components/AudioPicker.tsx`, `app/App.tsx`, `app/src/screens/SettingsScreen.tsx`, `app/src/screens/ComputersScreen.tsx`
@@ -1649,7 +1649,7 @@ Não toque nos modos: aplicar mexe nas telas.
 
 ---
 
-### Tarefa 11: App — editor de modos
+### Task 11: App — editor de modos
 
 **Arquivos:**
 - Criar: `app/src/screens/ModesScreen.tsx` (`ModesSection` e `ModeEditor`)
@@ -1698,7 +1698,7 @@ Não toque nos modos: aplicar mexe nas telas.
 
 ---
 
-### Tarefa 12: App — Monitores, Histórico e computadores do cadastro
+### Task 12: App — Monitores, Histórico e computadores do cadastro
 
 **Arquivos:**
 - Criar: `app/src/screens/MonitorsScreen.tsx` (`MonitorsSection`)
@@ -1744,7 +1744,7 @@ Não toque nos modos: aplicar mexe nas telas.
 
 ---
 
-### Tarefa 13: Conferência final, docs, versão e teste no hardware com o usuário
+### Task 13: Conferência final, docs, versão e teste no hardware com o usuário
 
 **Arquivos:**
 - Modificar: `app/app.json` (`"version": "0.3.0"`), `app/README.md`, `README.md`, `CLAUDE.md`, `docs/descobertas.md`
