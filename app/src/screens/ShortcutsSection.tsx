@@ -5,7 +5,8 @@ import { probeHealth } from '../api';
 import { shortcutInfo } from '../shortcuts';
 import { useStore, type AgentView } from '../store';
 import type { AgentHealth } from '../types';
-import { Button, Card, colors, Muted } from '../ui';
+import { Button, Card, colors, Field, Muted } from '../ui';
+import { DEFAULT_WAKE_SHORTCUT, loadWakeShortcutName, saveWakeShortcutName } from '../wakeShortcut';
 
 /** Uma linha com o rótulo, o valor e o botão "Copiar". */
 function CopyRow({ label, value, copyKey, copied, onCopy }: { label: string; value: string; copyKey: string; copied: string | null; onCopy: (key: string, value: string) => void }) {
@@ -97,8 +98,25 @@ function AgentShortcuts({ view }: { view: AgentView }) {
 export function ShortcutsSection() {
   const { views } = useStore();
   const windows = views.filter((v) => !v.agent.kind || v.agent.kind === 'windows');
+  const [wakeName, setWakeName] = useState(DEFAULT_WAKE_SHORTCUT);
+  useEffect(() => {
+    loadWakeShortcutName().then(setWakeName);
+  }, []);
   return (
     <View>
+      <Card>
+        <Text style={styles.title}>Botão "Ligar o PC"</Text>
+        <Field
+          label="Nome do atalho no app Atalhos"
+          value={wakeName}
+          onChangeText={setWakeName}
+          onEndEditing={() => saveWakeShortcutName(wakeName)}
+          onBlur={() => saveWakeShortcutName(wakeName)}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <Muted>O botão da tela inicial, quando o PC não responde, abre este atalho. Fica guardado só neste celular.</Muted>
+      </Card>
       <Muted>Use estes dados nos Atalhos do iPhone e na caixa da sala. O token dá acesso ao PC: não compartilhe.</Muted>
       <View style={{ height: 12 }} />
       {windows.length === 0 && <Card><Muted>Pareie o PC Windows para ver os dados dos atalhos.</Muted></Card>}

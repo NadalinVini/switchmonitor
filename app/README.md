@@ -24,6 +24,8 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 
 **Atalhos (v0.6.0 do app):** Configurações → Atalhos mostra o que os Atalhos do iPhone e a caixa da sala precisam, com botão "Copiar" em cada item. Receitas: [docs/atalhos-iphone.md](../docs/atalhos-iphone.md); caixa: [devices/caixa-sala/README.md](../devices/caixa-sala/README.md).
 
+**Ligar o PC (v0.6.1 do app):** o Expo Go não manda Wake-on-LAN. Com o PC sem resposta, a tela inicial mostra "Ligar o PC", que abre o atalho do app Atalhos de mesmo nome (editável em Configurações → Atalhos, guardado só no celular) e espera o PC responder por até 3 min. Receita: [docs/atalhos-iphone.md](../docs/atalhos-iphone.md).
+
 ## Onde fica o cadastro
 
 O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{key}/apply`), e o estado vem de `GET /status`.
