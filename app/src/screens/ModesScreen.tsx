@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { audioShort } from '../modes';
 import { newId } from '../storage';
 import { isModeActive, useStore } from '../store';
 import type { DisplayMode } from '../types';
 import { Button, Card, Chip, colors, Dot, Field, Muted } from '../ui';
-
-/** Nome curto da saída de áudio: "LG TV SSCR2 (NVIDIA High Definition Audio)" -> "LG TV SSCR2". */
-export function audioShort(name: string): string {
-  return name.replace(/\s*\((NVIDIA|Realtek|Intel|AMD)[^)]*\)\s*$/i, '').trim() || name;
-}
 
 export function modeSummary(mode: DisplayMode): string {
   const screens = mode.displays.map((d) => d.name).join(' + ') || 'nenhuma tela';

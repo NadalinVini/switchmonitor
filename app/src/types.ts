@@ -27,7 +27,7 @@ export interface HistoryEntry {
   }[];
 }
 
-/** Monitor conhecido + qual código de entrada (VCP 0x60) leva a cada computador. */
+/** Formato do app até a v0.2 (só para a migração): monitor conhecido + qual código de entrada (VCP 0x60) leva a cada computador. */
 export interface MonitorConfig {
   id: string;
   model: string;
@@ -37,7 +37,7 @@ export interface MonitorConfig {
 }
 
 /**
- * Modo de um computador Windows: quais telas ficam ligadas na área de trabalho e qual a saída de áudio
+ * Formato do app até a v0.2 (só para a migração). Modo de um computador Windows: quais telas ficam ligadas na área de trabalho e qual a saída de áudio
  * padrão (ex.: "Só a TV" = só a LG ligada e o som saindo por ela). Os nomes ficam guardados para
  * aparecerem mesmo com a tela ou o dispositivo desligado.
  */
@@ -81,6 +81,10 @@ export interface AgentHealth {
   /** IP atual do agente na LAN (agentes antigos não mandam). */
   address?: string | null;
   version: string;
+  /** Endereço MAC da placa de rede do PC (API v2). */
+  mac?: string | null;
+  /** Versão da API do agente; 2 desde a v0.5.0. */
+  api?: number;
 }
 
 export interface SwitchResult {
@@ -130,3 +134,87 @@ export interface LiveSighting {
 }
 
 export type LiveView = Record<string, LiveSighting[]>;
+
+// ---- API v2 (agente 0.5.0 em diante): cadastro guardado no PC ----
+
+export type SteamAction = 'open' | 'close';
+
+export interface NamedRef {
+  id: string;
+  name: string;
+}
+
+export interface SetupComputer {
+  id: string;
+  name: string;
+  kind: ComputerKind;
+}
+
+/** inputs: computerId -> código MCCS; null = nenhuma entrada para aquele computador. */
+export interface SetupMonitor {
+  id: string;
+  model: string;
+  supportedInputs: number[];
+  inputs: Record<string, number | null>;
+}
+
+/** Modo guardado no PC. Campo null (ou monitor fora de `desk`) = não mexer. `id` vazio = modo novo (o PC cria o id). */
+export interface Mode {
+  id: string;
+  name: string;
+  computerId: string;
+  desk: Record<string, string>;
+  screens: { on: NamedRef[]; primary: string | null } | null;
+  audio: NamedRef[] | null;
+  steam: SteamAction | null;
+}
+
+export interface Setup {
+  version: number;
+  revision: number;
+  computers: SetupComputer[];
+  monitors: SetupMonitor[];
+  modes: Mode[];
+}
+
+export interface SetupResponse {
+  initialized: boolean;
+  setup: Setup;
+}
+
+export interface StepResult {
+  kind: 'screens' | 'input' | 'audio' | 'steam';
+  label: string;
+  status: 'ok' | 'fail' | 'skip';
+  message: string | null;
+  reason: string | null;
+}
+
+export interface ModeRunResult {
+  at: string;
+  origin: string;
+  modeId: string;
+  modeName: string;
+  ok: boolean;
+  locked: boolean;
+  error: string | null;
+  steps: StepResult[];
+}
+
+/** GET /status: o que o PC enxerga agora. */
+export interface AgentStatus {
+  locked: boolean;
+  activeModes: string[];
+  displays: AgentDisplay[] | null;
+  displaysError: string | null;
+  audio: AgentAudioDevice[] | null;
+  monitors: AgentMonitor[];
+}
+
+/** Corpo de POST /setup/import: o cadastro do app antigo, sem endereços nem tokens. */
+export interface LegacyImport {
+  selfLocalId: string;
+  computers: { id: string; name: string; kind: ComputerKind }[];
+  monitors: MonitorConfig[];
+  modes: DisplayMode[];
+}
