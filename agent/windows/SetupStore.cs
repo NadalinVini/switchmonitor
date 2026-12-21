@@ -2,9 +2,10 @@ using Microsoft.Extensions.Logging;
 
 namespace SwitchMonitor.Agent;
 
-public sealed class SetupConflictException(Setup current) : Exception("O cadastro mudou no PC.")
+public sealed class SetupConflictException(Setup? current) : Exception("O cadastro mudou no PC.")
 {
-    public Setup Current { get; } = current;
+    /// <summary>null = o PC não tem cadastro agora.</summary>
+    public Setup? Current { get; } = current;
 }
 
 /// <summary>setup.json com revisão e cópia anterior (setup.json.bak).</summary>
@@ -32,7 +33,7 @@ public sealed class SetupStore
         lock (_lock)
         {
             var currentRevision = _current?.Revision ?? 0;
-            if (expectedRevision != currentRevision) throw new SetupConflictException(_current!);
+            if (expectedRevision != currentRevision) throw new SetupConflictException(_current);
             return Persist(next with { Revision = currentRevision + 1 });
         }
     }
