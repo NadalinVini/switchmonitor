@@ -1,0 +1,80 @@
+using Microsoft.Extensions.Logging;
+
+namespace SwitchMonitor.Agent;
+
+public sealed class SetupConflictException(Setup current) : Exception("O cadastro mudou no PC.")
+{
+    public Setup Current { get; } = current;
+}
+
+/// <summary>setup.json com revisão e cópia anterior (setup.json.bak).</summary>
+public sealed class SetupStore
+{
+    readonly string _path;
+    readonly ILogger<SetupStore> _log;
+    readonly object _lock = new();
+    Setup? _current;
+
+    public SetupStore(string folder, ILogger<SetupStore> log)
+    {
+        _path = Path.Combine(folder, "setup.json");
+        _log = log;
+        _current = Load();
+    }
+
+    public bool Exists { get { lock (_lock) return _current is not null; } }
+
+    public Setup? Current { get { lock (_lock) return _current; } }
+
+    /// <summary>Grava se expectedRevision for a revisão atual (0 sem cadastro); devolve o gravado, com Revision + 1.</summary>
+    public Setup Save(Setup next, int expectedRevision)
+    {
+        lock (_lock)
+        {
+            var currentRevision = _current?.Revision ?? 0;
+            if (expectedRevision != currentRevision) throw new SetupConflictException(_current!);
+            return Persist(next with { Revision = currentRevision + 1 });
+        }
+    }
+
+    /// <summary>Aplica change ao atual e grava (Revision + 1) só se vier outra instância. Sem cadastro, não faz nada.</summary>
+    public Setup? Update(Func<Setup, Setup> change)
+    {
+        lock (_lock)
+        {
+            if (_current is null) return null;
+            var changed = change(_current);
+            if (ReferenceEquals(changed, _current)) return _current;
+            return Persist(changed with { Revision = _current.Revision + 1 });
+        }
+    }
+
+    Setup Persist(Setup setup)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        JsonFile.Write(_path, setup, keepBackup: true);
+        _current = setup;
+        return setup;
+    }
+
+    Setup? Load()
+    {
+        if (!File.Exists(_path)) return null;   // apagar o arquivo é uma escolha do usuário: não olha o .bak
+        if (JsonFile.TryRead<Setup>(_path, out var setup)) return setup;
+
+        var bad = $"{_path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}";
+        try { File.Move(_path, bad, overwrite: true); }
+        catch (Exception ex) { _log.LogWarning(ex, "Não deu para separar o setup.json ilegível."); }
+
+        var bak = _path + ".bak";
+        if (JsonFile.TryRead<Setup>(bak, out var previous))
+        {
+            try { File.Copy(bak, _path, overwrite: true); }   // senão o próximo início acharia só o .bak
+            catch (Exception ex) { _log.LogWarning(ex, "Não deu para restaurar o setup.json a partir da cópia."); }
+            _log.LogWarning("setup.json ilegível; usando a cópia anterior (guardado em {Bad}).", bad);
+            return previous;
+        }
+        _log.LogWarning("setup.json ilegível; começando sem cadastro (guardado em {Bad}).", bad);
+        return null;
+    }
+}

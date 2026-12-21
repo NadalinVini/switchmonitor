@@ -1,0 +1,79 @@
+namespace SwitchMonitor.Agent.Tests;
+
+public class StoreTests : IDisposable
+{
+    readonly string _dir = Directory.CreateTempSubdirectory("sm-store-").FullName;
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    SetupStore NewStore() => new(_dir, NullLogger<SetupStore>.Instance);
+    static Setup First() => Fixtures.UserSetup() with { Revision = 0 };
+
+    [Fact]
+    public void StartsWithoutSetup()
+    {
+        var st = NewStore();
+        Assert.False(st.Exists);
+        Assert.Null(st.Current);
+    }
+
+    [Fact]
+    public void Save_IncrementsRevisionAndPersists()
+    {
+        Assert.Equal(1, NewStore().Save(First(), expectedRevision: 0).Revision);
+        var reloaded = NewStore();
+        Assert.True(reloaded.Exists);
+        Assert.Equal(1, reloaded.Current!.Revision);
+        Assert.Equal(5, reloaded.Current.Modes.Count);
+    }
+
+    [Fact]
+    public void Save_RejectsStaleRevision()
+    {
+        var st = NewStore();
+        st.Save(First(), 0);
+        var ex = Assert.Throws<SetupConflictException>(() => st.Save(First(), expectedRevision: 0));
+        Assert.Equal(1, ex.Current.Revision);
+    }
+
+    [Fact]
+    public void Update_SavesOnlyWhenChanged()
+    {
+        var st = NewStore();
+        st.Save(First(), 0);
+        st.Update(s => s);
+        Assert.Equal(1, st.Current!.Revision);
+        st.Update(s => s with { Modes = s.Modes.Take(1).ToList() });
+        Assert.Equal(2, st.Current!.Revision);
+        Assert.Equal(2, NewStore().Current!.Revision);
+    }
+
+    [Fact]
+    public void Load_FallsBackToTheBackupWhenTheFileIsCorrupt()   // desligamento no meio da gravação
+    {
+        var st = NewStore();
+        st.Save(First(), 0);          // revisão 1
+        st.Save(st.Current!, 1);      // revisão 2; o .bak fica com a 1
+        File.WriteAllText(Path.Combine(_dir, "setup.json"), "{ quebrado");
+        Assert.Equal(1, NewStore().Current!.Revision);
+        Assert.Equal(1, NewStore().Current!.Revision);   // o setup.json voltou: o próximo início não começa vazio
+        Assert.Single(Directory.GetFiles(_dir, "setup.json.bad-*"));
+    }
+
+    [Fact]
+    public void Load_SetsAsideAnUnreadableFileAndStartsEmpty()
+    {
+        File.WriteAllText(Path.Combine(_dir, "setup.json"), "{ quebrado");
+        Assert.False(NewStore().Exists);
+        Assert.Single(Directory.GetFiles(_dir, "setup.json.bad-*"));
+    }
+
+    [Fact]
+    public void History_Keeps50NewestFirst()
+    {
+        var h = new HistoryStore(_dir, NullLogger<HistoryStore>.Instance);
+        for (var i = 0; i < 55; i++) h.Add(new ModeRunResult(DateTimeOffset.UtcNow, "app", $"m{i}", $"m{i}", true, false, null, []));
+        var list = new HistoryStore(_dir, NullLogger<HistoryStore>.Instance).List();
+        Assert.Equal(50, list.Count);
+        Assert.Equal("m54", list[0].ModeId);
+    }
+}
