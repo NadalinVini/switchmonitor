@@ -4,7 +4,8 @@
  iPhone (app Expo)
    │  HTTP na LAN + token
    ├──────────────► Agente PC (Windows, .NET)  ──DDC/CI pela DP──►  AW2518HF, P2419H
-   └──────────────► Agente Mac (futuro, m1ddc) ──DDC/CI pelo HDMI──► (mesmos monitores)
+   ├──────────────► Agente Mac (futuro, m1ddc) ──DDC/CI pelo HDMI──► (mesmos monitores)
+   └──────────────► Ponte no Mac (porta 7482) ──Wake-on-LAN (UDP)──► PC desligado
 ```
 
 ## Decisões
@@ -204,6 +205,15 @@ Dois gatilhos de fora do app usam a mesma API v2, com o mesmo token no header `X
 - **Caixa da sala** (`origin=box`, ESP32 em `devices/caixa-sala`, versão 0.1.0): 3 botões. Modo do PC: WoL 3 vezes, `GET /health` a cada 2 s por até 180 s aceitando só o `id` configurado, depois `POST /modes/{chave}/apply?origin=box`. Modo do Mac com o PC desligado (sem `/health` em 3 s): não faz nada, LED amarelo 3 s. Desligar: só segurando 2 s, `POST /power/shutdown?origin=box`. LED: azul piscando trabalhando, verde 3 s se `ok: true`, vermelho 5 s se falhou, não achou o PC ou está sem Wi-Fi. Enquanto trabalha, outro botão é ignorado (sem fila).
 
 Rota da caixa (para o iPhone acionar os botões): `POST http://<ip da caixa ou caixa-sala.local>/botao/{1|2|3}` com `X-Switch-Token` (o token do PC). Responde `202 { "ok": true }` na hora e trabalha em segundo plano (um atalho que espera 2 min pode ser cortado pelo iOS); `409` se já estiver trabalhando; `401` token errado; `404` botão que não existe. Enquanto a caixa espera a resposta do PC ao aplicar um modo, ela não atende a rede: o pedido pode ficar sem resposta em vez de `409`.
+
+### Ponte no Mac (v0.1.0, app v0.7.0)
+
+O Expo Go não manda UDP, então o app não manda Wake-on-LAN. A **ponte no Mac** (`agent/mac-bridge`, .NET, binário único osx-arm64, LaunchAgent `br.switchmonitor.ponte`) roda no Mac mini, sempre ligado, e manda o pacote por ele. Instalação: [agent/mac-bridge/README.md](../agent/mac-bridge/README.md).
+
+- Config: `~/.switchmonitor/ponte.json` = `{ "port": 7482, "token": "<aleatório>", "pcMac": "AA:BB:..." }`, criado com token novo se faltar. O token nunca vai para o log (`~/.switchmonitor/ponte.log`). `SWITCHMONITOR_PONTE_CONFIG` troca o caminho (testes).
+- `GET /health` (sem token) → `{ "name": "ponte-mac", "version": "0.1.0", "hostname": "...", "pcMac": "AA:BB:..." | null }`.
+- `POST /wol` (header `X-Switch-Token`), corpo `{ "mac"?: "AA-BB-.. | aa:bb:.. | aabbcc.." }`; sem `mac`, usa o `pcMac` guardado. Manda o pacote mágico 3 vezes para `255.255.255.255:9` e para o broadcast de cada interface IPv4 ativa, e guarda o MAC usado em `pcMac`. Responde `{ "ok": true, "error": null }`; `401` token errado; `400` MAC inválido ou nenhum MAC; `500` nenhum envio deu certo.
+- App: Configurações → Atalhos → "Ponte no Mac" guarda endereço (`<nome-do-mac>.local:7482`) e token só no celular (AsyncStorage; o app não usa expo-secure-store). Com os dois preenchidos, o botão "Ligar o PC" faz `POST /wol` com o último MAC do PC visto em `/health` (guardado no celular a cada carga do agente) e espera o `/health` do PC por até 3 min; sem a ponte, abre o Atalho do iPhone como antes.
 
 ### Limite conhecido: app antigo apaga as teclas
 

@@ -26,6 +26,8 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 
 **Ligar o PC (v0.6.1 do app):** o Expo Go não manda Wake-on-LAN. Com o PC sem resposta, a tela inicial mostra "Ligar o PC", que abre o atalho do app Atalhos de mesmo nome (editável em Configurações → Atalhos, guardado só no celular) e espera o PC responder por até 3 min. Receita: [docs/atalhos-iphone.md](../docs/atalhos-iphone.md).
 
+**Ponte no Mac (v0.7.0 do app):** com endereço e token preenchidos em Configurações → Atalhos → Ponte no Mac (guardados só no celular, AsyncStorage), "Ligar o PC" pede o Wake-on-LAN ao Mac (`POST /wol` em `<nome-do-mac>.local:7482`) com o último MAC do PC visto em `/health`, sem precisar do app Atalhos. "Testar a ponte" faz `GET /health` e mostra o MAC que a ponte guardou. Instalação: [agent/mac-bridge/README.md](../agent/mac-bridge/README.md).
+
 ## Onde fica o cadastro
 
 O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{key}/apply`), e o estado vem de `GET /status`.
@@ -52,6 +54,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/components/QrScanner.tsx` | Câmera (expo-camera) que lê o QR code do launcher |
 | `src/api.ts` | Cliente HTTP do agente (token no header `X-Switch-Token`) |
 | `src/shortcuts.ts` | Monta os dados da tela Atalhos (endereço `.local`, IP, MAC e URLs com `origin=iphone`), sem o token |
+| `src/macBridge.ts` | Ponte no Mac: endereço e token (AsyncStorage), `GET /health`, `POST /wol` e o último MAC do PC visto |
 | `src/storage.ts` | AsyncStorage; cadastro inicial vazio |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |
 | `src/screens/*` | Telas |

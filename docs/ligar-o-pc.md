@@ -21,7 +21,7 @@ O SwitchMonitor desliga o PC (app, comando, tecla, bandeja) e o PC liga por **Wa
 
 ## Como ligar
 
-1. Alguém manda o pacote WoL (broadcast, porta 9) para o MAC do PC. O MAC vem em `GET /health` (campo `mac`). Pode ser um app de WoL nos Atalhos do iPhone, a caixa da sala ou, opcionalmente, o Mac. O app SwitchMonitor não envia WoL (o Expo Go não manda pacotes UDP).
+1. Alguém manda o pacote WoL (broadcast, porta 9) para o MAC do PC. O MAC vem em `GET /health` (campo `mac`). Pode ser o **app SwitchMonitor pela ponte no Mac** (botão "Ligar o PC"), um app de WoL nos Atalhos do iPhone ou a caixa da sala. O app não manda o WoL direto (o Expo Go não manda pacotes UDP): ele pede ao Mac mini, sempre ligado, pela ponte (`agent/mac-bridge`, porta 7482). Para isso, instale a ponte no Mac ([agent/mac-bridge/README.md](../agent/mac-bridge/README.md)) e preencha endereço e token em Configurações → Atalhos → Ponte no Mac. O app lembra o MAC do PC da última vez que o viu ligado; sem ponte configurada, o botão abre o Atalho "Ligar o PC".
 2. O PC liga e o Windows entra sozinho; o launcher sobe pelo início automático e o agente passa a responder em `/health`.
 3. O PC **não aplica modo nenhum sozinho** ao ligar: quem pediu o modo espera o agente responder e então o aplica.
 4. Pelo botão do gabinete, o PC liga com as telas que o Windows lembrar. Se os monitores estiverem no Mac, a tecla "Mesa" resolve.
