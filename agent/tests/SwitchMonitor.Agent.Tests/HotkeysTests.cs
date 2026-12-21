@@ -62,3 +62,48 @@ public class HotkeyPlanTests
         Assert.Equal(0x7Cu, plan[1].Chord.VirtualKey);
     }
 }
+
+public class ShutdownHotkeyTests
+{
+    [Fact]
+    public void Plan_IncludesShutdownHotkeyAfterModes()
+    {
+        var s = Fixtures.UserSetup();
+        s = s with { Modes = [s.Modes[0] with { Hotkey = "F13" }], Power = new(true, "Ctrl+Shift+F12") };
+        var plan = HotkeyPlan.From(s);
+        Assert.Equal(["mesa", HotkeyPlan.ShutdownId], plan.Select(p => p.ModeId));
+        Assert.Equal("desligar", HotkeyPlan.ShutdownId);
+        Assert.Equal("Ctrl+Shift+F12", plan[1].Text);
+    }
+
+    [Fact]
+    public void Plan_NoShutdownHotkeyByDefault() =>
+        Assert.DoesNotContain(HotkeyPlan.From(Fixtures.UserSetup()), p => p.ModeId == HotkeyPlan.ShutdownId);
+
+    [Fact]
+    public void Confirm_FirstPressWarns_SecondWithin3sShutsDown()
+    {
+        var now = new DateTimeOffset(2026, 12, 21, 22, 0, 0, TimeSpan.Zero);
+        var c = new ShutdownConfirm(() => now);
+        Assert.False(c.Press());
+        now = now.AddSeconds(2.9);
+        Assert.True(c.Press());
+        now = now.AddSeconds(1);
+        Assert.False(c.Press());   // depois de desligar, começa de novo
+    }
+
+    [Fact]
+    public void Confirm_SecondPressAfter3s_OnlyWarnsAgain()
+    {
+        var now = new DateTimeOffset(2026, 12, 21, 22, 0, 0, TimeSpan.Zero);
+        var c = new ShutdownConfirm(() => now);
+        Assert.False(c.Press());
+        now = now.AddSeconds(3.5);
+        Assert.False(c.Press());
+        now = now.AddSeconds(1);
+        Assert.True(c.Press());
+    }
+
+    [Fact]
+    public void Confirm_Notice() => Assert.Equal("Aperte de novo em 3 s para desligar o PC.", ShutdownConfirm.Notice);
+}
