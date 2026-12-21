@@ -60,7 +60,7 @@ public sealed class SetupStore
 
     Setup? Load()
     {
-        if (!File.Exists(_path)) return null;   // apagar o arquivo é uma escolha do usuário: não olha o .bak
+        if (!File.Exists(_path)) return LoadTmp();   // apagar o arquivo é uma escolha do usuário: não olha o .bak, só um .tmp
         if (JsonFile.TryRead<Setup>(_path, out var setup)) return setup;
 
         var bad = $"{_path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}";
@@ -77,5 +77,20 @@ public sealed class SetupStore
         }
         _log.LogWarning("setup.json ilegível; começando sem cadastro (guardado em {Bad}).", bad);
         return null;
+    }
+
+    /// <summary>
+    /// Sem setup.json. Se o PC desligou no meio da troca do JsonFile.Write, o setup.json já virou .bak e o .tmp
+    /// completo ainda não tomou o lugar dele: um .tmp legível é o cadastro mais novo e volta para o lugar.
+    /// Sem .tmp legível, o PC fica sem cadastro (como quando o usuário apaga os arquivos).
+    /// </summary>
+    Setup? LoadTmp()
+    {
+        var tmp = _path + ".tmp";
+        if (!JsonFile.TryRead<Setup>(tmp, out var setup)) return null;
+        try { File.Move(tmp, _path); }
+        catch (Exception ex) { _log.LogWarning(ex, "Não deu para pôr o setup.json.tmp no lugar do setup.json."); }
+        _log.LogWarning("setup.json não existe; usando o setup.json.tmp, que ficou de uma gravação interrompida.");
+        return setup;
     }
 }
