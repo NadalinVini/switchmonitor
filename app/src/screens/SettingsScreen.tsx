@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStore } from '../store';
 import { Button, colors, Muted, SectionTitle } from '../ui';
+import { ModesSection } from './ModesScreen';
 
-type Section = 'advanced';
+type Section = 'modes' | 'advanced';
 
 function AdvancedSection() {
   const { resetAll } = useStore();
@@ -33,8 +34,11 @@ function AdvancedSection() {
 }
 
 export function SettingsScreen() {
-  const [section, setSection] = useState<Section>('advanced');
-  const items: { key: Section; label: string }[] = [{ key: 'advanced', label: 'Avançado' }];
+  const [section, setSection] = useState<Section>('modes');
+  const items: { key: Section; label: string }[] = [
+    { key: 'modes', label: 'Modos' },
+    { key: 'advanced', label: 'Avançado' },
+  ];
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.title}>Configurações</Text>
@@ -52,6 +56,7 @@ export function SettingsScreen() {
         ))}
       </View>
       <SectionTitle>{items.find((i) => i.key === section)?.label}</SectionTitle>
+      {section === 'modes' && <ModesSection />}
       {section === 'advanced' && <AdvancedSection />}
     </ScrollView>
   );
