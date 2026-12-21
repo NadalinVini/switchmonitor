@@ -80,6 +80,12 @@ public sealed class AudioService(ILogger<AudioService> log)
         }
         if (device.State != "active")
             return new AudioApplyResult(false, $"{device.Name} não está disponível (tela desligada ou cabo solto).", device.Id, device.Name, "unavailable");
+        return SetDefault(device);
+    }
+
+    /// <summary>Torna a saída a padrão (console, multimídia e comunicação). Se ela já é a padrão, devolve ok sem chamar nada.</summary>
+    public AudioApplyResult SetDefault(AudioDeviceDto device)
+    {
         if (device.IsDefault) return new AudioApplyResult(true, null, device.Id, device.Name);
 
         var policy = (Com.IPolicyConfig)new Com.PolicyConfigClient();

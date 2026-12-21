@@ -36,20 +36,31 @@ public static class Network
     public static string HostName => Dns.GetHostName();
 
     /// <summary>IPv4 da interface que tem gateway (a rede de casa), ignorando loopback e adaptadores virtuais.</summary>
-    public static IPAddress? LanAddress()
+    public static IPAddress? LanAddress() => LanInterface()?.Address;
+
+    /// <summary>MAC da mesma interface de <see cref="LanAddress"/>, no formato 24:4B:FE:7C:6C:7D (para o Wake-on-LAN).</summary>
+    public static string? LanMac()
     {
-        var candidates = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up
-                        && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
-                        && !n.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase)
-                        && !n.Description.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase))
-            .Select(n => n.GetIPProperties())
-            .Where(p => p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)))
-            .SelectMany(p => p.UnicastAddresses)
-            .Select(a => a.Address)
-            .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))
-            .ToList();
-        return candidates.FirstOrDefault();
+        var bytes = LanInterface()?.Nic.GetPhysicalAddress().GetAddressBytes();
+        return bytes is { Length: > 0 } ? string.Join(":", bytes.Select(b => b.ToString("X2"))) : null;
+    }
+
+    /// <summary>A primeira interface ligada com gateway IPv4 e um IPv4 próprio, ignorando loopback e adaptadores virtuais.</summary>
+    private static (NetworkInterface Nic, IPAddress Address)? LanInterface()
+    {
+        foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (n.OperationalStatus != OperationalStatus.Up
+                || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel
+                || n.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase)
+                || n.Description.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)) continue;
+            var p = n.GetIPProperties();
+            if (!p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any))) continue;
+            var address = p.UnicastAddresses.Select(a => a.Address)
+                .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
+            if (address is not null) return (n, address);
+        }
+        return null;
     }
 
     public static bool IsListening(int port) =>

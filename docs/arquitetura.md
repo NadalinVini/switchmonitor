@@ -12,12 +12,12 @@
 | Decisão | Por quê |
 |---|---|
 | O celular não fala DDC; ele pede a um **agente** em cada computador | DDC/CI só existe no cabo de vídeo entre computador e monitor. |
-| O **app guarda o cadastro** (computadores, código de entrada de cada monitor por computador) e manda **comandos explícitos** | Ler a entrada atual não é confiável em todos os monitores; o agente fica genérico e burro. |
+| O **PC guarda o cadastro** (`setup.json`: computadores, códigos de entrada de cada monitor e modos) e aplica **códigos explícitos** | Ler a entrada atual não é confiável em todos os monitores. E as teclas de atalho, o comando e a caixa da sala (fases 2 a 4) precisam dos modos sem o celular ([spec de 2026-12-20](superpowers/specs/2026-12-20-modos-gatilhos-e-ligar-pc-design.md)). |
 | **Agente do PC é o executor principal** | Testado: ele troca o AW2518HF nos dois sentidos, mesmo com a DP fora da tela. |
 | Para cada monitor, o app tenta os agentes que enxergam aquele monitor, na ordem de prioridade cadastrada, e para no primeiro que responder OK | Cobre o caso de um monitor que só obedece pela entrada ativa (aí o agente da outra máquina assume). |
 | Agente do PC roda **na sessão do usuário** (inicia no logon), não como serviço do Windows | A API Dxva2 precisa dos monitores da área de trabalho; um serviço na sessão 0 não os enxerga. |
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante + produto + UID da porta, ex.: `GSM-C0C8-UID4352`) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. O UID não muda quando a tela é desligada no Windows (o `\\.\DISPLAYn` muda). |
-| **Modos** (telas ligadas + saída de áudio) ficam no app e são aplicados pelo agente do PC com `POST /mode` | Não é DDC: é a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV LG, que não tem DDC. |
+| **Modos** (monitores da mesa, telas do PC, som e Steam) ficam no cadastro do PC, que os aplica num pedido só com `POST /modes/{id}/apply` (até a v0.4, ficavam no app e usavam `POST /mode`) | Telas e som não são DDC: são a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV LG, que não tem DDC. |
 | Ao aplicar um modo, o agente liga as telas **antes** de trocar o áudio | A saída de áudio HDMI de uma tela só fica ativa com a tela ligada; o agente espera até 8 s ela aparecer. |
 | Para religar telas, o agente tenta primeiro `SDC_TOPOLOGY_SUPPLIED` | O Windows lembra resolução, posição e tela principal de cada conjunto de telas que já viu e reaplica. Conjunto inédito: monta a configuração na mão e o Windows escolhe o modo das telas que ligaram. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
@@ -62,7 +62,148 @@ Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) 
 - **Expo Go**: o próprio app (JavaScript) vem do servidor do Expo pelo endereço do QR. Com o link por `<hostname>.local` (padrão), o Expo Go reabre o app depois de uma troca de IP. Quem pareou com um QR antigo (por IP) precisa escanear o QR novo **uma vez**. Com `expoUseHostname: false`, um Expo Go fechado tenta o IP antigo e pede novo QR.
 - O launcher detecta a troca de IP (`NetworkChange.NetworkAddressChanged`): atualiza a dica do ícone (`SwitchMonitor — PC · <ip>`), registra no `agent.log` e avisa num balão. A janela de pareamento já refaz o QR code a cada segundo. O agente escuta em todas as interfaces (`0.0.0.0`), então continua no ar sem reiniciar.
 
+## API do agente (v2, desde a v0.5.0)
+
+Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica um modo inteiro num pedido só: telas, entradas, som e Steam ([spec de 2026-12-20](superpowers/specs/2026-12-20-modos-gatilhos-e-ligar-pc-design.md), Parte 1). **As rotas v1 (seção seguinte) continuam no ar, sem mudança de contrato.** Mesma base e mesmo token: toda rota exige `X-Switch-Token`, menos `/health`. JSON em camelCase.
+
+| Rota | O que faz |
+|---|---|
+| `GET /health` | O da v1, mais `mac` (MAC da placa da rede de casa, a mesma do `address`, para o Wake-on-LAN) e `api: 2`. |
+| `GET /setup` | Com cadastro: acrescenta os monitores com DDC que o PC vê, atualiza modelo e entradas aceitas dos que já estavam e completa os códigos de entrada que faltam (só grava se algo mudou); devolve `{ "initialized": true, "setup": <Setup> }`. Sem cadastro: `{ "initialized": false, "setup": <prévia> }`, o que a importação de um celular vazio criaria (este PC, o Mac e os modos "Tudo no …"), sem gravar nada. |
+| `PUT /setup` | Corpo: o `Setup` inteiro, com a `revision` que o app leu. Grava com a revisão seguinte e devolve `{ "initialized": true, "setup" }`. Cadastro inválido: `400 { "error" }`. Revisão diferente da do PC: `409 { "error": "O cadastro mudou no PC. Recarregue e tente de novo.", "setup": <o do PC> }`, com `setup: null` se o PC ficou sem cadastro. |
+| `POST /setup/import` | Migração do cadastro do app antigo (corpo abaixo). Se o PC já tem cadastro: `409 { "error": "O PC já tem cadastro.", "setup" }`. Senão guarda o corpo em `importado-do-celular.json`, monta o cadastro, grava e devolve `{ "initialized": true, "setup" }`. |
+| `GET /modes` | Lista curta para o comando, a caixa e os Atalhos: `[{ "id", "name", "computerId", "computerName", "active" }]`. Sem cadastro: `[]`. |
+| `GET /status` | `{ "locked", "activeModes", "displays", "displaysError", "audio", "monitors" }` (abaixo). |
+| `POST /modes/{chave}/apply?origin=<origem>` | Aplica o modo e responde no fim, com um `ModeRunResult`. Sem cadastro: `409 { "error": "O PC ainda não tem cadastro: abra o app SwitchMonitor no celular uma vez." }`. Modo que não existe: `404 { "error": "Modo \"<chave>\" não existe." }`. |
+| `GET /history` | As 50 aplicações mais recentes (`ModeRunResult`), da mais nova para a mais antiga. |
+
+### Cadastro (`Setup`)
+```json
+{
+  "version": 1,
+  "revision": 7,
+  "computers": [
+    { "id": "05a0e2c1d6a9", "name": "PC", "kind": "windows" },
+    { "id": "mac", "name": "Mac mini", "kind": "mac" }
+  ],
+  "monitors": [
+    { "id": "TXXVM9651ECU", "model": "DELL AW2518HF", "supportedInputs": [15, 17, 18], "inputs": { "05a0e2c1d6a9": 15, "mac": 17 } },
+    { "id": "DV9T1Y2", "model": "DELL P2419H", "supportedInputs": [1, 15, 17], "inputs": { "05a0e2c1d6a9": 15, "mac": 17 } }
+  ],
+  "modes": [
+    {
+      "id": "mesa", "name": "Mesa", "computerId": "05a0e2c1d6a9",
+      "desk": { "TXXVM9651ECU": "05a0e2c1d6a9", "DV9T1Y2": "05a0e2c1d6a9" },
+      "screens": { "on": [ { "id": "TXXVM9651ECU", "name": "DELL AW2518HF" }, { "id": "DV9T1Y2", "name": "DELL P2419H" } ], "primary": "TXXVM9651ECU" },
+      "audio": [
+        { "id": "{0.0.0.00000000}.{1baf...}", "name": "Speakers (G935 Gaming Headset)" },
+        { "id": "{0.0.0.00000000}.{3d05...}", "name": "DELL AW2518HF (NVIDIA High Definition Audio)" }
+      ],
+      "steam": null
+    },
+    {
+      "id": "jogar-na-tv", "name": "Jogar na TV", "computerId": "05a0e2c1d6a9",
+      "desk": { "TXXVM9651ECU": "mac", "DV9T1Y2": "mac" },
+      "screens": { "on": [ { "id": "GSM-C0C8-UID4352", "name": "LG TV SSCR2" } ], "primary": "GSM-C0C8-UID4352" },
+      "audio": [ { "id": "{0.0.0.00000000}.{5bbf...}", "name": "LG TV SSCR2 (NVIDIA High Definition Audio)" } ],
+      "steam": "open"
+    },
+    { "id": "trabalho", "name": "Trabalho", "computerId": "mac", "desk": { "TXXVM9651ECU": "mac", "DV9T1Y2": "mac" }, "screens": null, "audio": null, "steam": null }
+  ]
+}
+```
+- `revision` sobe a cada gravação (0 = nunca gravado). O `PUT` só grava se a `revision` enviada for a do PC: quem editou uma cópia velha recebe 409, relê e refaz a mudança.
+- `computers`: este PC (o `id` é o do agente, o mesmo de `/health`) e os destinos sem agente, como o Mac. `kind`: `windows` ou `mac`.
+- `monitors[].inputs`: id do computador → código MCCS da entrada, em decimal (tabela no fim). Chave ausente = ainda sem sugestão (o PC sugere a entrada atual para ele mesmo, HDMI para o Mac e DP para o Windows); `null` = o usuário escolheu "nenhuma".
+- Cada modo:
+  - `computerId`: de quem é o modo (em que grupo ele aparece);
+  - `desk`: monitor → computador que ele deve mostrar; monitor ausente = não mexer;
+  - `screens`: telas que ficam ligadas no Windows e a principal (`primary`); as demais desligam. `null` = não mexer;
+  - `audio`: saídas em ordem de preferência; o PC usa a primeira disponível. Se o id de uma saída mudou, o PC a acha pelo nome e grava o id novo. `null` = não mexer;
+  - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer). Só essas ações fixas: nenhuma rota recebe caminho ou comando de programa.
+- O `PUT` recusa com 400, e a mensagem em `error`: cadastro sem o computador deste PC; computador sem nome ou de tipo desconhecido; dois computadores, ou dois monitores, com o mesmo id; código de entrada fora de 0 a 65535; modo sem nome, com nome repetido, de um computador fora do cadastro ou que não muda nada; `screens` sem nenhuma tela; `steam` fora da lista.
+
+### Id legível do modo
+
+- O PC cria o id a partir do nome: minúsculas, sem acentos, tudo fora de `a-z0-9` vira `-`, no máximo 40 caracteres. "Jogar na TV" → `jogar-na-tv`; "Mesa + TV" → `mesa-tv`. Nome sem letras nem números → `modo`. Id já usado → `-2`, `-3`…
+- O app manda `"id": ""` num modo novo. Um id válido (`^[a-z0-9]+(-[a-z0-9]+)*$`) e ainda livre é mantido: renomear o modo não muda o id, porque os Atalhos do iPhone, a caixa e o comando dependem dele.
+- A `{chave}` de `POST /modes/{chave}/apply` pode ser o id (sem diferenciar maiúsculas), o nome (sem diferenciar maiúsculas, acentos e espaços repetidos) ou um texto cujo id seria o do modo ("Jogar na TV!" → `jogar-na-tv`). Chave em branco: 404.
+
+### Resultado (`ModeRunResult`)
+
+Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: "Jogar na TV" pedido com a mesa ligada e o P2419H sem o cabo DP:
+```json
+{
+  "at": "2026-12-21T21:30:12.4181234-03:00",
+  "origin": "app",
+  "modeId": "jogar-na-tv",
+  "modeName": "Jogar na TV",
+  "ok": true,
+  "locked": false,
+  "error": null,
+  "steps": [
+    { "kind": "screens", "label": "Telas", "status": "ok", "message": null, "reason": null },
+    { "kind": "input", "label": "DELL AW2518HF → Mac mini", "status": "ok", "message": null, "reason": null },
+    { "kind": "input", "label": "DELL P2419H → Mac mini", "status": "skip", "message": "não está ligado a este PC", "reason": null },
+    { "kind": "audio", "label": "Som", "status": "ok", "message": "LG TV SSCR2 (NVIDIA High Definition Audio)", "reason": null },
+    { "kind": "steam", "label": "Steam Big Picture", "status": "ok", "message": "abrindo", "reason": null }
+  ]
+}
+```
+- `origin`: de onde veio o pedido: `app`, `hotkey` (tecla de atalho), `cli` (comando), `box` (caixa da sala), `iphone` (Atalhos do iPhone) ou `tray` (bandeja). Outro valor, ou nenhum, vira `other`.
+- `ok`: nenhum passo falhou e o PC não estava bloqueado. `error`: motivo geral (PC bloqueado ou falha inesperada); senão `null`.
+- `locked: true`: o Windows estava na tela de bloqueio. Nada mudou, e `error` sugere entrar no Windows ou reiniciar o PC pelo app.
+- `steps`, nesta ordem: `screens` (Telas), um `input` por monitor da mesa (`<monitor> → <computador>`), `audio` (Som) e `steam` (Steam Big Picture). Só aparecem os passos que o modo usa, e um passo que falha não impede os outros.
+- `status`: `ok`, `fail` ou `skip` (pulado: monitor que não está ligado a este PC, ou sem código de entrada para aquele computador; `message` diz o motivo).
+- `message`: explicação em pt-BR. No Som que deu certo, o nome da saída usada; no Steam, `abrindo`, `fechado` ou `já estava fechado`; nas Telas que deram certo, as telas do modo que não estão ligadas a este PC.
+- `reason`: nas Telas, `locked` ou `video-driver` (como em `/displays`); no Som, `not-found` (a saída não existe mais) ou `unavailable` (existe, mas está desconectada); senão `null`.
+
+### Como o PC aplica um modo
+
+- Um pedido de cada vez: os que chegam no meio esperam a vez, em ordem, e os passos não se misturam. Aplicar o mesmo modo duas vezes não estraga nada.
+- A resposta vem no fim: alguns segundos, uns 25 s no pior caso. Se o celular desistir no meio (bloqueou, app em segundo plano), o PC termina o modo inteiro mesmo assim e o grava no histórico.
+- Ordem: liga as telas que o modo usa (e as dos monitores que vão trocar de entrada), troca as entradas, desliga as telas que sobram, muda o som e, por último, o Steam. No som, espera até 8 s por uma saída mais preferida que ainda está desconectada, como a HDMI de uma tela que acabou de ligar.
+- Cada monitor recebe o código explícito do cadastro; o PC nunca lê a entrada atual para alternar.
+- O PC nunca aplica um modo sozinho, nem ao iniciar: só um pedido aplica.
+
+### Modo ativo e `GET /status`
+
+`active` (em `/modes`) e `activeModes` (em `/status`) comparam cada modo com o estado real: telas ligadas e a principal, saída de som padrão e entradas lidas por DDC, quando a leitura dá certo. Campos em "não mexer" não contam, telas que não estão ligadas ao PC são ignoradas e mais de um modo pode estar ativo. Não é "o último aplicado", porque o usuário também muda as coisas por fora (Win+P, botão do monitor).
+
+Em `GET /status`:
+- `locked`: o Windows está na tela de bloqueio (um modo falharia com "PC bloqueado");
+- `activeModes`: ids dos modos ativos, na ordem do cadastro (`[]` sem cadastro);
+- `displays`, `audio` e `monitors`: o mesmo que `GET /displays`, `GET /audio` e `GET /monitors`. `displays` e `audio` vêm `null` se não deu para ler; `displaysError` traz a explicação das telas.
+
+### Migração (`POST /setup/import`)
+
+Na primeira conexão com um PC sem cadastro, o app manda o que guardava até a v0.2, sem endereços nem tokens:
+```json
+{
+  "selfLocalId": "a1",
+  "computers": [ { "id": "a1", "name": "PC", "kind": "windows" }, { "id": "b2", "name": "Mac mini", "kind": "mac" } ],
+  "monitors": [ { "id": "TXXVM9651ECU", "model": "DELL AW2518HF", "supportedInputs": [15, 17, 18], "inputs": { "a1": 15, "b2": 17 } } ],
+  "modes": [ { "id": "m1", "name": "Só a TV", "computerId": "a1", "displays": [ { "id": "GSM-C0C8-UID4352", "name": "LG TV SSCR2" } ], "primaryId": "GSM-C0C8-UID4352", "audio": { "id": "{0.0.0.00000000}.{5bbf...}", "name": "LG TV SSCR2 (NVIDIA High Definition Audio)" } } ]
+}
+```
+- `selfLocalId`: o id que o celular dava a este PC (`""` se o celular não tem cadastro); ele vira o id do agente. Se o celular não tem outro computador, o PC acrescenta o "Mac".
+- Os modos antigos (telas e som) entram com o mesmo computador. Os monitores que o PC vê entram com os códigos sugeridos. Cada computador com código em algum monitor ganha um modo "Tudo no <nome>", que manda esses monitores para ele (o que os botões grandes do app faziam).
+- Duas importações (o app reabriu antes da resposta, ou dois celulares): a segunda recebe 409 e o app relê `GET /setup`.
+
+### Arquivos do agente
+
+Ficam em `%USERPROFILE%\.switchmonitor\` (ou na pasta do `SWITCHMONITOR_CONFIG`), ao lado do `agent.json`:
+
+| Arquivo | O que guarda |
+|---|---|
+| `setup.json` | O cadastro, com a revisão. Gravado de forma atômica (escreve `setup.json.tmp` e troca). |
+| `setup.json.bak` | A cópia anterior. Se o `setup.json` estiver ilegível ao iniciar (o PC desligou no meio da gravação), o agente sobe com a cópia anterior e guarda o arquivo ruim como `setup.json.bad-<data>`. Apagar o `setup.json` volta o PC para "sem cadastro": nesse caso o `.bak` não é usado. |
+| `history.json` | As 50 aplicações de modo mais recentes. |
+| `importado-do-celular.json` | O que o celular mandou na migração, do jeito que veio. |
+
 ## API do agente (v1)
+
+Continua no ar desde a v0.5.0, sem mudança de contrato, ao lado da v2 (seção anterior).
 
 Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem `X-Switch-Token: <token>`. JSON em camelCase. CORS liberado (para a versão web do app).
 
@@ -70,7 +211,7 @@ Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem `X-Switch-Token
 ```json
 { "id": "05a0e2c1d6a9", "name": "PC", "os": "windows", "hostname": "DESKTOP-XYZ", "address": "192.168.1.4", "version": "0.2.0" }
 ```
-`id` é fixo por instalação (fica no `agent.json`). `hostname` = `Dns.GetHostName()` (vale `<hostname>.local` por mDNS). `address` = IPv4 atual na LAN (`null` sem rede; agentes antigos não mandam). O app usa `/health` sem token para reencontrar o agente quando o IP muda.
+`id` é fixo por instalação (fica no `agent.json`). `hostname` = `Dns.GetHostName()` (vale `<hostname>.local` por mDNS). `address` = IPv4 atual na LAN (`null` sem rede; agentes antigos não mandam). O app usa `/health` sem token para reencontrar o agente quando o IP muda. Desde a v0.5.0 também traz `mac` e `api` (ver a v2).
 
 ### `GET /monitors`
 ```json
