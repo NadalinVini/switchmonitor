@@ -37,6 +37,14 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
 
     readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>Roda work na mesma fila dos modos (o desligar espera um modo em andamento terminar).</summary>
+    public async Task<T> RunExclusiveAsync<T>(Func<Task<T>> work)
+    {
+        await _gate.WaitAsync();
+        try { return await work(); }
+        finally { _gate.Release(); }
+    }
+
     public async Task<ModeRunResult> ApplyAsync(Mode mode, string origin)
     {
         origin = ModeOrigins.Normalize(origin);
