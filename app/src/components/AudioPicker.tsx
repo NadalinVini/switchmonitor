@@ -10,32 +10,33 @@ const REFRESH_MS = 3000;
 /**
  * Janela que abre quando um modo não conseguiu definir o áudio (a saída salva sumiu ou está desconectada):
  * lista as saídas que o PC tem agora, atualizando sozinha, e define a escolhida como padrão. Por padrão a
- * escolha também vira a saída do modo, para não precisar escolher de novo.
+ * escolha também vira a primeira saída do modo no cadastro do PC, para não precisar escolher de novo.
  */
 export function AudioPicker() {
-  const { audioPrompt, dismissAudioPrompt, chooseAudio, listAudio, state } = useStore();
-  const computer = state.computers.find((c) => c.id === audioPrompt?.computerId);
-  const mode = state.modes?.find((m) => m.id === audioPrompt?.modeId);
+  const { audioPrompt, dismissAudioPrompt, chooseAudio, listAudio, views } = useStore();
+  const view = views.find((v) => v.agent.id === audioPrompt?.agentLocalId);
+  const agentLocalId = view?.agent.id ?? null;
+  const mode = view?.setup?.modes.find((m) => m.id === audioPrompt?.modeId);
   const [devices, setDevices] = useState<AgentAudioDevice[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [remember, setRemember] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const open = !!audioPrompt && !!computer;
+  const open = !!audioPrompt && !!view;
 
   const load = useCallback(async () => {
-    if (!computer) return;
+    if (!agentLocalId) return;
     setLoading(true);
     try {
-      setDevices(await listAudio(computer.id));
+      setDevices(await listAudio(agentLocalId));
       setLoadError(null);
     } catch (e) {
       setLoadError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [listAudio, computer]);
+  }, [listAudio, agentLocalId]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,9 +48,9 @@ export function AudioPicker() {
     return () => clearInterval(t);
     // Recomeça só quando a janela abre para outro pedido.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, audioPrompt?.modeId]);
+  }, [open, audioPrompt?.agentLocalId, audioPrompt?.modeId]);
 
-  if (!open || !audioPrompt || !computer) return null;
+  if (!open || !audioPrompt || !view) return null;
 
   const active = (devices ?? []).filter((d) => d.state === 'active');
   const unplugged = (devices ?? []).filter((d) => d.state !== 'active');
@@ -57,7 +58,7 @@ export function AudioPicker() {
   const pick = async (d: AgentAudioDevice) => {
     setBusyId(d.id);
     setError(null);
-    const r = await chooseAudio(computer.id, { id: d.id, name: d.name }, remember ? audioPrompt.modeId : null);
+    const r = await chooseAudio(view.agent.id, { id: d.id, name: d.name }, remember ? audioPrompt.modeId : null);
     setBusyId(null);
     if (!r.ok) setError(r.message);
   };
@@ -68,7 +69,7 @@ export function AudioPicker() {
         <View style={styles.sheet}>
           <Text style={styles.title}>Escolha a saída de áudio</Text>
           <Muted>{audioPrompt.error}</Muted>
-          <Muted>Saídas disponíveis agora em {computer.name}. A lista se atualiza sozinha.</Muted>
+          <Muted>Saídas disponíveis agora em {view.agent.name}. A lista se atualiza sozinha.</Muted>
 
           <ScrollView style={{ maxHeight: 360, marginTop: 12 }}>
             {devices === null && !loadError && <ActivityIndicator color={colors.muted} style={{ marginVertical: 20 }} />}

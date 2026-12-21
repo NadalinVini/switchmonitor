@@ -6,15 +6,15 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { QrScanner } from './src/components/QrScanner';
 import { parsePairingLink, type PairingInfo } from './src/pairing';
 import { ComputersScreen } from './src/screens/ComputersScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
-import { SwitchScreen } from './src/screens/SwitchScreen';
 import { StoreProvider, useStore } from './src/store';
 import { colors } from './src/ui';
 
 type Tab = 'switch' | 'computers' | 'settings';
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'switch', label: 'Trocar' },
+  { key: 'switch', label: 'Início' },
   { key: 'computers', label: 'Computadores' },
   { key: 'settings', label: 'Configurações' },
 ];
@@ -72,7 +72,7 @@ function Main() {
         </View>
       )}
       <View style={styles.flex}>
-        {tab === 'switch' && <SwitchScreen onGoToSetup={() => setScanning(true)} />}
+        {tab === 'switch' && <HomeScreen onGoToSetup={() => setScanning(true)} />}
         {tab === 'computers' && <ComputersScreen onScan={() => setScanning(true)} />}
         {tab === 'settings' && <SettingsScreen />}
       </View>
