@@ -3,15 +3,16 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, type Theme as NavTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BlurView } from 'expo-blur';
-import { createContext, useContext, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { ComputersScreen } from './screens/ComputersScreen';
-import { HomeScreen } from './screens/HomeScreen';
 import { ModesSection } from './screens/ModesScreen';
 import { MonitorsSection } from './screens/MonitorsScreen';
 import { PowerSection } from './screens/PowerSection';
 import { AdvancedSection, HistorySection } from './screens/SettingsScreen';
 import { ShortcutsSection } from './screens/ShortcutsSection';
+import { TelasScreen } from './screens/TelasScreen';
+import { useOpenScanner } from './scanner';
 import { useTheme } from './theme';
 import { Group, Row, Screen } from './ui';
 
@@ -31,12 +32,8 @@ export type RootTabs = { TelasTab: undefined; AjustesTab: undefined };
 
 export type AjustesProps<K extends keyof AjustesStack> = NativeStackScreenProps<AjustesStack, K>;
 
-/** Abre o leitor de QR de pareamento (montado em App.tsx) de qualquer tela. */
-const ScannerContext = createContext<() => void>(() => {});
-export const ScannerProvider = ScannerContext.Provider;
-export function useOpenScanner(): () => void {
-  return useContext(ScannerContext);
-}
+
+export { ScannerProvider, useOpenScanner } from './scanner';
 
 export const navigationRef = createNavigationContainerRef<RootTabs>();
 
@@ -64,12 +61,9 @@ function useStackOptions(): NativeStackNavigationOptions {
 
 function TelasStackScreen() {
   const options = useStackOptions();
-  const openScanner = useOpenScanner();
   return (
     <TelasNav.Navigator screenOptions={options}>
-      <TelasNav.Screen name="Telas" options={{ title: 'Telas' }}>
-        {() => <HomeScreen onGoToSetup={openScanner} />}
-      </TelasNav.Screen>
+      <TelasNav.Screen name="Telas" component={TelasScreen} options={{ title: 'Telas' }} />
     </TelasNav.Navigator>
   );
 }

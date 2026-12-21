@@ -6,7 +6,9 @@ import { bridgeConfigured, bridgeWake, loadBridge, loadPcMac } from '../macBridg
 import { useStore } from '../store';
 import type { Computer } from '../types';
 import { loadWakeShortcutName, wakeShortcutUrl } from '../wakeShortcut';
-import { Button, colors, Muted } from '../ui';
+import { error as hapticError, success } from '../feedback';
+import { useTheme } from '../theme';
+import { PrimaryButton, ProgressBar } from '../ui';
 
 const POLL_MS = 3000;
 const TICK_MS = 500;
@@ -36,6 +38,7 @@ async function loadLastWakeMs(): Promise<number | null> {
  * a estimativa é o último tempo medido + 20 s (ou 120 s sem medição); o limite é o maior entre 3 min e 2x a estimativa.
  */
 export function WakePc({ computer }: { computer: Computer }) {
+  const t = useTheme();
   const { refresh } = useStore();
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
@@ -67,6 +70,7 @@ export function WakePc({ computer }: { computer: Computer }) {
       if (!res.ok) {
         setError(res.error ?? 'A ponte no Mac falhou.');
         setPhase('bridgeError');
+        hapticError();
         return;
       }
     } else {
@@ -74,7 +78,10 @@ export function WakePc({ computer }: { computer: Computer }) {
       try {
         await Linking.openURL(wakeShortcutUrl(name));
       } catch {
-        if (run.current === id) setPhase('noshortcuts');
+        if (run.current === id) {
+          setPhase('noshortcuts');
+          hapticError();
+        }
         return;
       }
     }
@@ -95,12 +102,16 @@ export function WakePc({ computer }: { computer: Computer }) {
           const took = Date.now() - t0;
           setTookMs(took);
           setPhase('on');
+          success();
           AsyncStorage.setItem(LAST_WAKE_KEY, String(took)).catch(() => {});
           refresh();
           return;
         }
       }
-      if (run.current === id) setPhase('timeout');
+      if (run.current === id) {
+        setPhase('timeout');
+        hapticError();
+      }
     } finally {
       clearInterval(ticker);
     }
@@ -110,24 +121,20 @@ export function WakePc({ computer }: { computer: Computer }) {
   const overdue = elapsedMs > estimateMs;
   const progress = phase === 'on' ? 1 : Math.min(0.95, elapsedMs / estimateMs);
   const remainingS = Math.max(1, Math.ceil((estimateMs - elapsedMs) / 1000));
+  const note = [t.type.footnote, styles.result, { color: t.colors.secondary }];
+  const bad = [t.type.footnote, styles.result, { color: t.colors.red }];
   return (
-    <View style={{ marginTop: 6 }}>
-      <Button title="Ligar o PC" disabled={busy} onPress={start} />
-      {phase === 'sending' && <Muted>Pedindo à ponte no Mac para ligar o PC…</Muted>}
-      {(phase === 'waiting' || phase === 'on') && (
-        <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}>
-          <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: phase === 'on' ? colors.ok : colors.accent }]} />
-        </View>
-      )}
-      {phase === 'waiting' && (
-        <Muted>{overdue ? 'Está demorando mais que o normal…' : `Ligando o PC… cerca de ${remainingS} s`}</Muted>
-      )}
-      {phase === 'on' && <Text style={[styles.result, { color: colors.ok, marginTop: 8 }]}>{`O PC ligou em ${Math.round(tookMs / 1000)} s.`}</Text>}
-      {phase === 'timeout' && <Text style={[styles.result, { color: colors.danger }]}>O PC não respondeu a tempo. Confira se ele ligou e puxe a tela para atualizar.</Text>}
-      {phase === 'bridgeError' && <Text style={[styles.result, { color: colors.danger }]}>{error}</Text>}
+    <View>
+      <PrimaryButton title="Ligar o PC" icon="power" loading={phase === 'sending'} disabled={busy} onPress={start} />
+      {phase === 'sending' && <Text style={note}>Pedindo à ponte no Mac para ligar o PC…</Text>}
+      {(phase === 'waiting' || phase === 'on') && <ProgressBar value={progress} tone={phase === 'on' ? 'green' : 'tint'} />}
+      {phase === 'waiting' && <Text style={note}>{overdue ? 'Está demorando mais que o normal…' : `Ligando o PC… cerca de ${remainingS} s`}</Text>}
+      {phase === 'on' && <Text style={[t.type.footnote, styles.result, { color: t.colors.green }]}>{`O PC ligou em ${Math.round(tookMs / 1000)} s.`}</Text>}
+      {phase === 'timeout' && <Text style={bad}>O PC não respondeu a tempo. Confira se ele ligou e puxe a tela para atualizar.</Text>}
+      {phase === 'bridgeError' && <Text style={bad}>{error}</Text>}
       {phase === 'noshortcuts' && (
-        <Text style={[styles.result, { color: colors.danger }]}>
-          Não consegui abrir o app Atalhos. Configure a ponte no Mac (Configurações &gt; Atalhos) ou crie o atalho "Ligar o PC" (veja docs/atalhos-iphone.md).
+        <Text style={bad}>
+          Não consegui abrir o app Atalhos. Configure a ponte no Mac (Ajustes &gt; Ponte no Mac) ou crie o atalho "Ligar o PC" (veja docs/atalhos-iphone.md).
         </Text>
       )}
     </View>
@@ -135,7 +142,5 @@ export function WakePc({ computer }: { computer: Computer }) {
 }
 
 const styles = StyleSheet.create({
-  result: { fontSize: 13, marginTop: 10 },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.cardBorder, overflow: 'hidden', marginTop: 12, marginBottom: 4 },
-  fill: { height: 8, borderRadius: 4 },
+  result: { marginTop: 8 },
 });
