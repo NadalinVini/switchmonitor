@@ -52,7 +52,8 @@ export interface DisplayMode {
   audio?: { id: string; name: string } | null;
 }
 
-export interface PersistedState {
+/** O que o app guardava no celular até a v0.2 (só para a migração: storage.ts converte para o formato v2). */
+export interface LegacyStateV1 {
   version: 1;
   computers: Computer[];
   monitors: MonitorConfig[];

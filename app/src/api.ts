@@ -1,8 +1,6 @@
 import type {
   AgentAudioDevice,
-  AgentDisplay,
   AgentHealth,
-  AgentMonitor,
   AgentStatus,
   Computer,
   LegacyImport,
@@ -11,7 +9,6 @@ import type {
   NamedRef,
   Setup,
   SetupResponse,
-  SwitchResult,
 } from './types';
 
 export class AgentError extends Error {
@@ -82,24 +79,9 @@ export async function probeHealth(url: string, timeoutMs: number, signal?: Abort
 
 export const agent = {
   health: (c: Computer) => request<AgentHealth>(c, '/health'),
-  monitors: (c: Computer) => request<AgentMonitor[]>(c, '/monitors', {}, 15000),
-  /**
-   * `restoreDisplay`: se um modo desligou o monitor no Windows, o agente liga a tela para o DDC funcionar e,
-   * com isto em true, desliga de novo depois. Ligar e esperar o DDC voltar pode levar ~15 s.
-   */
-  setInput: (c: Computer, monitorId: string, input: number, restoreDisplay = false) =>
-    request<SwitchResult>(c, `/monitors/${encodeURIComponent(monitorId)}/input`, {
-      method: 'POST',
-      body: JSON.stringify({ input, restoreDisplay }),
-    }, 30000),
   /** Reinício limpo do PC (shutdown /r /f em 5 s). */
   restart: (c: Computer) => request<{ ok: boolean; error: string | null }>(c, '/power/restart', { method: 'POST' }, 10000),
-  displays: (c: Computer) => request<AgentDisplay[]>(c, '/displays', {}, 8000),
   audio: (c: Computer) => request<AgentAudioDevice[]>(c, '/audio', {}, 8000),
-  /** Liga as telas pedidas, desliga as outras e define o áudio. Pode levar ~10 s (espera a saída HDMI aparecer). */
-  /** Sem `displays`, só troca o áudio. `audioDeviceName` acha a saída se o id salvo mudou. */
-  applyMode: (c: Computer, body: { displays?: string[]; primary?: string | null; audioDeviceId?: string | null; audioDeviceName?: string | null }) =>
-    request<ModeResult>(c, '/mode', { method: 'POST', body: JSON.stringify(body) }, 25000),
   setup: (c: Computer) => request<SetupResponse>(c, '/setup', {}, 15000),
   putSetup: (c: Computer, setup: Setup) =>
     request<SetupResponse>(c, '/setup', { method: 'PUT', body: JSON.stringify(setup) }, 15000),
@@ -115,6 +97,7 @@ export const agent = {
       60000,
     ),
   history: (c: Computer) => request<ModeRunResult[]>(c, '/history', {}, 8000),
+  /** Só a saída de som padrão (POST /mode da v1, sem telas). O PC acha a saída pelo nome se o id mudou. */
   setAudio: (c: Computer, device: NamedRef) =>
     request<ModeResult>(
       c,

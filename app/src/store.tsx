@@ -2,11 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { agent, AgentError, probeHealth } from './api';
 import { findAgent } from './discovery';
+import { audioShort } from './modes';
 import type { PairingInfo } from './pairing';
-import { defaultState, loadState, newId, saveState } from './storage';
-import type { AgentAudioDevice, AgentMonitor, Computer, ComputerKind, DisplayMode, HistoryEntry, LiveView, ModeLive, PersistedState } from './types';
-
-export type MonitorSwitchOutcome = HistoryEntry['outcomes'][number] & { verified?: boolean | null };
+import { putAudioFirst } from './setupEdits';
+import { defaultState, loadState, newId, saveState, type PersistedState } from './storage';
+import type { AgentAudioDevice, AgentHealth, AgentStatus, Computer, LegacyImport, ModeRunResult, NamedRef, Setup, SetupResponse } from './types';
 
 type RelocateResult = { kind: 'moved'; computer: Computer } | { kind: 'same' } | { kind: 'notFound' } | { kind: 'skipped' };
 
@@ -15,59 +15,80 @@ export interface PairResult {
   message: string;
 }
 
+/** Conexão com o agente. `outdated`: agente sem a API v2 (anterior à v0.5.0). */
+export type AgentLink = 'checking' | 'online' | 'searching' | 'offline' | 'outdated';
+
+/** Um PC pareado, do jeito que as telas mostram. */
+export interface AgentView {
+  agent: Computer; // pareamento: id local, endereço, token, agentId
+  link: AgentLink;
+  error: string | null; // pt-BR, pronto para mostrar
+  setup: Setup | null; // último cadastro lido; fica na tela se o PC sumir
+  status: AgentStatus | null;
+}
+
 interface Store {
   ready: boolean;
-  state: PersistedState;
-  live: LiveView;
-  agentErrors: Record<string, string | null>;
+  views: AgentView[];
   refreshing: boolean;
-  /** Computadores cujo agente está sendo procurado na rede (o endereço salvo parou de responder). */
-  locating: Record<string, boolean>;
-  switching: string | null;
-  /** Só as falhas da última troca, para avisar na tela principal. O detalhe completo fica no histórico. */
-  lastFailure: { computerName: string; messages: string[] } | null;
-  refreshLive: () => Promise<void>;
-  switchTo: (computerId: string) => Promise<void>;
-  /** Telas e áudio de cada computador Windows com agente (null = sem resposta). */
-  modeLive: Record<string, ModeLive | null>;
-  applyingMode: string | null;
-  /** Resultado do último modo aplicado, para mostrar na tela principal. */
-  lastModeResult: { modeId: string; ok: boolean; messages: string[] } | null;
-  refreshModes: () => Promise<void>;
-  applyMode: (modeId: string) => Promise<void>;
-  /**
-   * O modo não conseguiu definir a saída de áudio (ex.: a saída salva sumiu do PC): a tela principal abre a
-   * escolha de uma saída disponível. null = nada pendente.
-   */
-  audioPrompt: { modeId: string; computerId: string; error: string } | null;
+  /** Carrega de novo todos os agentes: /health, cadastro (com a migração, uma vez) e estado. */
+  refresh: () => Promise<void>;
+  applying: { agentLocalId: string; modeId: string } | null;
+  lastResult: { agentLocalId: string; result: ModeRunResult } | null;
+  /** Aplica um modo pelo PC. Um de cada vez: um segundo pedido enquanto o primeiro aplica é ignorado. */
+  applyMode: (agentLocalId: string, modeId: string) => Promise<void>;
+  /** Grava no PC o cadastro mudado por `change`; se o cadastro mudou no PC (409), refaz a mudança sobre o atual uma vez. */
+  editSetup: (agentLocalId: string, change: (s: Setup) => Setup) => Promise<{ ok: boolean; message: string | null }>;
+  loadHistory: (agentLocalId: string) => Promise<ModeRunResult[]>;
+  /** O modo não conseguiu definir o som (a saída sumiu ou está desconectada): a tela abre a escolha de outra saída. */
+  audioPrompt: { agentLocalId: string; modeId: string; error: string } | null;
   dismissAudioPrompt: () => void;
-  /** Saídas de áudio que o PC tem agora (falha se o agente não responder). */
-  listAudio: (computerId: string) => Promise<AgentAudioDevice[]>;
-  /** Define a saída de áudio padrão do PC; com `modeId`, ela também passa a ser a saída daquele modo. */
-  chooseAudio: (computerId: string, device: { id: string; name: string }, modeId?: string | null) => Promise<{ ok: boolean; message: string }>;
-  saveMode: (mode: DisplayMode) => void;
-  removeMode: (id: string) => void;
+  /** Saídas de som que o PC tem agora (falha se o agente não responder). */
+  listAudio: (agentLocalId: string) => Promise<AgentAudioDevice[]>;
+  /** Define a saída de som padrão do PC; com `modeId`, ela também vira a primeira da lista daquele modo. */
+  chooseAudio: (agentLocalId: string, device: NamedRef, modeId: string | null) => Promise<{ ok: boolean; message: string }>;
   /** Reinício limpo do PC (programas abertos são fechados sem salvar). Para quando o vídeo trava. */
-  restartComputer: (computerId: string) => Promise<{ ok: boolean; message: string }>;
+  restartComputer: (agentLocalId: string) => Promise<{ ok: boolean; message: string }>;
   pairComputer: (info: PairingInfo) => Promise<PairResult>;
-  addDestination: (kind: ComputerKind) => void;
-  renameComputer: (id: string, name: string) => void;
-  removeComputer: (id: string) => void;
-  setMonitorInput: (monitorId: string, computerId: string, input: number | null) => void;
-  removeMonitor: (id: string) => void;
-  clearHistory: () => void;
+  /** Tira só o pareamento deste celular. O cadastro continua no PC. */
+  forgetAgent: (agentLocalId: string) => void;
   resetAll: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-const HISTORY_LIMIT = 50;
 /** Depois de uma busca sem sucesso, espera isto antes de varrer a rede de novo para o mesmo computador. */
 const SEARCH_COOLDOWN_MS = 60_000;
 /** Conferência rápida do endereço salvo antes de cada chamada (na LAN, o agente responde em milissegundos). */
 const HEALTH_TIMEOUT_MS = 2500;
+/** Leitura periódica do estado (modos ativos, telas, entradas) com o app aberto. */
+const STATUS_POLL_MS = 15000;
+/** Depois de aplicar um modo, relê o estado mais uma vez: a leitura DDC de uma tela que acabou de ligar demora. */
+const STATUS_REREAD_MS = 4000;
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** O que o app sabe de um agente agora (não é persistido). */
+interface AgentRuntime {
+  /** Alguma leitura já terminou, com ou sem erro: o agente sai de "conectando…". */
+  checked: boolean;
+  outdated: boolean;
+  error: string | null;
+  setup: Setup | null;
+  status: AgentStatus | null;
+}
+
+const EMPTY_RUNTIME: AgentRuntime = { checked: false, outdated: false, error: null, setup: null, status: null };
+
+function linkOf(r: AgentRuntime, searching: boolean): AgentLink {
+  if (r.outdated) return 'outdated';
+  if (r.error) return searching ? 'searching' : 'offline';
+  return r.checked ? 'online' : 'checking';
+}
+
+/** Numera os pedidos de uma leitura (`setup:<id>`, `status:<id>`): só a resposta do pedido mais recente é guardada. */
+function nextTicket(tickets: Record<string, number>, key: string): number {
+  tickets[key] = (tickets[key] ?? 0) + 1;
+  return tickets[key];
+}
 
 export function useStore(): Store {
   const s = useContext(Ctx);
@@ -75,65 +96,90 @@ export function useStore(): Store {
   return s;
 }
 
-/** Sugere o código de entrada de um computador para um monitor. */
-function suggestInput(computer: Computer, seen: AgentMonitor | undefined, supported: number[], taken: number[]): number | undefined {
-  if (seen?.currentInput != null) return seen.currentInput;
-  const pool = supported.length ? supported : [0x0f, 0x11, 0x12];
-  const preferred = computer.kind === 'mac' ? [0x11, 0x12, 0x1b] : [0x0f, 0x10];
-  return preferred.find((p) => pool.includes(p) && !taken.includes(p));
-}
-
-/** Um modo está ativo quando exatamente as telas dele estão ligadas e (se definido) o áudio padrão é o dele. */
-export function isModeActive(mode: DisplayMode, live: ModeLive | null | undefined): boolean {
-  if (!live) return false;
-  const active = live.displays.filter((d) => d.active).map((d) => d.id);
-  const sameDisplays = active.length === mode.displays.length && mode.displays.every((d) => active.includes(d.id));
-  const audioOk = !mode.audio || live.audio.some((a) => a.isDefault && a.id === mode.audio!.id);
-  return sameDisplays && audioOk;
-}
-
-const otherKind = (k: ComputerKind): ComputerKind => (k === 'mac' ? 'windows' : 'mac');
-const kindName = (k: ComputerKind) => (k === 'mac' ? 'Mac' : 'Windows');
-
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [state, setState] = useState<PersistedState>(defaultState());
-  const [live, setLive] = useState<LiveView>({});
-  const [agentErrors, setAgentErrors] = useState<Record<string, string | null>>({});
-  const [refreshing, setRefreshing] = useState(false);
+  const [persisted, setPersisted] = useState<PersistedState>(defaultState());
+  const [runtime, setRuntime] = useState<Record<string, AgentRuntime>>({});
+  /** Agentes sendo procurados na rede (o endereço salvo parou de responder). */
   const [locating, setLocating] = useState<Record<string, boolean>>({});
-  const [switching, setSwitching] = useState<string | null>(null);
-  const [lastFailure, setLastFailure] = useState<Store['lastFailure']>(null);
-  const [modeLive, setModeLive] = useState<Record<string, ModeLive | null>>({});
-  const [applyingMode, setApplyingMode] = useState<string | null>(null);
-  const [lastModeResult, setLastModeResult] = useState<Store['lastModeResult']>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [applying, setApplying] = useState<Store['applying']>(null);
+  const [lastResult, setLastResult] = useState<Store['lastResult']>(null);
   const [audioPrompt, setAudioPrompt] = useState<Store['audioPrompt']>(null);
-  const stateRef = useRef(state);
-  const liveRef = useRef(live);
-  liveRef.current = live;
+
+  const persistedRef = useRef(persisted);
+  const runtimeRef = useRef(runtime);
+  const applyingRef = useRef<Store['applying']>(null);
   const searches = useRef<Record<string, Promise<RelocateResult>>>({});
   const lastFailedSearch = useRef<Record<string, number>>({});
   const refreshAfterMove = useRef<() => void>(() => {});
+  /** Carga completa em andamento por agente, com o pareamento (endereço e token) que ela usa. */
+  const loads = useRef<Record<string, { agent: Computer; promise: Promise<void> }>>({});
+  /** Leituras de /status em andamento por agente. */
+  const reads = useRef<Record<string, number>>({});
+  const tickets = useRef<Record<string, number>>({});
+  const refreshCount = useRef(0);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
+    let cancelled = false;
     loadState().then((s) => {
-      stateRef.current = s;
-      setState(s);
+      if (cancelled) return;
+      persistedRef.current = s;
+      setPersisted(s);
       setReady(true);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  /** Aplica uma mudança no cadastro, de forma síncrona para quem lê stateRef logo em seguida, e persiste. */
+  // Esperas pendentes (a releitura depois de um modo) não disparam depois que o provider sai da tela.
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const t of pending) clearTimeout(t);
+      pending.clear();
+    };
+  }, []);
+
+  const later = useCallback(
+    (ms: number) =>
+      new Promise<void>((resolve) => {
+        const t = setTimeout(() => {
+          timers.current.delete(t);
+          resolve();
+        }, ms);
+        timers.current.add(t);
+      }),
+    [],
+  );
+
+  /** Muda o que fica no celular, de forma síncrona para quem lê persistedRef logo em seguida, e salva. */
   const update = useCallback((fn: (s: PersistedState) => PersistedState) => {
-    const next = fn(stateRef.current);
-    stateRef.current = next;
-    setState(next);
+    const next = fn(persistedRef.current);
+    persistedRef.current = next;
+    setPersisted(next);
     saveState(next).catch(() => {});
+  }, []);
+
+  /** Muda o que se sabe de um agente ainda pareado, de forma síncrona para quem lê runtimeRef logo em seguida. */
+  const patchRuntime = useCallback((id: string, patch: Partial<AgentRuntime>) => {
+    if (!persistedRef.current.agents.some((a) => a.id === id)) return;
+    const next = { ...runtimeRef.current, [id]: { ...(runtimeRef.current[id] ?? EMPTY_RUNTIME), ...patch } };
+    runtimeRef.current = next;
+    setRuntime(next);
+  }, []);
+
+  const dropRuntime = useCallback((ids: string[] | 'all') => {
+    const next = ids === 'all' ? {} : Object.fromEntries(Object.entries(runtimeRef.current).filter(([id]) => !ids.includes(id)));
+    runtimeRef.current = next;
+    setRuntime(next);
   }, []);
 
   /**
    * O endereço salvo de um agente não respondeu: procura o agente na rede (discovery.ts) e, se ele mudou de IP,
-   * atualiza o cadastro. Uma busca por computador de cada vez; depois de uma busca sem sucesso, espera um pouco.
+   * atualiza o pareamento. Uma busca por agente de cada vez; depois de uma busca sem sucesso, espera um pouco.
    */
   const relocate = useCallback(
     (c: Computer): Promise<RelocateResult> => {
@@ -149,15 +195,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return { kind: 'notFound' };
           }
           delete lastFailedSearch.current[c.id];
-          const current = stateRef.current.computers.find((x) => x.id === c.id);
+          const current = persistedRef.current.agents.find((x) => x.id === c.id);
           if (!current) return { kind: 'notFound' };
           const hostname = found.health.hostname || current.hostname;
           if (found.url === current.agentUrl.trim().replace(/\/+$/, '')) {
-            if (hostname !== current.hostname) update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === c.id ? { ...x, hostname } : x)) }));
+            if (hostname !== current.hostname) update((s) => ({ ...s, agents: s.agents.map((x) => (x.id === c.id ? { ...x, hostname } : x)) }));
             return { kind: 'same' };
           }
           const moved: Computer = { ...current, agentUrl: found.url, hostname };
-          update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === c.id ? moved : x)) }));
+          update((s) => ({ ...s, agents: s.agents.map((x) => (x.id === c.id ? moved : x)) }));
           return { kind: 'moved', computer: moved };
         } finally {
           delete searches.current[c.id];
@@ -175,21 +221,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Chama o agente pelo endereço mais recente do cadastro. Antes, um GET /health rápido confere que quem está
+   * Chama o agente pelo endereço mais recente do pareamento. Antes, um GET /health rápido confere que quem está
    * naquele endereço é o mesmo agente (id); se não for ou não responder, procura na rede antes de chamar.
-   * Sem isso, um IP morto só seria notado depois do tempo esgotado da chamada real (até 15 s em /monitors).
+   * Sem isso, um IP morto só seria notado depois do tempo esgotado da chamada real.
    * `background`: não espera a busca (leitura de estado); falha já e relê tudo quando o agente for achado.
    */
   const callAgent = useCallback(
     async function <T>(c: Computer, fn: (c: Computer) => Promise<T>, background = false): Promise<T> {
-      let target = stateRef.current.computers.find((x) => x.id === c.id) ?? c;
+      let target = persistedRef.current.agents.find((x) => x.id === c.id) ?? c;
       const health = await probeHealth(target.agentUrl, HEALTH_TIMEOUT_MS);
       const same = !!health && (!target.agentId || !health.id || health.id === target.agentId);
       if (!same && background) {
         const name = target.name;
         relocate(target).then((r) => {
           if (r.kind === 'moved' || r.kind === 'same') refreshAfterMove.current();
-          else if (r.kind === 'notFound') setAgentErrors((e) => ({ ...e, [c.id]: `${name}: não respondeu e não foi achado na rede` }));
+          // Só se o agente ainda está com erro: uma leitura que deu certo durante a busca vale mais.
+          else if (r.kind === 'notFound' && runtimeRef.current[c.id]?.error) {
+            patchRuntime(c.id, { error: `${name}: não respondeu e não foi achado na rede` });
+          }
         });
         const searching = !!searches.current[target.id];
         throw new AgentError(`${name}: sem resposta no endereço salvo${searching ? '; procurando na rede…' : ''}`);
@@ -203,389 +252,398 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return fn(target);
     },
-    [relocate],
+    [relocate, patchRuntime],
   );
 
-  const refreshLive = useCallback(
-    async (expected?: Record<string, number>) => {
-      const { computers } = stateRef.current;
-      const withAgent = computers.filter((c) => c.agentUrl.trim());
-      setRefreshing(true);
-      try {
-        const results = await Promise.all(
-          withAgent.map(async (c) => {
-            try {
-              return { c, monitors: await callAgent(c, agent.monitors, true), error: null as string | null };
-            } catch (e) {
-              return { c, monitors: [] as AgentMonitor[], error: (e as Error).message };
-            }
-          }),
-        );
+  /** Pareado sem `agentId` ou `hostname` (QR antigo): aprende pelo /health, para reconhecer o PC e achá-lo por <hostname>.local. */
+  const learnFromHealth = useCallback(
+    (id: string, h: AgentHealth) => {
+      const current = persistedRef.current.agents.find((a) => a.id === id);
+      if (!current || (current.agentId && h.id && h.id !== current.agentId)) return;
+      const agentId = current.agentId || h.id || undefined;
+      const hostname = current.hostname || h.hostname || undefined;
+      if (agentId === current.agentId && hostname === current.hostname) return;
+      update((s) => ({ ...s, agents: s.agents.map((a) => (a.id === id ? { ...a, agentId, hostname } : a)) }));
+    },
+    [update],
+  );
 
-        const view: LiveView = {};
-        const errors: Record<string, string | null> = {};
-        for (const r of results) {
-          errors[r.c.id] = r.error;
-          for (const m of r.monitors.filter((m) => m.ddc)) {
-            (view[m.id] ??= []).push({ computerId: r.c.id, monitor: m });
-          }
+  /**
+   * GET /setup. Se o PC ainda não tem cadastro, manda o do celular (POST /setup/import, vazio se não houver).
+   * Um 409 quer dizer que o cadastro chegou antes por outro caminho (outro celular, ou este app reaberto antes da
+   * resposta): fica com o do PC. Com o cadastro lido ou importado, o celular esquece o cadastro antigo.
+   */
+  const readOrImportSetup = useCallback(
+    async (c: Computer): Promise<Setup> => {
+      const read = await callAgent(c, agent.setup, true);
+      let setup = read.setup;
+      if (!read.initialized) {
+        const legacy = persistedRef.current.legacy;
+        const body: LegacyImport = {
+          selfLocalId: c.id,
+          computers: (legacy?.computers ?? []).map(({ id, name, kind }) => ({ id, name, kind })),
+          monitors: legacy?.monitors ?? [],
+          modes: legacy?.modes ?? [],
+        };
+        try {
+          setup = (await callAgent(c, (x) => agent.importSetup(x, body), true)).setup;
+        } catch (e) {
+          if (!(e instanceof AgentError) || e.status !== 409) throw e;
+          const again = await callAgent(c, agent.setup, true);
+          if (!again.initialized) throw e;
+          setup = again.setup;
         }
-        // Logo após uma troca o monitor ainda está mudando de entrada e a leitura DDC pode falhar.
-        // Para os monitores recém-trocados, uma leitura vazia não apaga o valor que acabamos de gravar.
-        for (const [id, input] of Object.entries(expected ?? {})) {
-          if (view[id]?.some((s) => s.monitor.currentInput != null)) continue;
-          const previous = liveRef.current[id];
-          if (previous?.length) view[id] = previous.map((s) => ({ ...s, monitor: { ...s.monitor, currentInput: input } }));
-        }
-        setLive(view);
-        setAgentErrors(errors);
-
-        // Pareados antes de o QR levar o hostname: aprende pelo /health, para a busca por <hostname>.local.
-        for (const r of results) {
-          if (r.error || r.c.hostname) continue;
-          agent
-            .health(stateRef.current.computers.find((x) => x.id === r.c.id) ?? r.c)
-            .then((h) => {
-              if (!h.hostname || (r.c.agentId && h.id && h.id !== r.c.agentId)) return;
-              update((s) => ({ ...s, computers: s.computers.map((x) => (x.id === r.c.id ? { ...x, hostname: h.hostname } : x)) }));
-            })
-            .catch(() => {});
-        }
-
-        // Incorpora monitores novos e preenche códigos que faltam (ex.: computador adicionado depois).
-        update((s) => {
-          const monitors = [...s.monitors];
-          for (const [id, sightings] of Object.entries(view)) {
-            const first = sightings[0].monitor;
-            const supported = Array.from(new Set(sightings.flatMap((x) => x.monitor.supportedInputs)));
-            const idx = monitors.findIndex((m) => m.id === id);
-            const base =
-              idx >= 0
-                ? { ...monitors[idx], model: first.model || monitors[idx].model, supportedInputs: supported.length ? supported : monitors[idx].supportedInputs }
-                : { id, model: first.model || id, supportedInputs: supported, inputs: {} };
-            const inputs = { ...base.inputs };
-            // Primeiro quem enxerga o monitor (sabemos a entrada real), depois os demais.
-            const ordered = [...s.computers].sort(
-              (a, b) => Number(!sightings.some((x) => x.computerId === a.id)) - Number(!sightings.some((x) => x.computerId === b.id)),
-            );
-            for (const c of ordered) {
-              if (c.id in inputs) continue;
-              const seen = sightings.find((x) => x.computerId === c.id)?.monitor;
-              const taken = Object.values(inputs).filter((v): v is number => v != null);
-              inputs[c.id] = suggestInput(c, seen, base.supportedInputs, taken) ?? null;
-            }
-            const merged = { ...base, inputs };
-            if (idx >= 0) monitors[idx] = merged;
-            else monitors.push(merged);
-          }
-          return { ...s, monitors };
-        });
-      } finally {
-        setRefreshing(false);
       }
+      if (persistedRef.current.legacy) update((s) => ({ ...s, legacy: null }));
+      return setup;
     },
     [callAgent, update],
   );
-  refreshAfterMove.current = () => void refreshLive();
 
-  const switchTo = useCallback(
-    async (computerId: string) => {
-      const { computers, monitors } = stateRef.current;
-      const target = computers.find((c) => c.id === computerId);
-      if (!target) return;
-      setSwitching(computerId);
-      setLastFailure(null);
-      const outcomes: MonitorSwitchOutcome[] = [];
-      const expected: Record<string, number> = {};
+  /** GET /status de um agente. */
+  const readStatus = useCallback(
+    async (id: string): Promise<void> => {
+      const c = persistedRef.current.agents.find((a) => a.id === id);
+      if (!c) return;
+      const key = `status:${id}`;
+      const ticket = nextTicket(tickets.current, key);
+      reads.current[id] = (reads.current[id] ?? 0) + 1;
       try {
-        for (const m of monitors) {
-          const input = m.inputs[computerId];
-          if (input == null) {
-            outcomes.push({ monitorId: m.id, model: m.model, status: 'skip', message: `sem entrada definida para ${target.name}` });
-            continue;
-          }
-          const sightings = liveRef.current[m.id] ?? [];
-          // Executores: agentes que enxergam o monitor, na ordem do cadastro. Sem leitura recente, tenta todos.
-          const executors = computers.filter(
-            (c) => c.agentUrl.trim() && (sightings.length === 0 || sightings.some((x) => x.computerId === c.id)),
-          );
-          if (executors.length === 0) {
-            outcomes.push({ monitorId: m.id, model: m.model, status: 'fail', message: 'nenhum computador pareado enxerga este monitor' });
-            continue;
-          }
-          const errors: string[] = [];
-          let done = false;
-          for (const ex of executors) {
-            try {
-              // Se um modo desligou esse monitor no PC, o agente liga a tela para trocar a entrada. Indo para
-              // outro computador, ele desliga de novo depois (senão o PC ganha uma área de trabalho invisível).
-              const r = await callAgent(ex, (x) => agent.setInput(x, m.id, input, computerId !== ex.id));
-              if (r.ok) {
-                outcomes.push({ monitorId: m.id, model: m.model, status: 'ok', via: ex.name, verified: r.verified });
-                expected[m.id] = input;
-                done = true;
-                break;
-              }
-              errors.push(`${ex.name}: ${r.error ?? 'falhou'}`);
-            } catch (e) {
-              errors.push((e as Error).message);
-            }
-          }
-          if (!done) outcomes.push({ monitorId: m.id, model: m.model, status: 'fail', message: errors.join(' · ') });
-        }
-
-        const entry: HistoryEntry = {
-          at: Date.now(),
-          computerId,
-          computerName: target.name,
-          outcomes: outcomes.map(({ verified: _v, ...o }) => o),
-        };
-        update((s) => ({ ...s, history: [entry, ...(s.history ?? [])].slice(0, HISTORY_LIMIT) }));
-        const failures = outcomes.filter((o) => o.status === 'fail');
-        if (failures.length) setLastFailure({ computerName: target.name, messages: failures.map((f) => `${f.model}: ${f.message}`) });
-
-        // Mostra já o resultado da troca e confirma lendo de novo depois.
-        setLive((prev) => {
-          const next = { ...prev };
-          for (const [id, input] of Object.entries(expected)) {
-            next[id] = (prev[id] ?? []).map((s) => ({ ...s, monitor: { ...s.monitor, currentInput: input } }));
-          }
-          return next;
-        });
+        const status = await callAgent(c, agent.status, true);
+        if (tickets.current[key] === ticket) patchRuntime(id, { checked: true, outdated: false, error: null, status });
+      } catch (e) {
+        if (tickets.current[key] === ticket) patchRuntime(id, { checked: true, error: (e as Error).message, status: null });
       } finally {
-        setSwitching(null);
+        reads.current[id] -= 1;
       }
-      await sleep(2500);
-      await refreshLive(expected);
-      await sleep(4000);
-      await refreshLive(expected);
     },
-    [callAgent, refreshLive, update],
+    [callAgent, patchRuntime],
+  );
+
+  /**
+   * Carrega um agente, nesta ordem: /health (versão da API), cadastro e estado. Um segundo pedido para o mesmo
+   * pareamento enquanto o primeiro corre espera o mesmo resultado.
+   */
+  const loadAgent = useCallback(
+    (id: string): Promise<void> => {
+      const c = persistedRef.current.agents.find((a) => a.id === id);
+      if (!c) return Promise.resolve();
+      const running = loads.current[id];
+      if (running && running.agent.agentUrl === c.agentUrl && running.agent.token === c.token) return running.promise;
+
+      const loadKey = `load:${id}`;
+      const loadTicket = nextTicket(tickets.current, loadKey);
+      /** O resultado desta carga só vale se nenhuma carga mais nova começou (ex.: pareado de novo no meio). */
+      const settle = (patch: Partial<AgentRuntime>) => {
+        if (tickets.current[loadKey] === loadTicket) patchRuntime(id, patch);
+      };
+
+      const promise = (async () => {
+        try {
+          const health = await callAgent(c, agent.health, true);
+          if (!health.api || health.api < 2) {
+            settle({
+              checked: true,
+              outdated: true,
+              status: null,
+              error: `O SwitchMonitor do PC está desatualizado (v${health.version}). Feche o launcher, atualize e abra de novo.`,
+            });
+            return;
+          }
+          learnFromHealth(id, health);
+
+          const setupKey = `setup:${id}`;
+          const setupTicket = nextTicket(tickets.current, setupKey);
+          const setup = await readOrImportSetup(c);
+          if (tickets.current[setupKey] === setupTicket) patchRuntime(id, { setup });
+
+          const statusKey = `status:${id}`;
+          const statusTicket = nextTicket(tickets.current, statusKey);
+          const status = await callAgent(c, agent.status, true);
+          if (tickets.current[statusKey] === statusTicket) patchRuntime(id, { status });
+          settle({ checked: true, outdated: false, error: null });
+        } catch (e) {
+          settle({ checked: true, outdated: false, error: (e as Error).message, status: null });
+        }
+      })();
+      const entry = { agent: c, promise };
+      loads.current[id] = entry;
+      promise.finally(() => {
+        if (loads.current[id] === entry) delete loads.current[id];
+      });
+      return promise;
+    },
+    [callAgent, learnFromHealth, patchRuntime, readOrImportSetup],
+  );
+
+  const refresh = useCallback(async () => {
+    refreshCount.current += 1;
+    setRefreshing(true);
+    try {
+      await Promise.all(persistedRef.current.agents.map((a) => loadAgent(a.id)));
+    } finally {
+      refreshCount.current -= 1;
+      if (refreshCount.current === 0) setRefreshing(false);
+    }
+  }, [loadAgent]);
+  refreshAfterMove.current = () => void refresh();
+
+  useEffect(() => {
+    if (ready) void refresh();
+  }, [ready, refresh]);
+
+  // Voltar para o app (ex.: depois de o PC reiniciar e ganhar outro IP) relê os agentes, o que já dispara a busca.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && persistedRef.current.agents.length) void refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
+
+  // Com o app aberto e nenhum modo aplicando, relê o estado de tempos em tempos.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active' || applyingRef.current) return;
+      for (const a of persistedRef.current.agents) {
+        if (loads.current[a.id] || reads.current[a.id]) continue;
+        const r = runtimeRef.current[a.id];
+        // Agente já carregado: só o /status. Sem cadastro lido, desatualizado ou sem resposta: carrega tudo de novo.
+        if (r?.setup && !r.outdated && !r.error) void readStatus(a.id);
+        else void loadAgent(a.id);
+      }
+    }, STATUS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [ready, loadAgent, readStatus]);
+
+  const applyMode = useCallback(
+    async (agentLocalId: string, modeId: string) => {
+      if (applyingRef.current) return;
+      const c = persistedRef.current.agents.find((a) => a.id === agentLocalId);
+      if (!c) return;
+      const now = { agentLocalId, modeId };
+      applyingRef.current = now;
+      setApplying(now);
+      setLastResult(null);
+      setAudioPrompt(null);
+      let result: ModeRunResult;
+      try {
+        result = await callAgent(c, (x) => agent.runMode(x, modeId, 'app'));
+      } catch (e) {
+        // Sem resposta (ou recusa do PC): o PC pode ter aplicado mesmo assim; o /status logo abaixo mostra.
+        const modeName = runtimeRef.current[agentLocalId]?.setup?.modes.find((m) => m.id === modeId)?.name ?? modeId;
+        result = { at: new Date().toISOString(), origin: 'app', modeId, modeName, ok: false, locked: false, error: (e as Error).message, steps: [] };
+      } finally {
+        applyingRef.current = null;
+        setApplying(null);
+      }
+      if (persistedRef.current.agents.some((a) => a.id === agentLocalId)) {
+        setLastResult({ agentLocalId, result });
+        const audio = result.steps.find((s) => s.kind === 'audio' && s.status === 'fail');
+        if (audio) {
+          setAudioPrompt({ agentLocalId, modeId: result.modeId || modeId, error: audio.message ?? 'Não deu para definir a saída de áudio.' });
+        }
+      }
+      // A leitura DDC de uma tela que acabou de ligar demora: relê agora e de novo daqui a pouco.
+      await readStatus(agentLocalId);
+      await later(STATUS_REREAD_MS);
+      await readStatus(agentLocalId);
+    },
+    [callAgent, later, readStatus],
+  );
+
+  const editSetup = useCallback<Store['editSetup']>(
+    async (agentLocalId, change) => {
+      const c = persistedRef.current.agents.find((a) => a.id === agentLocalId);
+      if (!c) return { ok: false, message: 'Computador não encontrado.' };
+      const base = runtimeRef.current[agentLocalId]?.setup;
+      if (!base) return { ok: false, message: `${c.name}: o cadastro do PC ainda não foi lido. Atualize e tente de novo.` };
+      const key = `setup:${agentLocalId}`;
+      try {
+        let ticket = nextTicket(tickets.current, key);
+        let saved: SetupResponse;
+        try {
+          saved = await callAgent(c, (x) => agent.putSetup(x, change(base)));
+        } catch (e) {
+          if (!(e instanceof AgentError) || e.status !== 409) throw e;
+          // O cadastro mudou no PC depois da última leitura: refaz a mudança sobre o atual, uma vez.
+          ticket = nextTicket(tickets.current, key);
+          const fresh = await callAgent(c, agent.setup);
+          if (fresh.initialized && tickets.current[key] === ticket) patchRuntime(agentLocalId, { setup: fresh.setup });
+          ticket = nextTicket(tickets.current, key);
+          saved = await callAgent(c, (x) => agent.putSetup(x, change(fresh.setup)));
+        }
+        if (tickets.current[key] === ticket) patchRuntime(agentLocalId, { setup: saved.setup });
+        void readStatus(agentLocalId);
+        return { ok: true, message: null };
+      } catch (e) {
+        return { ok: false, message: (e as Error).message };
+      }
+    },
+    [callAgent, patchRuntime, readStatus],
+  );
+
+  const chooseAudio = useCallback<Store['chooseAudio']>(
+    async (agentLocalId, device, modeId) => {
+      const c = persistedRef.current.agents.find((a) => a.id === agentLocalId);
+      if (!c) return { ok: false, message: 'Computador não encontrado.' };
+      let chosen: NamedRef;
+      try {
+        const r = await callAgent(c, (x) => agent.setAudio(x, device));
+        if (!r.audio?.ok) return { ok: false, message: r.audio?.error ?? 'Não deu para definir a saída de áudio.' };
+        // O PC acha a saída pelo nome quando o id muda (acontece com o HDMI da NVIDIA): guarda a que ele usou.
+        chosen = { id: r.audio.deviceId || device.id, name: r.audio.name ?? device.name };
+      } catch (e) {
+        return { ok: false, message: (e as Error).message };
+      }
+      if (modeId) {
+        const saved = await editSetup(agentLocalId, (s) => putAudioFirst(s, modeId, chosen));
+        if (!saved.ok) return { ok: false, message: saved.message ?? 'Não deu para guardar a saída no modo.' };
+      } else {
+        void readStatus(agentLocalId);
+      }
+      setLastResult((prev) => {
+        if (!prev || prev.agentLocalId !== agentLocalId || (modeId && prev.result.modeId !== modeId)) return prev;
+        const steps = prev.result.steps.map((s) =>
+          s.kind === 'audio' && s.status === 'fail' ? { ...s, status: 'ok' as const, message: chosen.name, reason: null } : s,
+        );
+        const ok = !prev.result.locked && prev.result.error === null && steps.every((s) => s.status !== 'fail');
+        return { agentLocalId, result: { ...prev.result, ok, steps } };
+      });
+      setAudioPrompt(null);
+      return { ok: true, message: `Som saindo por ${audioShort(chosen.name)}.` };
+    },
+    [callAgent, editSetup, readStatus],
   );
 
   const pairComputer = useCallback(
     async (info: PairingInfo): Promise<PairResult> => {
       const probe: Computer = { id: 'probe', name: info.name, kind: info.kind, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId };
       try {
-        await agent.monitors(probe); // valida endereço e token antes de salvar
+        await agent.audio(probe); // valida endereço e token antes de salvar (rota v1 autenticada e rápida)
       } catch (e) {
         return { ok: false, message: `Não consegui falar com ${info.name}: ${(e as Error).message.replace(/^[^:]+: /, '')}` };
       }
-      // QR antigo (sem `host`): pega o nome na rede pelo /health, para reencontrar o PC se o IP mudar.
-      const hostname = info.hostname || (await agent.health(probe).catch(() => null))?.hostname || undefined;
 
       let isNew = false;
       update((s) => {
-        const existing = s.computers.find(
+        const existing = s.agents.find(
           (c) => (info.agentId && c.agentId === info.agentId) || c.agentUrl.replace(/\/+$/, '') === info.agentUrl,
         );
-        let computers: Computer[];
         if (existing) {
-          computers = s.computers.map((c) =>
-            c.id === existing.id
-              ? { ...c, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId || c.agentId, kind: info.kind, hostname: hostname ?? c.hostname }
-              : c,
-          );
-        } else {
-          isNew = true;
-          computers = [
-            ...s.computers,
-            { id: newId(), name: info.name, kind: info.kind, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId, hostname },
-          ];
+          return {
+            ...s,
+            agents: s.agents.map((c) =>
+              c.id === existing.id
+                ? { ...c, agentUrl: info.agentUrl, token: info.token, agentId: info.agentId || c.agentId, kind: info.kind, hostname: info.hostname ?? c.hostname }
+                : c,
+            ),
+          };
         }
-        // Sem nenhum destino ainda, cria o "outro computador" (o caso comum: PC + Mac), para a troca já funcionar.
-        if (!computers.some((c) => !c.agentUrl.trim())) {
-          const kind = otherKind(info.kind);
-          computers.push({ id: newId(), name: kindName(kind), kind, agentUrl: '', token: '' });
-        }
-        return { ...s, computers };
+        isNew = true;
+        const paired: Computer = {
+          id: newId(),
+          name: info.name,
+          kind: info.kind,
+          agentUrl: info.agentUrl,
+          token: info.token,
+          agentId: info.agentId || undefined,
+          hostname: info.hostname,
+        };
+        return { ...s, agents: [...s.agents, paired] };
       });
 
-      await refreshLive();
+      await refresh();
       return { ok: true, message: isNew ? `${info.name} pareado.` : `${info.name} atualizado.` };
     },
-    [refreshLive, update],
+    [refresh, update],
   );
 
-  const refreshModes = useCallback(async () => {
-    // Só agentes Windows sabem ligar/desligar telas e trocar o áudio (o do Mac ainda não existe).
-    const pcs = stateRef.current.computers.filter((c) => c.agentUrl.trim() && c.kind === 'windows');
-    const entries = await Promise.all(
-      pcs.map(async (c) => {
-        try {
-          const [displays, audio] = await Promise.all([callAgent(c, agent.displays, true), callAgent(c, agent.audio, true)]);
-          return [c.id, { displays, audio }] as const;
-        } catch {
-          return [c.id, null] as const;
-        }
-      }),
-    );
-    setModeLive(Object.fromEntries(entries));
-  }, [callAgent]);
-
-  const applyMode = useCallback(
-    async (modeId: string) => {
-      const { computers, modes } = stateRef.current;
-      const mode = modes?.find((m) => m.id === modeId);
-      const computer = computers.find((c) => c.id === mode?.computerId);
-      if (!mode || !computer) return;
-      setApplyingMode(modeId);
-      setLastModeResult(null);
-      setAudioPrompt(null);
-      const messages: string[] = [];
-      let ok = false;
+  const restartComputer = useCallback<Store['restartComputer']>(
+    async (agentLocalId) => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      if (!c) return { ok: false, message: 'Computador não encontrado.' };
       try {
-        const r = await callAgent(computer, (x) => agent.applyMode(x, {
-          displays: mode.displays.map((d) => d.id),
-          primary: mode.primaryId ?? null,
-          audioDeviceId: mode.audio?.id ?? null,
-          audioDeviceName: mode.audio?.name ?? null,
-        }));
-        ok = r.ok;
-        if (r.displays && !r.displays.ok) messages.push(`Telas: ${r.displays.error ?? 'falhou'}`);
-        if (r.audio && !r.audio.ok) {
-          messages.push(`Áudio: ${r.audio.error ?? 'falhou'}`);
-          setAudioPrompt({ modeId, computerId: computer.id, error: r.audio.error ?? 'Não deu para definir a saída de áudio.' });
-        }
-        // O agente achou a saída pelo nome porque o id mudou (acontece com o HDMI da NVIDIA): guarda o id novo.
-        if (r.audio?.ok && mode.audio && r.audio.deviceId && r.audio.deviceId !== mode.audio.id) {
-          const fixed = { id: r.audio.deviceId, name: r.audio.name ?? mode.audio.name };
-          update((s) => ({ ...s, modes: (s.modes ?? []).map((m) => (m.id === modeId ? { ...m, audio: fixed } : m)) }));
-        }
-      } catch (e) {
-        messages.push((e as Error).message);
-      } finally {
-        setApplyingMode(null);
-      }
-      setLastModeResult({ modeId, ok, messages });
-      // Telas ligadas/desligadas mudam o que o DDC enxerga. Uma tela que acabou de ligar leva alguns
-      // segundos para responder DDC (medido no AW2518HF), então relê de novo depois.
-      await Promise.all([refreshModes(), refreshLive()]);
-      await sleep(4000);
-      await refreshLive();
-    },
-    [callAgent, refreshLive, refreshModes, update],
-  );
-
-  const chooseAudio = useCallback<Store['chooseAudio']>(
-    async (computerId, device, modeId) => {
-      const computer = stateRef.current.computers.find((c) => c.id === computerId);
-      if (!computer) return { ok: false, message: 'Computador não encontrado.' };
-      try {
-        // Sem `displays`: o agente só troca o áudio.
-        const r = await callAgent(computer, (x) => agent.applyMode(x, { audioDeviceId: device.id, audioDeviceName: device.name }));
-        if (!r.audio?.ok) return { ok: false, message: r.audio?.error ?? 'Não deu para definir a saída de áudio.' };
-        const chosen = { id: r.audio.deviceId || device.id, name: r.audio.name ?? device.name };
-        if (modeId) update((s) => ({ ...s, modes: (s.modes ?? []).map((m) => (m.id === modeId ? { ...m, audio: chosen } : m)) }));
-        setAudioPrompt(null);
-        setLastModeResult((prev) => {
-          if (!prev || prev.modeId !== modeId) return prev;
-          const messages = prev.messages.filter((m) => !m.startsWith('Áudio:'));
-          return { ...prev, ok: messages.length === 0, messages };
-        });
-        refreshModes();
-        return { ok: true, message: `Som saindo por ${chosen.name}.` };
+        const r = await callAgent(c, agent.restart);
+        return r.ok
+          ? { ok: true, message: `${c.name} vai reiniciar em alguns segundos.` }
+          : { ok: false, message: `${c.name}: ${r.error ?? 'não foi possível reiniciar'}` };
       } catch (e) {
         return { ok: false, message: (e as Error).message };
       }
     },
-    [callAgent, refreshModes, update],
+    [callAgent],
   );
 
-  // Voltar para o app (ex.: depois de o PC reiniciar e ganhar outro IP) relê os agentes, o que já dispara a busca.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active' && stateRef.current.computers.some((c) => c.agentUrl.trim())) refreshLive();
-    });
-    return () => sub.remove();
-  }, [refreshLive]);
+  const listAudio = useCallback(
+    (agentLocalId: string) => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      if (!c) return Promise.reject(new AgentError('Computador não encontrado.'));
+      return callAgent(c, agent.audio, true);
+    },
+    [callAgent],
+  );
+
+  const loadHistory = useCallback(
+    (agentLocalId: string) => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      if (!c) return Promise.reject(new AgentError('Computador não encontrado.'));
+      return callAgent(c, agent.history, true);
+    },
+    [callAgent],
+  );
+
+  const dismissAudioPrompt = useCallback(() => setAudioPrompt(null), []);
+
+  const forgetAgent = useCallback(
+    (agentLocalId: string) => {
+      update((s) => ({ ...s, agents: s.agents.filter((a) => a.id !== agentLocalId) }));
+      dropRuntime([agentLocalId]);
+      setLastResult((r) => (r?.agentLocalId === agentLocalId ? null : r));
+      setAudioPrompt((p) => (p?.agentLocalId === agentLocalId ? null : p));
+    },
+    [dropRuntime, update],
+  );
+
+  const resetAll = useCallback(() => {
+    update(() => defaultState());
+    dropRuntime('all');
+    setLastResult(null);
+    setAudioPrompt(null);
+  }, [dropRuntime, update]);
+
+  const views = useMemo<AgentView[]>(
+    () =>
+      persisted.agents.map((a) => {
+        const r = runtime[a.id] ?? EMPTY_RUNTIME;
+        return { agent: a, link: linkOf(r, !!locating[a.id]), error: r.error, setup: r.setup, status: r.status };
+      }),
+    [persisted.agents, runtime, locating],
+  );
 
   const store = useMemo<Store>(
     () => ({
       ready,
-      state,
-      live,
-      agentErrors,
+      views,
       refreshing,
-      locating,
-      switching,
-      lastFailure,
-      // Embrulhado: usado direto em onPress, que passaria o evento como argumento.
-      refreshLive: () => refreshLive(),
-      switchTo,
-      modeLive,
-      applyingMode,
-      lastModeResult,
-      refreshModes,
+      refresh,
+      applying,
+      lastResult,
       applyMode,
+      editSetup,
+      loadHistory,
       audioPrompt,
-      dismissAudioPrompt: () => setAudioPrompt(null),
-      listAudio: async (computerId) => {
-        const c = stateRef.current.computers.find((x) => x.id === computerId);
-        if (!c) throw new AgentError('Computador não encontrado.');
-        return callAgent(c, agent.audio, true);
-      },
+      dismissAudioPrompt,
+      listAudio,
       chooseAudio,
-      saveMode: (mode) =>
-        update((s) => {
-          const modes = s.modes ?? [];
-          const idx = modes.findIndex((m) => m.id === mode.id);
-          return { ...s, modes: idx >= 0 ? modes.map((m) => (m.id === mode.id ? mode : m)) : [...modes, mode] };
-        }),
-      removeMode: (id) => update((s) => ({ ...s, modes: (s.modes ?? []).filter((m) => m.id !== id) })),
-      restartComputer: async (computerId) => {
-        const c = stateRef.current.computers.find((x) => x.id === computerId);
-        if (!c) return { ok: false, message: 'Computador não encontrado.' };
-        try {
-          const r = await callAgent(c, agent.restart);
-          return r.ok
-            ? { ok: true, message: `${c.name} vai reiniciar em alguns segundos.` }
-            : { ok: false, message: `${c.name}: ${r.error ?? 'não foi possível reiniciar'}` };
-        } catch (e) {
-          return { ok: false, message: (e as Error).message };
-        }
-      },
+      restartComputer,
       pairComputer,
-      addDestination: (kind) =>
-        update((s) => {
-          const base = kindName(kind);
-          const taken = new Set(s.computers.map((c) => c.name));
-          let name = base;
-          for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
-          return { ...s, computers: [...s.computers, { id: newId(), name, kind, agentUrl: '', token: '' }] };
-        }),
-      renameComputer: (id, name) =>
-        update((s) => ({ ...s, computers: s.computers.map((c) => (c.id === id ? { ...c, name: name.trim() || c.name } : c)) })),
-      removeComputer: (id) =>
-        update((s) => ({
-          ...s,
-          computers: s.computers.filter((c) => c.id !== id),
-          modes: (s.modes ?? []).filter((m) => m.computerId !== id),
-          monitors: s.monitors.map((m) => {
-            const inputs = { ...m.inputs };
-            delete inputs[id];
-            return { ...m, inputs };
-          }),
-        })),
-      setMonitorInput: (monitorId, computerId, input) =>
-        update((s) => ({
-          ...s,
-          monitors: s.monitors.map((m) => (m.id === monitorId ? { ...m, inputs: { ...m.inputs, [computerId]: input } } : m)),
-        })),
-      removeMonitor: (id) => update((s) => ({ ...s, monitors: s.monitors.filter((m) => m.id !== id) })),
-      clearHistory: () => update((s) => ({ ...s, history: [] })),
-      resetAll: () => {
-        update(() => defaultState());
-        setLive({});
-        setAgentErrors({});
-        setModeLive({});
-        setLastModeResult(null);
-        setAudioPrompt(null);
-      },
+      forgetAgent,
+      resetAll,
     }),
     [
-      ready, state, live, agentErrors, refreshing, locating, switching, lastFailure, refreshLive, switchTo, pairComputer, update,
-      modeLive, applyingMode, lastModeResult, refreshModes, applyMode, callAgent, audioPrompt, chooseAudio,
+      ready, views, refreshing, refresh, applying, lastResult, applyMode, editSetup, loadHistory, audioPrompt, dismissAudioPrompt,
+      listAudio, chooseAudio, restartComputer, pairComputer, forgetAgent, resetAll,
     ],
   );
 
