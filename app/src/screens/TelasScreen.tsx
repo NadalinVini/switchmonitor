@@ -33,7 +33,7 @@ function useLargeText(): boolean {
   return useWindowDimensions().fontScale >= 1.35;
 }
 
-function ComputerHeader({ name, kind, link }: { name: string; kind: ComputerKind; link: AgentLink | null }) {
+function ComputerHeader({ name, kind, link, desk }: { name: string; kind: ComputerKind; link: AgentLink | null; desk?: PillState | null }) {
   const t = useTheme();
   return (
     <View style={styles.header}>
@@ -41,7 +41,7 @@ function ComputerHeader({ name, kind, link }: { name: string; kind: ComputerKind
         {name}
         <Text style={[t.type.footnote, { color: t.colors.secondary }]}>{`  ${kindLabel(kind)}`}</Text>
       </Text>
-      {link && <StatusPill {...PILL[link]} />}
+      {link ? <StatusPill {...PILL[link]} /> : desk ? <StatusPill state={desk} /> : null}
     </View>
   );
 }
@@ -111,7 +111,9 @@ function ComputerGroup({
 
   return (
     <View style={styles.section}>
-      <ComputerHeader name={computer.name} kind={computer.kind} link={self ? view.link : null} />
+      <ComputerHeader name={computer.name} kind={computer.kind} link={self ? view.link : null}
+        desk={self || view.link !== 'online' ? null : deskPill(view, setup, computer.id)}
+      />
       {isPc && asleep ? (
         <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
           <WakePc computer={view.agent} />
@@ -122,7 +124,7 @@ function ComputerGroup({
           {modes.length > 0 ? (
             <ModeGrid view={view} setup={setup} modes={modes} />
           ) : (
-            <Message text={onlyDesk ? 'Use a Mesa para trocar as telas para este computador.' : 'Nenhum modo ainda. Crie em Ajustes → Modos.'} />
+            !onlyDesk && <Message text="Nenhum modo ainda. Crie em Ajustes → Modos." />
           )}
           {!self && asleep && <Message text="Os modos deste computador também precisam do PC ligado." />}
         </>
@@ -197,10 +199,33 @@ function deskComputers(setup: Setup, monitors: SetupMonitor[] = setup.monitors):
   return setup.computers.filter((c) => monitors.some((m) => m.inputs[c.id] != null));
 }
 
-/** Computador que cada monitor mostra agora (null = sem leitura; undefined = entrada sem dono). */
-function ownerOf(monitor: SetupMonitor, view: AgentView): string | null | undefined {
+/**
+ * Computador que cada monitor mostra agora (null = sem leitura; undefined = entrada sem dono). Sem leitura DDC (o PC
+ * desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou (`desk` do /status).
+ */
+function ownerInfo(monitor: SetupMonitor, view: AgentView): { owner: string | null | undefined; remembered: boolean } {
   const reading = view.status?.monitors.find((m) => m.id === monitor.id)?.currentInput ?? null;
-  return monitorOwner(monitor, reading);
+  if (reading !== null) return { owner: monitorOwner(monitor, reading), remembered: false };
+  const memory = view.status?.desk?.find((d) => d.monitorId.toLowerCase() === monitor.id.toLowerCase());
+  return memory ? { owner: monitorOwner(monitor, memory.input), remembered: true } : { owner: null, remembered: false };
+}
+
+function ownerOf(monitor: SetupMonitor, view: AgentView): string | null | undefined {
+  return ownerInfo(monitor, view).owner;
+}
+
+/** Monitores da mesa (com entrada para algum computador). */
+function deskMonitors(setup: Setup): SetupMonitor[] {
+  const computers = deskComputers(setup);
+  return setup.monitors.filter((m) => computers.some((c) => m.inputs[c.id] != null));
+}
+
+/** Estado de um computador na mesa: todos os monitores com ele, alguns ou nenhum. null = sem mesa. */
+function deskPill(view: AgentView, setup: Setup, computerId: string): PillState | null {
+  const monitors = deskMonitors(setup).filter((m) => m.inputs[computerId] != null);
+  if (monitors.length === 0) return null;
+  const mine = monitors.filter((m) => ownerOf(m, view) === computerId).length;
+  return mine === monitors.length ? 'desk' : mine > 0 ? 'partDesk' : 'offDesk';
 }
 
 function joinModels(monitors: SetupMonitor[]): string {
@@ -214,7 +239,7 @@ function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; se
   const { switchMonitor } = useStore();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const owner = ownerOf(monitor, view);
+  const { owner, remembered } = ownerInfo(monitor, view);
 
   const choose = async (computerId: string) => {
     tapLight();
@@ -232,14 +257,17 @@ function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; se
   return (
     <View>
       <View style={styles.monitorRow}>
-        <Text numberOfLines={1} style={[t.type.body, { color: t.colors.label, flexShrink: 1, minWidth: 80 }]}>
-          {shortModel(monitor.model)}
-        </Text>
+        <View style={{ flexShrink: 1, minWidth: 80 }}>
+          <Text numberOfLines={1} style={[t.type.body, { color: t.colors.label }]}>
+            {shortModel(monitor.model)}
+          </Text>
+          {remembered && !busy && <Text style={[t.type.caption, { color: t.colors.tertiary }]}>(última troca)</Text>}
+        </View>
         <View style={{ flex: 1 }}>
           <SegmentedControl
             compact
             segments={deskComputers(setup, [monitor]).map((c) => ({ key: c.id, label: c.name }))}
-            selected={owner ?? null}
+            selected={busy ?? owner ?? null}
             busy={busy}
             disabled={disabled}
             onSelect={choose}
@@ -262,7 +290,7 @@ function MesaCard({ view, setup }: { view: AgentView; setup: Setup }) {
   const computers = deskComputers(setup);
   if (computers.length === 0) return null;
 
-  const monitors = setup.monitors.filter((m) => computers.some((c) => m.inputs[c.id] != null));
+  const monitors = deskMonitors(setup);
   const owners = monitors.map((m) => ownerOf(m, view));
   const asleep = view.link === 'offline' && view.errorStatus == null;
   const disabled = view.link !== 'online';
@@ -297,7 +325,7 @@ function MesaCard({ view, setup }: { view: AgentView; setup: Setup }) {
       <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
         <SegmentedControl
           segments={computers.map((c) => ({ key: c.id, label: c.name }))}
-          selected={current}
+          selected={busy ?? current}
           busy={busy}
           disabled={disabled}
           onSelect={choose}

@@ -410,13 +410,16 @@ export function DestructiveButton(props: ButtonProps) {
   return <BaseButton {...props} bg={t.colors.fill} fg={t.colors.red} />;
 }
 
-export type PillState = 'online' | 'offline' | 'outdated' | 'checking';
+export type PillState = 'online' | 'offline' | 'outdated' | 'checking' | 'desk' | 'partDesk' | 'offDesk';
 
 const PILL: Record<PillState, { text: string; color: (c: ThemeColors) => string }> = {
   online: { text: 'Ligado', color: (c) => c.green },
   offline: { text: 'Sem resposta', color: (c) => c.secondary },
   outdated: { text: 'Desatualizado', color: (c) => c.orange },
   checking: { text: 'Conectando…', color: (c) => c.tertiary },
+  desk: { text: 'Na mesa', color: (c) => c.green },
+  partDesk: { text: 'Parte da mesa', color: (c) => c.orange },
+  offDesk: { text: 'Fora da mesa', color: (c) => c.secondary },
 };
 
 /** Ponto colorido + estado do computador. */
