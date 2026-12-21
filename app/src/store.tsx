@@ -65,6 +65,10 @@ interface Store {
   shutdownComputer: (agentLocalId: string) => Promise<{ ok: boolean; message: string }>;
   pairComputer: (info: PairingInfo) => Promise<PairResult>;
   /** Tira só o pareamento deste celular. O cadastro continua no PC. */
+  /** Mesa: manda todos os monitores do cadastro que têm entrada para `computerId` para esse computador (códigos explícitos). */
+  switchDesk: (agentLocalId: string, computerId: string) => Promise<{ ok: boolean; message: string | null }>;
+  /** Um monitor só para `computerId`. */
+  switchMonitor: (agentLocalId: string, monitorId: string, computerId: string) => Promise<{ ok: boolean; message: string | null }>;
   forgetAgent: (agentLocalId: string) => void;
   resetAll: () => void;
 }
@@ -689,6 +693,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [callAgent],
   );
 
+  /** Troca as entradas pedidas, uma por vez, e relê o estado. Nunca lê-e-alterna: cada monitor recebe o código do destino. */
+  const sendInputs = useCallback(
+    async (agentLocalId: string, monitorIds: string[] | null, computerId: string): Promise<{ ok: boolean; message: string | null }> => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      const setup = runtimeRef.current[agentLocalId]?.setup;
+      if (!c || !setup) return { ok: false, message: 'Computador não encontrado.' };
+      const targets = setup.monitors.filter((m) => m.inputs[computerId] != null && (monitorIds === null || monitorIds.includes(m.id)));
+      if (targets.length === 0) return { ok: false, message: 'Nenhum monitor tem entrada para esse computador.' };
+      // Entrada que leva a outro computador: o PC volta a desligar a tela se um modo a tinha desligado.
+      const restoreDisplay = computerId !== c.agentId;
+      const errors: string[] = [];
+      for (const m of targets) {
+        try {
+          const r = await callAgent(c, (x) => agent.monitorInput(x, m.id, m.inputs[computerId]!, restoreDisplay));
+          if (!r.ok) errors.push(`${m.model}: ${r.error ?? 'não trocou'}`);
+        } catch (e) {
+          errors.push(e instanceof AgentError && e.status === 404 ? `${m.model}: não está conectado ao PC` : (e as Error).message);
+        }
+      }
+      await readStatus(agentLocalId);
+      return errors.length === 0 ? { ok: true, message: null } : { ok: false, message: errors.join('\n') };
+    },
+    [callAgent, readStatus],
+  );
+
+  const switchDesk = useCallback<Store['switchDesk']>((id, computerId) => sendInputs(id, null, computerId), [sendInputs]);
+  const switchMonitor = useCallback<Store['switchMonitor']>((id, monitorId, computerId) => sendInputs(id, [monitorId], computerId), [sendInputs]);
+
   const listAudio = useCallback(
     (agentLocalId: string) => {
       const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
@@ -747,12 +779,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       restartComputer,
       shutdownComputer,
       pairComputer,
+      switchDesk,
+      switchMonitor,
       forgetAgent,
       resetAll,
     }),
     [
       ready, views, refreshing, refresh, applying, lastResult, noAnswer, applyMode, editSetup, loadHistory, audioPrompt,
-      dismissAudioPrompt, listAudio, chooseAudio, restartComputer, shutdownComputer, pairComputer, forgetAgent, resetAll,
+      dismissAudioPrompt, listAudio, chooseAudio, restartComputer, shutdownComputer, pairComputer, switchDesk, switchMonitor, forgetAgent, resetAll,
     ],
   );
 

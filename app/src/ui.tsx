@@ -590,6 +590,9 @@ export function ButtonRow({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  segTrack: { flexDirection: 'row', borderRadius: 9, padding: 2 },
+  segThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: 7, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   screenContent: { paddingHorizontal: 16, paddingTop: 8 },
   group: { marginBottom: 24 },
   disclosureValue: { marginLeft: 8, maxWidth: '55%', flexShrink: 1 },
@@ -631,3 +634,89 @@ const styles = StyleSheet.create({
   buttonRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
   empty: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 48, paddingBottom: 24 },
 });
+
+export interface Segment {
+  key: string;
+  label: string;
+}
+
+/**
+ * Controle segmentado do iOS: trilho cinza, indicador claro que desliza por mola até o segmento escolhido (com
+ * "Reduzir movimento", só aparece no lugar). `selected` null = nenhum escolhido; `busy` = spinner naquele segmento.
+ */
+export function SegmentedControl({
+  segments,
+  selected,
+  busy,
+  disabled,
+  onSelect,
+  compact,
+}: {
+  segments: Segment[];
+  selected: string | null;
+  busy?: string | null;
+  disabled?: boolean;
+  onSelect: (key: string) => void;
+  compact?: boolean;
+}) {
+  const t = useTheme();
+  const reduce = useReduceMotion();
+  const [width, setWidth] = useState(0);
+  const index = segments.findIndex((s) => s.key === selected);
+  const segWidth = segments.length > 0 ? Math.max(0, (width - 4) / segments.length) : 0;
+  const x = useRef(new Animated.Value(0)).current;
+  const shown = useRef(new Animated.Value(index >= 0 ? 1 : 0)).current;
+  const placed = useRef(false);
+
+  useEffect(() => {
+    if (index < 0 || segWidth === 0) {
+      Animated.timing(shown, { toValue: 0, duration: 150, useNativeDriver: true }).start();
+      return;
+    }
+    const to = index * segWidth;
+    if (reduce || !placed.current) x.setValue(to);
+    else Animated.spring(x, { toValue: to, damping: 26, stiffness: 300, mass: 1, useNativeDriver: true }).start();
+    placed.current = true;
+    Animated.timing(shown, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+  }, [index, segWidth, reduce, x, shown]);
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.segTrack, { backgroundColor: t.colors.fill, opacity: disabled ? 0.4 : 1, minHeight: compact ? 36 : 44 }]}
+    >
+      {segWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.segThumb,
+            { width: segWidth, backgroundColor: t.dark ? '#636366' : '#FFFFFF', opacity: shown, transform: [{ translateX: x }] },
+          ]}
+        />
+      )}
+      {segments.map((s) => {
+        const on = s.key === selected;
+        return (
+          <Pressable
+            key={s.key}
+            accessibilityRole="tab"
+            accessibilityLabel={s.label}
+            accessibilityState={{ selected: on, disabled: !!disabled, busy: busy === s.key }}
+            disabled={disabled || !!busy}
+            onPress={() => onSelect(s.key)}
+            style={({ pressed }) => [styles.segItem, { opacity: pressed && !on ? 0.6 : 1 }]}
+          >
+            {busy === s.key ? (
+              <ActivityIndicator size="small" color={t.colors.secondary} />
+            ) : (
+              <Text numberOfLines={1} style={[compact ? t.type.footnote : t.type.callout, { color: t.colors.label, fontWeight: on ? '600' : '500' }]}>
+                {s.label}
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

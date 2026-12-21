@@ -1,4 +1,4 @@
-import type { Mode, NamedRef, Setup, StepResult } from './types';
+import type { Mode, NamedRef, Setup, SetupMonitor, StepResult } from './types';
 
 /** Nome curto da saída de áudio: "LG TV SSCR2 (NVIDIA High Definition Audio)" -> "LG TV SSCR2". */
 export function audioShort(name: string): string {
@@ -116,4 +116,31 @@ export function modeWarnings(mode: Mode, setup: Setup, selfId: string, connected
     }
   }
   return warnings;
+}
+
+/**
+ * O modo é só uma posição da mesa: sem telas, som nem Steam, e manda todos os monitores que cita para o mesmo
+ * computador, citando todos os que têm entrada para ele. Esses modos saem da grade de Telas (a Mesa faz o mesmo).
+ */
+export function isDeskPosition(mode: Mode, setup: Setup): boolean {
+  if (mode.screens !== null || (mode.audio !== null && mode.audio.length > 0) || mode.steam !== null) return false;
+  const targets = Object.values(mode.desk);
+  if (targets.length === 0 || targets.some((to) => to !== targets[0])) return false;
+  const to = targets[0];
+  return setup.monitors.filter((m) => m.inputs[to] != null).every((m) => mode.desk[m.id] === to);
+}
+
+/** Computador que o monitor mostra agora, pela entrada lida no PC (byte baixo). null = sem leitura; undefined = entrada sem dono. */
+export function monitorOwner(monitor: SetupMonitor, currentInput: number | null): string | null | undefined {
+  if (currentInput === null) return null;
+  const low = currentInput & 0xff;
+  return Object.keys(monitor.inputs).find((id) => monitor.inputs[id] === low);
+}
+
+/** Nome curto do modelo: "DELL AW2518HF" -> "AW2518HF". */
+export function shortModel(model: string): string {
+  const parts = model.trim().split(/\s+/);
+  return parts.length > 1 && /^(dell|lg|samsung|asus|aoc|benq|acer|hp|msi|lenovo|philips|viewsonic|gigabyte)$/i.test(parts[0])
+    ? parts.slice(1).join(' ')
+    : model.trim();
 }
