@@ -14,7 +14,7 @@
 | O celular não fala DDC; ele pede a um **agente** em cada computador | DDC/CI só existe no cabo de vídeo entre computador e monitor. |
 | O **PC guarda o cadastro** (`setup.json`: computadores, códigos de entrada de cada monitor e modos) e aplica **códigos explícitos** | Ler a entrada atual não é confiável em todos os monitores. E as teclas de atalho, o comando e a caixa da sala (fases 2 a 4) precisam dos modos sem o celular ([spec de 2026-12-20](superpowers/specs/2026-12-20-modos-gatilhos-e-ligar-pc-design.md)). |
 | **Agente do PC é o executor principal** | Testado: ele troca o AW2518HF nos dois sentidos, mesmo com a DP fora da tela. |
-| Para cada monitor, o app tenta os agentes que enxergam aquele monitor, na ordem de prioridade cadastrada, e para no primeiro que responder OK | Cobre o caso de um monitor que só obedece pela entrada ativa (aí o agente da outra máquina assume). |
+| Quem aplica o modo é o **agente do PC**: o app só pede o modo (`POST /modes/{chave}/apply`), e o PC manda a cada monitor o código explícito do cadastro | O mesmo caminho serve às teclas, ao comando e à caixa da sala (fases 2 a 4). Sem o agente do Mac (fora do escopo por ora), só o PC troca entradas, e os modos do Mac ("Trabalho") precisam do PC ligado. |
 | Agente do PC roda **na sessão do usuário** (inicia no logon), não como serviço do Windows | A API Dxva2 precisa dos monitores da área de trabalho; um serviço na sessão 0 não os enxerga. |
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante + produto + UID da porta, ex.: `GSM-C0C8-UID4352`) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. O UID não muda quando a tela é desligada no Windows (o `\\.\DISPLAYn` muda). |
 | **Modos** (monitores da mesa, telas do PC, som e Steam) ficam no cadastro do PC, que os aplica num pedido só com `POST /modes/{id}/apply` (até a v0.4, ficavam no app e usavam `POST /mode`) | Telas e som não são DDC: são a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV LG, que não tem DDC. |
@@ -25,7 +25,7 @@
 | O **link do Expo Go usa `<hostname>.local`**, não o IP | O Expo Go reabre o app mesmo depois de o IP mudar; o iPhone resolveu `.local` (Safari e Expo Go, 2026-12-15). |
 | Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Em 2026-12-15 o roteador trocou o IP do PC (.27 → .4) e tudo parou até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS e leva ~12 s no pior caso. |
 | O PC roda um **launcher de bandeja** (agente + QR + servidor do Expo) que inicia com o Windows | Instalação sem configuração: abrir uma vez e escanear. |
-| Ao parear o primeiro computador, o app cria sozinho o **"outro computador"** como destino sem launcher (PC → Mac, Mac → PC) | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
+| Na primeira conexão com um PC sem cadastro (migração), o **PC acrescenta sozinho o "Mac"** como destino sem launcher, se o celular não tinha outro computador | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
 | App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac mini M4 pode compilar um build standalone depois. |
 
 ## Pareamento (QR code)
@@ -44,10 +44,11 @@ A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com o
 O link do Expo Go usa `<hostname>.local` (mDNS), não o IP. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (pedir o manifesto como `desktop-j3m8925.local:8081` devolve o bundle em `http://desktop-j3m8925.local:8081/...`), então o Expo Go guarda o projeto pelo nome e reabre o app mesmo depois de o IP mudar. Confirmado no iPhone em 2026-12-15 (docs/descobertas.md). `"expoUseHostname": false` no `agent.json` volta ao IP, para redes em que mDNS não funcione. O parâmetro `url` (endereço do agente) continua com o IP; o app usa `.local` só na busca.
 
 O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
-1. testa `GET /monitors` com o token (se falhar, não salva nada);
+1. testa `GET /audio` com o token (uma rota v1 rápida; se falhar, não salva nada);
 2. reaproveita o computador com o mesmo `id` de agente ou a mesma URL (parear de novo só atualiza endereço e token);
-3. cria o "outro computador" se ainda não houver destino sem agente;
-4. busca os monitores e sugere a entrada de cada computador (a entrada atual para quem enxerga o monitor; HDMI para Mac e DP para Windows nos demais).
+3. carrega o PC: `GET /health`, o cadastro (`GET /setup`; se o PC ainda não tem cadastro, a migração única com `POST /setup/import`, em que o PC acrescenta o "Mac" se o celular não tinha outro computador) e o estado (`GET /status`).
+
+O app não descobre monitores nem sugere códigos: em `GET /setup`, o PC acrescenta ao cadastro os monitores com DDC que vê e sugere a entrada de cada computador (a entrada atual para ele mesmo, HDMI para o Mac e DP para o Windows).
 
 ### Endereço do agente muda (DHCP)
 
@@ -56,8 +57,8 @@ O app guarda `agentUrl` (IP), `agentId` e `hostname` de cada computador. Antes d
 2. se nada respondeu: todos os IPs da mesma /24 do IP antigo, na porta do agente, do mais perto ao mais longe do IP antigo, 32 por vez, 1,5 s cada; para no primeiro com o mesmo `id`.
 
 Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) e segue. Se achou por `.local`, grava o IP que o agente informa em `/health` (`address`), quando ele também responde: assim a próxima busca ainda tem uma sub-rede para varrer. O token só é enviado depois que o `id` bateu (`/health` é público).
-- Leitura de estado (`refreshLive`): a busca roda em segundo plano; a tela mostra "Procurando na rede…" no computador e relê tudo quando ele for achado, sem segurar os outros computadores.
-- Troca: espera a busca e manda o comando para o endereço novo.
+- Leituras (`loadAgent` e `readStatus` em `store.tsx`: `/health`, cadastro e estado; e o histórico): a busca roda em segundo plano; o computador aparece como "procurando…" e é relido inteiro quando for achado, sem segurar os outros computadores.
+- Aplicar um modo e gravar o cadastro: esperam a busca e mandam o pedido para o endereço novo.
 - Busca sem sucesso: espera 60 s antes de varrer de novo o mesmo computador. Voltar ao app (AppState `active`) relê os agentes.
 - **Expo Go**: o próprio app (JavaScript) vem do servidor do Expo pelo endereço do QR. Com o link por `<hostname>.local` (padrão), o Expo Go reabre o app depois de uma troca de IP. Quem pareou com um QR antigo (por IP) precisa escanear o QR novo **uma vez**. Com `expoUseHostname: false`, um Expo Go fechado tenta o IP antigo e pede novo QR.
 - O launcher detecta a troca de IP (`NetworkChange.NetworkAddressChanged`): atualiza a dica do ícone (`SwitchMonitor — PC · <ip>`), registra no `agent.log` e avisa num balão. A janela de pareamento já refaz o QR code a cada segundo. O agente escuta em todas as interfaces (`0.0.0.0`), então continua no ar sem reiniciar.
@@ -71,7 +72,7 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
 | `GET /health` | O da v1, mais `mac` (MAC da placa da rede de casa, a mesma do `address`, para o Wake-on-LAN) e `api: 2`. |
 | `GET /setup` | Com cadastro: acrescenta os monitores com DDC que o PC vê, atualiza modelo e entradas aceitas dos que já estavam e completa os códigos de entrada que faltam (só grava se algo mudou); devolve `{ "initialized": true, "setup": <Setup> }`. Sem cadastro: `{ "initialized": false, "setup": <prévia> }`, o que a importação de um celular vazio criaria (este PC, o Mac e os modos "Tudo no …"), sem gravar nada. |
 | `PUT /setup` | Corpo: o `Setup` inteiro, com a `revision` que o app leu. Grava com a revisão seguinte e devolve `{ "initialized": true, "setup" }`. Cadastro inválido: `400 { "error" }`. Revisão diferente da do PC: `409 { "error": "O cadastro mudou no PC. Recarregue e tente de novo.", "setup": <o do PC> }`, com `setup: null` se o PC ficou sem cadastro. |
-| `POST /setup/import` | Migração do cadastro do app antigo (corpo abaixo). Se o PC já tem cadastro: `409 { "error": "O PC já tem cadastro.", "setup" }`. Senão guarda o corpo em `importado-do-celular.json`, monta o cadastro, grava e devolve `{ "initialized": true, "setup" }`. |
+| `POST /setup/import` | Migração do cadastro do app antigo (corpo abaixo). Se o PC já tem cadastro: `409 { "error": "O PC já tem cadastro.", "setup" }`. Senão guarda o corpo em `importado-do-celular.json`, monta o cadastro, grava e devolve `{ "initialized": true, "setup" }`. Se o cadastro montado não passa nas regras do `PUT`: `400 { "error" }`, sem gravar o cadastro (o corpo fica em `importado-do-celular.json`). |
 | `GET /modes` | Lista curta para o comando, a caixa e os Atalhos: `[{ "id", "name", "computerId", "computerName", "active" }]`. Sem cadastro: `[]`. |
 | `GET /status` | `{ "locked", "activeModes", "displays", "displaysError", "audio", "monitors" }` (abaixo). |
 | `POST /modes/{chave}/apply?origin=<origem>` | Aplica o modo e responde no fim, com um `ModeRunResult`. Sem cadastro: `409 { "error": "O PC ainda não tem cadastro: abra o app SwitchMonitor no celular uma vez." }`. Modo que não existe: `404 { "error": "Modo \"<chave>\" não existe." }`. |
@@ -160,8 +161,9 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 
 ### Como o PC aplica um modo
 
-- Um pedido de cada vez: os que chegam no meio esperam a vez, em ordem, e os passos não se misturam. Aplicar o mesmo modo duas vezes não estraga nada.
-- A resposta vem no fim: alguns segundos, uns 25 s no pior caso. Se o celular desistir no meio (bloqueou, app em segundo plano), o PC termina o modo inteiro mesmo assim e o grava no histórico.
+- Um pedido de modo de cada vez: os que chegam no meio esperam a vez, em ordem, e os passos não se misturam. Aplicar o mesmo modo duas vezes não estraga nada. A fila é só de `POST /modes/{chave}/apply`: as rotas v1 que mexem em telas, entradas e som (`POST /switch`, `POST /monitors/{id}/input` e `POST /mode`) não passam por ela.
+- A resposta vem no fim: alguns segundos; no pior caso, uns 40 s (dois monitores lentos para responder DDC, uns 12 s cada, duas rodadas de `SetDisplayConfig` e até 8 s de espera pelo som), mais a espera na fila. Se o celular desistir no meio (bloqueou, app em segundo plano, ou passaram os 60 s que o app espera), o PC termina o modo inteiro mesmo assim e o grava no histórico. O app então procura o resultado em `GET /history`: a aplicação mais recente do mesmo modo, terminada a partir de 30 s antes do toque. Sem ela, mostra um aviso neutro (não uma falha) e procura de novo uma vez, depois de reler o estado.
+- Se o PC responde com erro (400, 401, 404, 409, 500), o app mostra a falha com a mensagem e relê o PC inteiro (cadastro e estado).
 - Ordem: liga as telas que o modo usa (e as dos monitores que vão trocar de entrada), troca as entradas, desliga as telas que sobram, muda o som e, por último, o Steam. No som, espera até 8 s por uma saída mais preferida que ainda está desconectada, como a HDMI de uma tela que acabou de ligar.
 - Cada monitor recebe o código explícito do cadastro; o PC nunca lê a entrada atual para alternar.
 - O PC nunca aplica um modo sozinho, nem ao iniciar: só um pedido aplica.
@@ -187,7 +189,7 @@ Na primeira conexão com um PC sem cadastro, o app manda o que guardava até a v
 }
 ```
 - `selfLocalId`: o id que o celular dava a este PC (`""` se o celular não tem cadastro); ele vira o id do agente. Se o celular não tem outro computador, o PC acrescenta o "Mac".
-- Os modos antigos (telas e som) entram com o mesmo computador. Os monitores que o PC vê entram com os códigos sugeridos. Cada computador com código em algum monitor ganha um modo "Tudo no <nome>", que manda esses monitores para ele (o que os botões grandes do app faziam).
+- Os modos antigos (telas e som) entram com o mesmo computador. Os monitores que o PC vê entram com os códigos sugeridos. Cada computador com código em algum monitor ganha um modo `Tudo no <nome>`, que manda esses monitores para ele (o que os botões grandes do app faziam).
 - Duas importações (o app reabriu antes da resposta, ou dois celulares): a segunda recebe 409 e o app relê `GET /setup`.
 
 ### Arquivos do agente

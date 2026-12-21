@@ -24,7 +24,7 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 
 O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{key}/apply`), e o estado vem de `GET /status`.
 
-**Migração automática:** na primeira conexão com um agente v0.5.0 que ainda não tem cadastro, o app envia o que o celular tinha (computadores, monitores e modos, sem URL nem token). O agente cria o cadastro e um modo "Tudo no <nome>" para cada computador. Se dois celulares (ou duas aberturas do app) tentarem migrar, o segundo recebe 409 e o app apenas relê o cadastro do PC.
+**Migração automática:** na primeira conexão com um agente v0.5.0 que ainda não tem cadastro, o app envia o que o celular tinha (computadores, monitores e modos, sem URL nem token). O agente cria o cadastro e um modo `Tudo no <nome>` para cada computador. Se dois celulares (ou duas aberturas do app) tentarem migrar, o segundo recebe 409 e o app apenas relê o cadastro do PC.
 
 **Cópia de segurança:** o agente guarda o que o celular mandou em `importado-do-celular.json`, ao lado do `agent.json` (`%USERPROFILE%\.switchmonitor\`). Ele não é lido de novo; serve só para recuperar algo se a migração sair diferente do esperado.
 
@@ -41,7 +41,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | Arquivo | Papel |
 |---|---|
 | `App.tsx` | Abas, scanner e deep link de pareamento |
-| `src/store.tsx` | Estado, persistência, pareamento, descoberta de monitores, troca e histórico |
+| `src/store.tsx` | Estado, persistência, pareamento, cadastro do PC, migração, aplicação de modos e histórico |
 | `src/pairing.ts` | Lê os links de pareamento (`switchmonitor://pair?...`, `exp://.../--/pair?...`) |
 | `src/components/QrScanner.tsx` | Câmera (expo-camera) que lê o QR code do launcher |
 | `src/api.ts` | Cliente HTTP do agente (token no header `X-Switch-Token`) |
@@ -52,6 +52,8 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 ## Lógica da troca
 
 Quem aplica o modo é o agente do PC: ele liga as telas necessárias, envia a cada monitor o código de entrada explícito do cadastro (nunca lê a entrada atual para alternar), ajusta o som e abre ou fecha o Steam, e devolve o resultado de cada passo. Cada aplicação vai para Configurações → Histórico.
+
+Se a resposta não chega (60 s sem resposta, iPhone bloqueado ou app em segundo plano no meio do pedido), o PC termina o modo mesmo assim. O app então procura o resultado no histórico do PC (`GET /history`) e o mostra como se tivesse vindo na resposta; sem ele, mostra um aviso neutro, não uma falha. Se o PC responde com erro (modo que não existe mais, token trocado…), aparece a falha com a mensagem.
 
 ## Build standalone (sem Expo Go)
 
