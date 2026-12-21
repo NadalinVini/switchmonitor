@@ -72,3 +72,7 @@ Se a resposta não chega (60 s sem resposta, iPhone bloqueado ou app em segundo 
 ## Build standalone (sem Expo Go)
 
 Exige o Mac mini M4 com Xcode (`npx expo run:ios --device`) ou EAS Build com conta Apple Developer. Com Apple ID gratuito, o app instalado expira em 7 dias.
+
+## v0.7.1
+
+Início: o botão "Tentar de novo" saiu; para atualizar, puxe a tela para baixo. Configurações: as abas viraram ícones (o nome da aba aberta aparece abaixo). "Ligar o PC": barra de progresso com a estimativa do último boot medido (guardado neste celular) mais 20 s, ou 120 s sem medição.
