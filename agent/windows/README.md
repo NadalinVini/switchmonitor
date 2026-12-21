@@ -32,6 +32,19 @@ Visual: tema escuro monocromático desenhado à mão (`Theme.cs`, `Controls.cs`,
 
 Logs: `%USERPROFILE%\.switchmonitor\agent.log` (agente) e `expo.log` (servidor do Expo). A config fica fora de `%APPDATA%` de propósito (ver CLAUDE.md). Para usar outro arquivo de config, defina `SWITCHMONITOR_CONFIG`.
 
+### Cadastro e histórico (v0.5.0)
+
+Desde a v0.5.0 o agente guarda o cadastro e aplica os modos (API v2 em [docs/arquitetura.md](../../docs/arquitetura.md)). Os arquivos ficam na mesma pasta do `agent.json`:
+
+| Arquivo | O que guarda |
+|---|---|
+| `setup.json` | O cadastro: computadores, monitores (com os códigos de entrada) e modos, com a revisão. |
+| `setup.json.bak` | A cópia anterior. Se o `setup.json` estiver ilegível ao iniciar, o agente sobe com ela e guarda o arquivo ruim como `setup.json.bad-<data>`. |
+| `history.json` | As 50 aplicações de modo mais recentes. |
+| `importado-do-celular.json` | O que o celular mandou na migração do cadastro antigo, do jeito que veio. |
+
+Apagar o `setup.json` volta o PC para "sem cadastro" (nesse caso o `.bak` não é usado).
+
 ### Modos de linha de comando
 
 | Argumento | O que faz |
@@ -62,6 +75,14 @@ New-NetFirewallRule -DisplayName "SwitchMonitor Agent" -Direction Inbound -Proto
 ```
 
 O agente precisa rodar **na sessão do usuário** (não como serviço), porque a API de monitores só enxerga a área de trabalho logada. Por isso o início automático é pelo `Run` do usuário.
+
+## Testes
+
+Testes de unidade (xUnit) da lógica que decide: cadastro, migração, ordem dos passos, escolha do som, modo ativo e o executor de modos, com o hardware simulado.
+
+```powershell
+dotnet test agent/tests/SwitchMonitor.Agent.Tests
+```
 
 ## Testar sem o app
 

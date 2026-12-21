@@ -29,14 +29,7 @@ public sealed class InputSwitcher(MonitorService monitors, DisplayService displa
         var on = await displays.ApplyAsync([.. before, monitorId], primary, ct);
         if (!on.Ok) return new SwitchResult(monitorId, input, false, 0, null, $"Não consegui ligar a tela para trocar a entrada: {on.Error}");
 
-        // Logo depois de ligar, o monitor demora alguns segundos para aparecer no Dxva2 e responder DDC.
-        var deadline = DateTime.UtcNow + DdcWait;
-        while (true)
-        {
-            result = await monitors.SetInputAsync(monitorId, input, ct);
-            if (result is { Ok: true } || DateTime.UtcNow >= deadline) break;
-            await Task.Delay(1000, ct);
-        }
+        result = await SetInputWhenReadyAsync(monitorId, input, ct);
 
         if (restoreDisplay && before.Count > 0)
         {
@@ -44,5 +37,21 @@ public sealed class InputSwitcher(MonitorService monitors, DisplayService displa
             if (!off.Ok) log.LogWarning("Monitor {Id}: não consegui desligar a tela de novo: {Error}", monitorId, off.Error);
         }
         return result ?? new SwitchResult(monitorId, input, false, 0, null, "A tela ligou, mas não respondeu DDC a tempo.");
+    }
+
+    /// <summary>
+    /// Tenta a troca a cada 1 s até dar certo ou passar <see cref="DdcWait"/>: logo depois de ligar, o monitor demora
+    /// alguns segundos para aparecer no Dxva2 e responder DDC. Devolve o último resultado; null = o monitor nunca apareceu.
+    /// </summary>
+    public async Task<SwitchResult?> SetInputWhenReadyAsync(string monitorId, int input, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + DdcWait;
+        SwitchResult? last = null;
+        while (true)
+        {
+            last = await monitors.SetInputAsync(monitorId, input, ct) ?? last;
+            if (last is { Ok: true } || DateTime.UtcNow >= deadline) return last;
+            await Task.Delay(1000, ct);
+        }
     }
 }
