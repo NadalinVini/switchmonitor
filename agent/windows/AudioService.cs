@@ -96,7 +96,7 @@ public sealed class AudioService(ILogger<AudioService> log)
         return new AudioApplyResult(true, null, device.Id, device.Name);
     }
 
-    private static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+    internal static bool SameName(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static string? DefaultId(Com.IMMDeviceEnumerator e)
     {
