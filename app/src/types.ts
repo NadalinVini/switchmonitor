@@ -223,6 +223,8 @@ export interface AgentStatus {
   monitors: AgentMonitor[];
   /** Estado do registro de cada tecla de atalho (agente 0.6.0 em diante). */
   hotkeys?: { modeId: string; hotkey: string; registered: boolean; error: string | null }[];
+  /** Última entrada que o PC mandou a cada monitor, com sucesso (agente 0.8.0 em diante). `at` em ISO 8601. */
+  desk?: { monitorId: string; input: number; at: string }[];
 }
 
 /** Corpo de POST /setup/import: o cadastro do app antigo, sem endereços nem tokens. */
