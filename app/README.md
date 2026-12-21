@@ -8,17 +8,20 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 2. No PC, abra o launcher (`agent/windows`, ver [README](../agent/windows/README.md)). Ele sobe o agente e o servidor do Expo e mostra a janela **Parear celular**.
 3. Aponte a **câmera do iPhone** para o QR code. O Expo Go abre o app e já pareia o PC. O cadastro (computadores, monitores e modos) vem do PC (`GET /setup`, com a migração única descrita abaixo). Destinos macOS entram em **Computadores** com **+ Mac**. O iPhone e o PC precisam estar no mesmo Wi-Fi.
 4. Na primeira vez, o iOS pergunta sobre **acesso à rede local**: permita.
-5. Aba **Início** → toque no modo que quer aplicar. Na primeira conexão com o agente v0.5.0, o app migra sozinho para o PC o que o celular tinha (veja "Onde fica o cadastro").
+5. Aba **Telas** → toque no modo que quer aplicar. Na primeira conexão com o agente v0.5.0, o app migra sozinho para o PC o que o celular tinha (veja "Onde fica o cadastro").
 
-Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba **Computadores** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
+Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **Ajustes → Computadores e pareamento** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
-## Abas
+## Abas (v0.8.0)
+
+Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilhadas com "voltar"), cores que acompanham o claro e o escuro do iPhone, toque com mola e vibração (expo-haptics).
 
 | Aba | O que tem |
 |---|---|
-| Início | os modos de cada computador, com o modo aceso agora; um toque aplica o modo inteiro (telas, entradas, som e Steam) |
-| Computadores | escanear QR code, computadores pareados (status, renomear, remover) e destinos sem launcher (+ Mac / + Windows) |
-| Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar, com a tecla de atalho que o PC registra), **Energia**, **Atalhos** (endereço, MAC, URLs dos modos e o token, oculto até "Mostrar o token", para os Atalhos do iPhone e a caixa da sala), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
+| Telas | estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
+| Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores e pareamento** (QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
+
+Nas notas de versão abaixo, "Configurações → X" corresponde hoje a **Ajustes → X**.
 
 **Desligar o PC (v0.5.0 do app):** o botão "Desligar o PC" (com confirmação) fica ao lado dos modos do PC, e Configurações → "Ao desligar o PC" liga/desliga a regra que passa a mesa para o Mac e define a tecla de desligar. O pedido espera até 90 s; sem resposta, o app diz que o pedido foi enviado. Como ligar o PC: [docs/ligar-o-pc.md](../docs/ligar-o-pc.md).
 
@@ -48,7 +51,9 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 
 | Arquivo | Papel |
 |---|---|
-| `App.tsx` | Abas, scanner e deep link de pareamento |
+| `App.tsx` | Carregamento, deep link de pareamento, scanner e aviso no topo |
+| `src/navigation.tsx` | Abas (Telas, Ajustes) e pilhas nativas |
+| `src/theme.ts`, `src/ui.tsx`, `src/feedback.ts` | Tema claro/escuro, componentes no padrão do iPhone, vibração e "Reduzir movimento" |
 | `src/store.tsx` | Estado, persistência, pareamento, cadastro do PC, migração, aplicação de modos e histórico |
 | `src/pairing.ts` | Lê os links de pareamento (`switchmonitor://pair?...`, `exp://.../--/pair?...`) |
 | `src/components/QrScanner.tsx` | Câmera (expo-camera) que lê o QR code do launcher |
