@@ -41,15 +41,18 @@ public static partial class ModeKeys
         }
     }
 
-    /// <summary>Acha o modo pelo id, pelo nome ou pelo slug da chave; null se nada bater.</summary>
+    /// <summary>
+    /// Acha o modo pelo id, pelo nome ou pelo slug da chave; null se nada bater. Chave sem letras nem números
+    /// (ex.: "!!!") não usa o slug: ele cairia no "modo" de reserva e acharia o modo com esse id.
+    /// </summary>
     public static Mode? Find(Setup setup, string key)
     {
         key = key.Trim();
         var normalized = Normalize(key);
-        var slug = Slug(key);
+        var slug = Alnum().IsMatch(normalized) ? Slug(key) : null;
         return setup.Modes.FirstOrDefault(m => string.Equals(m.Id, key, StringComparison.OrdinalIgnoreCase))
             ?? setup.Modes.FirstOrDefault(m => Normalize(m.Name) == normalized)
-            ?? setup.Modes.FirstOrDefault(m => m.Id == slug);
+            ?? (slug is null ? null : setup.Modes.FirstOrDefault(m => m.Id == slug));
     }
 
     // Com InvariantGlobalization (como no agente) o FormD não decompõe letras acentuadas: esta tabela cobre o Latim-1.
@@ -58,6 +61,9 @@ public static partial class ModeKeys
 
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NotAlnum();
+
+    [GeneratedRegex("[a-z0-9]")]
+    private static partial Regex Alnum();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

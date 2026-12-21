@@ -39,4 +39,19 @@ public class ModeKeysTests
 
     [Fact]
     public void Find_UnknownIsNull() => Assert.Null(ModeKeys.Find(Fixtures.UserSetup(), "cinema"));
+
+    /// <summary>Um modo só, com o id "modo": o que o slug dá a um nome sem letras nem números.</summary>
+    static Setup OnlyModo(string name) => Fixtures.UserSetup() with { Modes = [Fixtures.TudoNoPc with { Id = "modo", Name = name }] };
+
+    [Fact]
+    public void Find_KeyWithoutLettersOrDigits_DoesNotFallBackToModo() => Assert.Null(ModeKeys.Find(OnlyModo("🎮"), "!!!"));
+
+    [Theory]
+    [InlineData("🎮")]
+    [InlineData("!!!")]
+    public void Find_KeyWithoutLettersOrDigits_StillMatchesTheName(string name) =>
+        Assert.Equal("modo", ModeKeys.Find(OnlyModo(name), name)?.Id);
+
+    [Fact]
+    public void Find_KeyModo_StillMatchesTheId() => Assert.Equal("modo", ModeKeys.Find(OnlyModo("🎮"), "modo")?.Id);
 }
