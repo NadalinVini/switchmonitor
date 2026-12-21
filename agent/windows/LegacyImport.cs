@@ -69,7 +69,7 @@ public static class LegacyImport
             var primary = m.PrimaryId is not null && displays.Any(d => d.Id == m.PrimaryId) ? m.PrimaryId : null;
             var audio = m.Audio is not null && !string.IsNullOrWhiteSpace(m.Audio.Id) ? new List<NamedRef> { m.Audio } : null;
             modes.Add(new Mode(ModeKeys.NewId(name, modes.Select(x => x.Id)), name, computerId, [],
-                new ScreensSpec(displays, primary), audio, null));
+                new ScreensSpec(displays, primary), audio, null, null));
         }
 
         // "Tudo no X": um por computador, com todo monitor que tem código para ele.
@@ -79,7 +79,7 @@ public static class LegacyImport
                 .ToDictionary(mon => mon.Id, _ => c.Id);
             if (desk.Count == 0) continue;
             var name = UniqueName($"Tudo no {c.Name}", modes);
-            modes.Add(new Mode(ModeKeys.NewId(name, modes.Select(x => x.Id)), name, c.Id, desk, null, null, null));
+            modes.Add(new Mode(ModeKeys.NewId(name, modes.Select(x => x.Id)), name, c.Id, desk, null, null, null, null));
         }
 
         return new Setup(1, 0, computers, monitors, modes);

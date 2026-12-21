@@ -105,3 +105,35 @@ public class SetupRulesTests
         Assert.Same(setup, SetupRules.WithDiscoveredMonitors(setup, [tv, aw], Self));
     }
 }
+
+public class SetupRulesHotkeyTests
+{
+    const string Self = Fixtures.Pc;
+
+    static Mode NewMode(string name, string? hotkey) =>
+        new("", name, Self, new() { [Fixtures.Aw] = Self }, null, null, null, hotkey);
+
+    static SetupCheck Check(params Mode[] extra)
+    {
+        var s = Fixtures.UserSetup();
+        return SetupRules.Validate(s with { Modes = [.. s.Modes, .. extra] }, Self);
+    }
+
+    [Fact]
+    public void Validate_RejectsInvalidHotkey() =>
+        Assert.Equal("O modo \"X\": Ctrl+Alt sem Shift não pode: no teclado ABNT2 é o AltGr.", Check(NewMode("X", "Ctrl+Alt+Q")).Error);
+
+    [Fact]
+    public void Validate_RejectsSameHotkeyTwice() =>
+        Assert.Equal("O modo \"B\" usa a mesma tecla que \"A\".",
+            Check(NewMode("A", "ctrl+alt+shift+1"), NewMode("B", "Ctrl+Alt+Shift+1")).Error);
+
+    [Fact]
+    public void Validate_StoresHotkeyCanonical()
+    {
+        var r = Check(NewMode("X", " ctrl + alt + shift + 2 "), NewMode("Y", null));
+        Assert.Null(r.Error);
+        Assert.Equal("Ctrl+Alt+Shift+2", r.Setup!.Modes.Single(m => m.Name == "X").Hotkey);
+        Assert.Null(r.Setup!.Modes.Single(m => m.Name == "Y").Hotkey);
+    }
+}

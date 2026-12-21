@@ -86,11 +86,21 @@ public static partial class SetupRules
             if (desk.Count == 0 && screens == null && audio == null && m.Steam == null)
                 return Fail($"O modo \"{name}\" não muda nada: escolha monitores, telas, som ou Steam.");
 
+            string? hotkey = null;
+            if (!string.IsNullOrWhiteSpace(m.Hotkey))
+            {
+                if (!Hotkeys.TryParse(m.Hotkey, out var chord, out var hotkeyError))
+                    return Fail($"O modo \"{name}\": {hotkeyError}");
+                hotkey = Hotkeys.Format(chord);
+                var clash = modes.FirstOrDefault(x => x.Hotkey == hotkey);
+                if (clash != null) return Fail($"O modo \"{name}\" usa a mesma tecla que \"{clash.Name}\".");
+            }
+
             var used = modes.Select(x => x.Id).ToList();
             var id = m.Id != null && ValidId().IsMatch(m.Id) && !used.Contains(m.Id, StringComparer.OrdinalIgnoreCase)
                 ? m.Id
                 : ModeKeys.NewId(name, used);
-            modes.Add(new Mode(id, name, m.ComputerId, desk, screens, audio, m.Steam));
+            modes.Add(new Mode(id, name, m.ComputerId, desk, screens, audio, m.Steam, hotkey));
         }
 
         return new SetupCheck(new Setup(1, incoming.Revision, computers, monitors, modes), null);
