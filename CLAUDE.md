@@ -14,7 +14,7 @@ Leia antes de mexer:
 | PC | Windows 11, NVIDIA RTX 5070 Ti, IP por DHCP (hoje 192.168.1.4; era .27). O app reencontra o PC se o IP mudar (docs/arquitetura.md) |
 | Mac | Mac mini M4 (DDC pelo HDMI ainda não testado) |
 | Monitor 1 | Alienware AW2518HF: DP1 = 0x0F (PC), HDMI1 = 0x11 (Mac), HDMI2 = 0x12 |
-| Monitor 2 | Dell P2419H: DP = 0x0F (PC, pela DisplayPort; leitura do DDC testada, gravação ainda não), HDMI = 0x11 (Mac) |
+| Monitor 2 | Dell P2419H: DP = 0x0F (PC, pela DisplayPort), HDMI = 0x11 (Mac). O PC troca a entrada dele e traz de volta pela DP inativa (testado em 2026-12-21) |
 
 ## Estrutura
 
@@ -42,6 +42,6 @@ reports/, research_notes/   pesquisa inicial
 ## Regras do projeto
 
 - Nunca decida a lógica por "ler a entrada atual e alternar": envie códigos explícitos por monitor. Leitura de 0x60 em Dell volta em 2 bytes (0x0F0F); use o byte baixo.
-- Trocar a entrada de um monitor, ou aplicar um modo que desliga telas (`POST /mode`), tira a tela do usuário: só faça isso em teste com autorização dele.
-- O PC é o executor principal (comprovado: ele troca o AW2518HF para o Mac e traz de volta pela DP inativa). O Mac é executor secundário.
+- Trocar a entrada de um monitor, ou aplicar um modo (`POST /modes/{chave}/apply`, ou o antigo `POST /mode`), tira a tela do usuário: só faça isso em teste com autorização dele.
+- O PC é o executor principal (comprovado: ele troca o AW2518HF e o P2419H para o Mac e traz de volta pela DP inativa). O Mac é executor secundário.
 - Documentação e textos do app em português do Brasil.

@@ -12,7 +12,10 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 | O Windows "perde" o monitor quando ele mostra o HDMI? | **Não**: continua enumerado e respondendo DDC | 2026-12-13 |
 | O PC consegue trazer o AW2518HF de volta estando na DP inativa? | **Sim** (0x0F) | 2026-12-13 |
 | O AW2518HF volta sozinho para a DP (auto-select)? | Não em 10 s com o Mac ligado | 2026-12-13 |
-| P2419H responde DDC pela DP? | **Não testado**: cabo DP ainda não chegou | — |
+| P2419H responde DDC pela DP? | **Sim**: lê 0x0F e aceita 1/15/17 (VGA1, DP1, HDMI1) | 2026-12-21 |
+| O PC consegue mandar o P2419H para o Mac e trazer de volta pela DP inativa? | **Sim** (0x11 e depois 0x0F); voltou sozinho | 2026-12-21, confirmado visualmente |
+| O PC aplica um modo inteiro pedido pelo iPhone (telas, entradas, som)? | **Sim** (v0.5.0), de 2 a 7 s por modo | 2026-12-21 |
+| Quando um modo desliga a TV, o som volta para outra saída? | **Sim**: o Windows voltou sozinho para o headset G935 | 2026-12-21 |
 | O Mac mini M4 passa DDC pelo HDMI? | **Não testado** | — |
 | O Mac consegue puxar um monitor de volta estando no HDMI inativo? | **Não testado** | — |
 | O IP do PC muda sozinho? | **Sim**: o roteador trocou de 192.168.1.27 para 192.168.1.4 (DHCP) | 2026-12-15 |
@@ -126,6 +129,33 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 - Com o cabo DP do P2419H ligado, o agente leu o DDC dele pelo PC: entrada atual 0x0F (DP 1), entradas aceitas 1/15/17 (VGA1, DP1, HDMI1) e id `DV9T1Y2`.
 - **Não testado**: gravar (trocar) a entrada do P2419H. A ida e volta fica para o teste no hardware desta branch (fase 1).
 
+### 2026-12-21 — Fase 1 (v0.5.0): modos guardados e aplicados pelo PC, pedidos pelo iPhone (com autorização)
+- Montagem: launcher do branch da fase 1 (agente v0.5.0, API 2) com o `agent.json` de sempre. O Expo serviu o app 0.3.0 do branch ao Expo Go do iPhone.
+- Migração: na primeira conexão, o app mandou o cadastro antigo, e às 09:12:33 o PC gravou `setup.json` (revisão 1) e `importado-do-celular.json`, os dois sem token nem endereço. Vieram:
+  - os 4 modos do usuário ("Jogar na TV", "Trabalhando", "Debugger", "Mac + Windows"), mais "Tudo no PC" e "Tudo no Mac mini M4";
+  - os dois monitores, com PC = 0x0F e Mac = 0x11.
+- Nenhum modo veio com Steam, porque o app antigo não tinha essa opção. Só os dois "Tudo no…" trocam entradas.
+- Edição pelo iPhone: o usuário pôs mesa → Mac nos dois monitores do "Jogar na TV" (revisão 2).
+- Aplicações pelo iPhone, todas com origem "app" e resultado "ok". O tempo vai do primeiro passo no `agent.log` até o fim:
+
+| Hora | Modo | O que o PC fez | Tempo |
+|---|---|---|---|
+| 09:12:41 | Tudo no PC | 0x0F nos dois monitores (já estavam na DP) | ~3 s |
+| 09:15:00 | Mac + Windows | Deixou só o AW2518HF ligado no Windows | ~2 s |
+| 09:15:11 | Jogar na TV | Ligou a TV junto do AW2518HF, deixou só a TV e pôs o som na TV | ~4 s |
+| 09:15:37 | Jogar na TV, com mesa → Mac | Religou as telas da mesa, mandou 0x11 ao AW2518HF e ao P2419H e deixou só a TV | ~7 s |
+| 09:16:25 | Trabalhando | Ligou AW2518HF + P2419H, com o AW2518HF como principal, e desligou a TV | ~5 s |
+| 09:16:43 | Tudo no PC | 0x0F nos dois monitores, pela DP inativa | ~4 s |
+
+- **P2419H:** foi a primeira gravação da entrada dele por DDC.
+  - Foi para o Mac (0x11, 09:15:40) e voltou pela DP inativa (0x0F, 09:16:45).
+  - Voltou sozinho, confirmado visualmente pelo usuário. A leitura seguinte deu 0x0F.
+- Para trocar a entrada de um monitor que o modo deixa desligado no Windows, o agente religa as telas da mesa antes (09:15:37), troca as entradas e só depois deixa a TV sozinha (09:15:42). Os monitores podem mostrar o Windows por uns 2 s antes de ir para o Mac.
+- Som: "Jogar na TV" pôs a saída padrão na TV. Quando "Trabalhando" desligou a TV, o Windows voltou sozinho para o headset G935 (esse modo não mexe no som).
+- "Trabalhando" não troca entradas. Depois do "Jogar na TV" com mesa → Mac, a mesa só voltou ao PC com "Tudo no PC". Com mesa → PC no "Trabalhando", a volta seria num toque só.
+- O usuário não relatou nada diferente do esperado nas outras aplicações, e o `expo.log` não teve erros.
+- **Não testado:** Steam (nenhum modo tem), PC bloqueado (Win+L), TV em espera e iPhone bloqueado logo depois de tocar num modo.
+
 ## Próximos testes (em ordem)
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
@@ -133,6 +163,10 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 
 0. **Scanner do app** (Computadores → Escanear QR code) no mesmo QR, e uma troca ida e volta depois do pareamento novo.
 
-1. **Mac mini M4 pelo HDMI** com `m1ddc` (`brew install m1ddc`): `display list`, `get input`, depois `set input 15` no AW2518HF e, com ele mostrando o PC, `set input 17`. Não gravar no P2419H antes do teste de ida e volta pelo PC.
-2. **P2419H pelo PC**: o cabo DP chegou e a leitura do DDC funciona (2026-12-21). Falta o teste de ida e volta com gravação, como no AW2518HF, previsto no teste no hardware da fase 1.
+1. **Mac mini M4 pelo HDMI** com `m1ddc` (`brew install m1ddc`): `display list`, `get input`, depois `set input 15` no AW2518HF e, com ele mostrando o PC, `set input 17`.
+2. **O que ficou de fora do teste da fase 1** (v0.5.0):
+   - Steam: pôr "Abrir" num modo e "Fechar" em outro, e conferir que o Big Picture abre e fecha.
+   - PC bloqueado: Win+L e um modo pelo iPhone. O esperado é o cartão "PC bloqueado" e nada mudar.
+   - TV em espera: desligar a TV pelo controle e aplicar "Jogar na TV".
+   - iPhone bloqueado logo depois de tocar num modo. O app deve mostrar o resultado ou "Sem resposta do PC…", nunca "Não deu tudo certo".
 3. Efeitos no Windows com jogo em tela cheia/HDR durante a troca.
