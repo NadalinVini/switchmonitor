@@ -1,35 +1,40 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { error as hapticError, success, warning } from '../feedback';
 import { useStore } from '../store';
+import { useTheme } from '../theme';
 import type { Computer } from '../types';
-import { Button, colors, Muted } from '../ui';
+import { DestructiveButton, SecondaryButton } from '../ui';
 
 /**
  * "Desligar o PC" com confirmação na tela (Alert.alert não faz nada na web). O PC passa a mesa para o Mac antes, se a
  * regra "Ao desligar o PC" estiver ligada, e desliga uns 5 s depois de responder.
  */
 export function ShutdownPc({ computer, disabled }: { computer: Computer; disabled?: boolean }) {
+  const t = useTheme();
   const { shutdownComputer } = useStore();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  if (result?.ok) return <Text style={[styles.result, { color: colors.ok }]}>{result.message}</Text>;
+  if (result?.ok) return <Text style={[t.type.footnote, styles.result, { color: t.colors.green }]}>{result.message}</Text>;
 
   return (
-    <View style={{ marginTop: 6 }}>
+    <View>
       {confirm ? (
         <>
-          <Muted>Desligar o PC agora? Programas abertos serão fechados.</Muted>
+          <Text style={[t.type.footnote, { color: t.colors.secondary }]}>Desligar o PC agora? Programas abertos serão fechados.</Text>
           <View style={styles.row}>
-            <Button title="Cancelar" onPress={() => setConfirm(false)} disabled={busy} style={{ flex: 1 }} />
-            <Button
+            <SecondaryButton title="Cancelar" onPress={() => setConfirm(false)} disabled={busy} style={{ flex: 1 }} />
+            <DestructiveButton
               title="Desligar"
-              variant="danger"
               loading={busy}
               onPress={async () => {
                 setBusy(true);
-                setResult(await shutdownComputer(computer.id));
+                const r = await shutdownComputer(computer.id);
+                if (r.ok) success();
+                else hapticError();
+                setResult(r);
                 setBusy(false);
                 setConfirm(false);
               }}
@@ -38,14 +43,22 @@ export function ShutdownPc({ computer, disabled }: { computer: Computer; disable
           </View>
         </>
       ) : (
-        <Button title="Desligar o PC" variant="danger" disabled={disabled} onPress={() => setConfirm(true)} />
+        <DestructiveButton
+          title="Desligar o PC"
+          icon="power"
+          disabled={disabled}
+          onPress={() => {
+            warning();
+            setConfirm(true);
+          }}
+        />
       )}
-      {result && !result.ok && <Text style={[styles.result, { color: colors.danger }]}>{result.message}</Text>}
+      {result && !result.ok && <Text style={[t.type.footnote, styles.result, { color: t.colors.red }]}>{result.message}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  result: { fontSize: 13, marginTop: 10 },
+  row: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  result: { marginTop: 10 },
 });
