@@ -168,6 +168,8 @@ export interface Mode {
   screens: { on: NamedRef[]; primary: string | null } | null;
   audio: NamedRef[] | null;
   steam: SteamAction | null;
+  /** Tecla de atalho global no PC, no formato canônico ("Ctrl+Alt+Shift+1", "F13"); null = sem tecla. */
+  hotkey: string | null;
 }
 
 export interface Setup {
@@ -210,6 +212,8 @@ export interface AgentStatus {
   displaysError: string | null;
   audio: AgentAudioDevice[] | null;
   monitors: AgentMonitor[];
+  /** Estado do registro de cada tecla de atalho (agente 0.6.0 em diante). */
+  hotkeys?: { modeId: string; hotkey: string; registered: boolean; error: string | null }[];
 }
 
 /** Corpo de POST /setup/import: o cadastro do app antigo, sem endereços nem tokens. */

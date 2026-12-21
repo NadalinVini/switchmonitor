@@ -6,7 +6,7 @@ export function audioShort(name: string): string {
 }
 
 export function emptyMode(computerId: string): Mode {
-  return { id: '', name: '', computerId, desk: {}, screens: null, audio: null, steam: null };
+  return { id: '', name: '', computerId, desk: {}, screens: null, audio: null, steam: null, hotkey: null };
 }
 
 /** Resumo de uma linha do que o modo muda. */

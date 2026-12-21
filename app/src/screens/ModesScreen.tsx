@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { audioShort, emptyMode, modeProblem, modeSummary, modeWarnings } from '../modes';
-import { removeMode, upsertMode } from '../setupEdits';
+import { HOTKEY_OPTIONS, nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import type { Mode, NamedRef, Setup } from '../types';
 import { Button, Card, Chip, colors, Dot, Field, Muted, SectionTitle } from '../ui';
@@ -47,6 +47,9 @@ function ModeEditor({ view, setup, initial, onDone }: { view: AgentView; setup: 
       return { ...m, audio: list.length > 0 ? list : null };
     });
   const addAudio = (a: NamedRef) => setMode((m) => ({ ...m, audio: [...(m.audio ?? []), { id: a.id, name: a.name }] }));
+
+  const hotkeyState = mode.id && mode.hotkey ? status?.hotkeys?.find((h) => h.modeId === mode.id && h.hotkey.toLowerCase() === mode.hotkey!.toLowerCase()) : undefined;
+  const hotkeyError = hotkeyState && !hotkeyState.registered ? (hotkeyState.error ?? `Não foi possível registrar ${hotkeyState.hotkey}.`) : null;
 
   const warnings = modeWarnings(
     mode,
@@ -164,6 +167,25 @@ function ModeEditor({ view, setup, initial, onDone }: { view: AgentView; setup: 
         <Chip label="Fechar" selected={mode.steam === 'close'} onPress={() => setMode((m) => ({ ...m, steam: 'close' }))} />
       </View>
 
+      <Text style={styles.label}>Tecla de atalho</Text>
+      <View style={styles.chips}>
+        <Chip label="Nenhuma" selected={mode.hotkey === null} onPress={() => setMode((m) => ({ ...m, hotkey: null }))} />
+        {HOTKEY_OPTIONS.map((key) => {
+          const owner = setup.modes.find((o) => o.id !== mode.id && o.hotkey?.toLowerCase() === key.toLowerCase());
+          return (
+            <Chip
+              key={key}
+              label={owner ? `${key} (${owner.name})` : key}
+              selected={mode.hotkey?.toLowerCase() === key.toLowerCase()}
+              disabled={!!owner}
+              onPress={() => setMode((m) => ({ ...m, hotkey: key }))}
+            />
+          );
+        })}
+      </View>
+      <Muted>Funciona com o PC ligado, também dentro de jogos. Programe o teclado de macro ou o mouse para mandar esta combinação.</Muted>
+      {hotkeyError && <Text style={styles.error}>{hotkeyError}</Text>}
+
       {warnings.map((w) => (
         <View key={w.monitorId} style={styles.warning}>
           <Text style={styles.warningText}>{w.text}</Text>
@@ -229,6 +251,7 @@ function AgentModes({ view }: { view: AgentView }) {
               {isActive && <Text style={styles.badge}>Ativo</Text>}
             </View>
             <Muted>{modeSummary(m, setup)}</Muted>
+            {m.hotkey && <Muted>{`Tecla: ${m.hotkey}`}</Muted>}
             <Muted>{computer?.name ?? 'Computador removido'}</Muted>
             {removing === m.id ? (
               <>
@@ -247,7 +270,7 @@ function AgentModes({ view }: { view: AgentView }) {
           </Card>
         );
       })}
-      <Button title="Novo modo" variant="primary" onPress={() => setEditing(emptyMode(view.agent.agentId ?? ''))} />
+      <Button title="Novo modo" variant="primary" onPress={() => setEditing({ ...emptyMode(view.agent.agentId ?? ''), hotkey: nextFreeHotkey(setup.modes) })} />
     </View>
   );
 }
