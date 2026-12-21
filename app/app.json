@@ -2,7 +2,7 @@
   "expo": {
     "name": "SwitchMonitor",
     "slug": "switchmonitor",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "scheme": "switchmonitor",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

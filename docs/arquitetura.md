@@ -196,6 +196,15 @@ Executável separado (`agent/cli`, `switchmonitor.exe`, ao lado do launcher), po
 
 Códigos de saída: **0** = tudo certo; **1** = o modo voltou com falha ou com o PC bloqueado; **2** = uso errado, o agente não está rodando ou não respondeu, recusou o pedido, ou respondeu algo inesperado. `launcher --install-command` põe a pasta do exe no Path do usuário (`HKCU\Environment`).
 
+### Atalhos do iPhone e caixa da sala (fase 4)
+
+Dois gatilhos de fora do app usam a mesma API v2, com o mesmo token no header `X-Switch-Token`:
+
+- **Atalhos do iPhone** (`origin=iphone`): um `POST /modes/{chave}/apply?origin=iphone` ou `POST /power/shutdown?origin=iphone` no PC (`<hostname>.local:7480`). "Ligar e <modo>" manda o Wake-on-LAN pelo próprio Atalhos, espera e aplica; com o PC já ligado a espera só atrasa. Receitas em [atalhos-iphone.md](atalhos-iphone.md); os dados (endereço, MAC, URLs, token oculto até "Mostrar o token") ficam no app em Configurações → Atalhos.
+- **Caixa da sala** (`origin=box`, ESP32 em `devices/caixa-sala`, versão 0.1.0): 3 botões. Modo do PC: WoL 3 vezes, `GET /health` a cada 2 s por até 180 s aceitando só o `id` configurado, depois `POST /modes/{chave}/apply?origin=box`. Modo do Mac com o PC desligado (sem `/health` em 3 s): não faz nada, LED amarelo 3 s. Desligar: só segurando 2 s, `POST /power/shutdown?origin=box`. LED: azul piscando trabalhando, verde 3 s se `ok: true`, vermelho 5 s se falhou, não achou o PC ou está sem Wi-Fi. Enquanto trabalha, outro botão é ignorado (sem fila).
+
+Rota da caixa (para o iPhone acionar os botões): `POST http://<ip da caixa ou caixa-sala.local>/botao/{1|2|3}` com `X-Switch-Token` (o token do PC). Responde `202 { "ok": true }` na hora e trabalha em segundo plano (um atalho que espera 2 min pode ser cortado pelo iOS); `409` se já estiver trabalhando; `401` token errado; `404` botão que não existe. Enquanto a caixa espera a resposta do PC ao aplicar um modo, ela não atende a rede: o pedido pode ficar sem resposta em vez de `409`.
+
 ### Limite conhecido: app antigo apaga as teclas
 
 Um app mais velho que o v0.4.0 não conhece o campo `hotkey`: ao gravar o cadastro com `PUT /setup`, ele devolve os modos sem a tecla, e o PC as apaga. Atualize o app antes de editar modos por ele.
