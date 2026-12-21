@@ -1,6 +1,29 @@
-import type { AgentAudioDevice, AgentDisplay, AgentHealth, AgentMonitor, Computer, ModeResult, SwitchResult } from './types';
+import type {
+  AgentAudioDevice,
+  AgentDisplay,
+  AgentHealth,
+  AgentMonitor,
+  AgentStatus,
+  Computer,
+  LegacyImport,
+  ModeResult,
+  ModeRunResult,
+  NamedRef,
+  Setup,
+  SetupResponse,
+  SwitchResult,
+} from './types';
 
-export class AgentError extends Error {}
+export class AgentError extends Error {
+  /** Status HTTP de uma resposta que não foi ok (401 inclusive); null em erro de rede e tempo esgotado. */
+  readonly status: number | null;
+
+  constructor(message: string, status: number | null = null) {
+    super(message);
+    this.name = 'AgentError';
+    this.status = status;
+  }
+}
 
 function baseUrl(computer: Computer): string {
   return computer.agentUrl.trim().replace(/\/+$/, '');
@@ -20,10 +43,10 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
         ...(init.headers ?? {}),
       },
     });
-    if (res.status === 401) throw new AgentError(`${computer.name}: token inválido`);
+    if (res.status === 401) throw new AgentError(`${computer.name}: token inválido`, 401);
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      throw new AgentError(`${computer.name}: ${body?.error ?? `HTTP ${res.status}`}`);
+      throw new AgentError(`${computer.name}: ${body?.error ?? `HTTP ${res.status}`}`, res.status);
     }
     return (await res.json()) as T;
   } catch (e) {
@@ -77,4 +100,26 @@ export const agent = {
   /** Sem `displays`, só troca o áudio. `audioDeviceName` acha a saída se o id salvo mudou. */
   applyMode: (c: Computer, body: { displays?: string[]; primary?: string | null; audioDeviceId?: string | null; audioDeviceName?: string | null }) =>
     request<ModeResult>(c, '/mode', { method: 'POST', body: JSON.stringify(body) }, 25000),
+  setup: (c: Computer) => request<SetupResponse>(c, '/setup', {}, 15000),
+  putSetup: (c: Computer, setup: Setup) =>
+    request<SetupResponse>(c, '/setup', { method: 'PUT', body: JSON.stringify(setup) }, 15000),
+  importSetup: (c: Computer, body: LegacyImport) =>
+    request<SetupResponse>(c, '/setup/import', { method: 'POST', body: JSON.stringify(body) }, 20000),
+  status: (c: Computer) => request<AgentStatus>(c, '/status', {}, 15000),
+  /** Aplica o modo inteiro no PC. Até ~25 s do modo, mais a fila de pedidos. */
+  runMode: (c: Computer, modeId: string, origin = 'app') =>
+    request<ModeRunResult>(
+      c,
+      `/modes/${encodeURIComponent(modeId)}/apply?origin=${encodeURIComponent(origin)}`,
+      { method: 'POST' },
+      60000,
+    ),
+  history: (c: Computer) => request<ModeRunResult[]>(c, '/history', {}, 8000),
+  setAudio: (c: Computer, device: NamedRef) =>
+    request<ModeResult>(
+      c,
+      '/mode',
+      { method: 'POST', body: JSON.stringify({ audioDeviceId: device.id, audioDeviceName: device.name }) },
+      25000,
+    ),
 };
