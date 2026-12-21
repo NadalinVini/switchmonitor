@@ -38,9 +38,9 @@ public sealed class TrayContext : ApplicationContext
 
         // Teclas de atalho: registradas nesta thread; o cadastro gravado (thread do HTTP) volta para cá por BeginInvoke.
         _hotkeys = new HotkeyService(() => _store.Current, modeId => ApplyModeAsync(modeId, "hotkey"));
+        _store.Changed += OnSetupChanged;   // antes do primeiro Refresh: um cadastro gravado no meio não se perde
         _hotkeys.Refresh();
         services.GetRequiredService<HotkeyHolder>().Service = _hotkeys;
-        _store.Changed += OnSetupChanged;
 
         var menu = new ContextMenuStrip
         {

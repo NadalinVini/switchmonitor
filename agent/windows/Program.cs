@@ -29,6 +29,11 @@ internal static class Program
                     : "O comando já está no PATH.");
                 return 0;
             }
+            catch (FormatException ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                return 1;
+            }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"Não foi possível instalar o comando: {ex.Message}");

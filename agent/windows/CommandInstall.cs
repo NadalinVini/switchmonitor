@@ -24,8 +24,11 @@ internal static class CommandInstall
 
         using var key = Registry.CurrentUser.CreateSubKey("Environment");
         // DoNotExpandEnvironmentNames: preserva %USERPROFILE% e afins do Path que já existe.
-        var current = key.GetValue("Path", "", RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
-        var kind = key.GetValueNames().Contains("Path") ? key.GetValueKind("Path") : RegistryValueKind.ExpandString;
+        var raw = key.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (raw is not null and not string)
+            throw new FormatException("O Path do usuário tem um formato inesperado; nada foi mudado.");
+        var current = raw as string ?? "";
+        var kind = raw is null ? RegistryValueKind.ExpandString : key.GetValueKind("Path");
         var parts = current.Split(';', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Any(p => string.Equals(Environment.ExpandEnvironmentVariables(p).TrimEnd('\\'), folder, StringComparison.OrdinalIgnoreCase)))
             return false;

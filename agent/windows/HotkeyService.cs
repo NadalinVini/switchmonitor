@@ -36,6 +36,7 @@ public sealed class HotkeyService : NativeWindow, IDisposable
     readonly Func<string, Task> _apply;
     readonly Dictionary<int, string> _ids = [];
     volatile IReadOnlyList<HotkeyState> _states = [];
+    bool _disposed;
 
     public HotkeyService(Func<Setup?> current, Func<string, Task> apply)
     {
@@ -49,6 +50,8 @@ public sealed class HotkeyService : NativeWindow, IDisposable
     /// <summary>Desregistra tudo e registra de novo a partir do cadastro atual.</summary>
     public void Refresh()
     {
+        // Um Refresh enfileirado por BeginInvoke pode chegar depois do Dispose: sem janela, não registra nada.
+        if (_disposed || Handle == IntPtr.Zero) return;
         foreach (var id in _ids.Keys) Native.UnregisterHotKey(Handle, id);
         _ids.Clear();
         var states = new List<HotkeyState>();
@@ -84,6 +87,7 @@ public sealed class HotkeyService : NativeWindow, IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         if (Handle != IntPtr.Zero)
         {
             foreach (var id in _ids.Keys) Native.UnregisterHotKey(Handle, id);
