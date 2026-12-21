@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { audioShort, emptyMode, modeProblem, modeSummary, modeWarnings } from '../modes';
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { audioShort, emptyMode, modeProblem, modeWarnings } from '../modes';
+import type { AjustesProps } from '../navigation';
 import { HOTKEY_OPTIONS, nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
@@ -8,64 +10,165 @@ import type { Mode, NamedRef, Setup } from '../types';
 import {
   ButtonRow,
   Cell,
-  CellTitle,
-  Chip,
-  ChipRow,
   DestructiveButton,
-  Field,
+  Disclosure,
   Group,
-  Label,
+  IconButton,
   Note,
-  PrimaryButton,
+  OptionRow,
+  Row,
+  SaveStatus,
   Screen,
   SecondaryButton,
-  StatusDot,
+  useAccordion,
+  type SaveState,
 } from '../ui';
 
-function ModeEditor({ view, setup, initial, onDone }: { view: AgentView; setup: Setup; initial: Mode; onDone: () => void }) {
+const STEAM_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
+
+/** "Novo modo", "Novo modo 2"… o primeiro nome livre. */
+function newModeName(modes: Mode[]): string {
+  const taken = new Set(modes.map((m) => m.name.trim().toLowerCase()));
+  let name = 'Novo modo';
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `Novo modo ${n}`;
+  return name;
+}
+
+/** Título pequeno dentro de uma seção aberta. */
+function SubHeader({ children }: { children: string }) {
+  const t = useTheme();
+  return <Text style={[t.type.caption, styles.subHeader, { color: t.colors.secondary }]}>{children.toUpperCase()}</Text>;
+}
+
+/** Texto de apoio dentro de uma seção aberta. */
+function SectionNote({ children, tone }: { children: string; tone?: 'secondary' | 'red' }) {
+  return (
+    <Note tone={tone} style={styles.sectionNote}>
+      {children}
+    </Note>
+  );
+}
+
+/**
+ * Salvamento automático do modo: cada mudança grava o modo inteiro no PC (texto espera 600 ms parado).
+ * As gravações saem em fila, na ordem; se o PC recusar a última, o editor volta ao que está guardado.
+ */
+function useModeAutosave(agentLocalId: string, stored: Mode | undefined) {
+  const { editSetup } = useStore();
+  const [mode, setMode] = useState<Mode | undefined>(stored);
+  const [save, setSave] = useState<SaveState>({ kind: 'idle' });
+  const latest = useRef(stored);
+  const storedRef = useRef(stored);
+  storedRef.current = stored;
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persist = (next: Mode) => {
+    const name = next.name.trim();
+    if (!name) {
+      setSave({ kind: 'error', message: 'Dê um nome ao modo.' });
+      return;
+    }
+    setSave({ kind: 'saving' });
+    queue.current = queue.current.then(async () => {
+      const r = await editSetup(agentLocalId, (s) => upsertMode(s, { ...next, name }));
+      if (latest.current !== next) return; // uma mudança mais nova já está na fila
+      if (r.ok) {
+        setSave({ kind: 'saved' });
+      } else {
+        setSave({ kind: 'error', message: r.message ?? 'Não foi possível salvar o modo.' });
+        latest.current = storedRef.current;
+        setMode(storedRef.current);
+      }
+    });
+  };
+
+  const flush = () => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    if (latest.current) persist(latest.current);
+  };
+
+  const commit = (change: (m: Mode) => Mode, debounce = false) => {
+    if (!latest.current) return;
+    const next = change(latest.current);
+    latest.current = next;
+    setMode(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (debounce)
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        persist(next);
+      }, 600);
+    else persist(next);
+  };
+
+  // Saiu da tela com o nome ainda sendo digitado: grava o que ficou.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
+
+  return { mode, save, commit, flush };
+}
+
+function ModeEditor({ view, setup, stored, onRemoved }: { view: AgentView; setup: Setup; stored: Mode; onRemoved: () => void }) {
   const t = useTheme();
   const { editSetup } = useStore();
-  const [mode, setMode] = useState<Mode>(initial);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { mode: draft, save, commit, flush } = useModeAutosave(view.agent.id, stored);
+  const { open, toggle } = useAccordion();
+  const [addingAudio, setAddingAudio] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const mode = draft ?? stored;
 
   const status = view.status;
   const liveDisplays = status?.displays ?? [];
   const liveAudio = status?.audio ?? [];
   const selfId = view.agent.agentId ?? '';
-  const problem = modeProblem(mode);
+  const computerName = (id: string) => setup.computers.find((c) => c.id === id)?.name ?? 'Computador removido';
 
+  // Telas
   const screens = mode.screens;
-  const displayChips: { id: string; name: string; connected: boolean }[] = [
+  const displays: { id: string; name: string; connected: boolean }[] = [
     ...liveDisplays.map((d) => ({ id: d.id, name: d.name, connected: true })),
     ...(screens?.on ?? []).filter((s) => !liveDisplays.some((d) => d.id === s.id)).map((s) => ({ id: s.id, name: s.name, connected: false })),
   ];
-
+  // Sem nenhuma tela marcada, o modo volta a "Não mexer" (o PC não aceita uma lista vazia).
   const toggleScreen = (d: NamedRef) =>
-    setMode((m) => {
-      if (!m.screens) return m;
-      const has = m.screens.on.some((s) => s.id === d.id);
-      const on = has ? m.screens.on.filter((s) => s.id !== d.id) : [...m.screens.on, { id: d.id, name: d.name }];
-      const primary = on.some((s) => s.id === m.screens!.primary) ? m.screens.primary : null;
+    commit((m) => {
+      const current = m.screens?.on ?? [];
+      const has = current.some((s) => s.id === d.id);
+      const on = has ? current.filter((s) => s.id !== d.id) : [...current, { id: d.id, name: d.name }];
+      if (on.length === 0) return { ...m, screens: null };
+      const primary = m.screens && on.some((s) => s.id === m.screens!.primary) ? m.screens.primary : null;
       return { ...m, screens: { on, primary } };
     });
+  const screensValue = screens
+    ? `${screens.on.length} de ${Math.max(displays.length, screens.on.length)} ligada${screens.on.length === 1 ? '' : 's'}`
+    : 'Não mexer';
 
+  // Som
   const audio = mode.audio ?? [];
   const audioChoices = liveAudio.filter((a) => !audio.some((x) => x.id === a.id));
-  const moveAudioUp = (i: number) =>
-    setMode((m) => {
+  const moveAudio = (i: number, to: number) =>
+    commit((m) => {
       const list = [...(m.audio ?? [])];
-      [list[i - 1], list[i]] = [list[i], list[i - 1]];
+      [list[to], list[i]] = [list[i], list[to]];
       return { ...m, audio: list };
     });
   const removeAudio = (i: number) =>
-    setMode((m) => {
+    commit((m) => {
       const list = (m.audio ?? []).filter((_, k) => k !== i);
       return { ...m, audio: list.length > 0 ? list : null };
     });
-  const addAudio = (a: NamedRef) => setMode((m) => ({ ...m, audio: [...(m.audio ?? []), { id: a.id, name: a.name }] }));
+  const addAudio = (a: NamedRef) => commit((m) => ({ ...m, audio: [...(m.audio ?? []), { id: a.id, name: a.name }] }));
+  const audioValue = audio.length === 0 ? 'Não mexer' : audio.length === 1 ? audioShort(audio[0].name) : `${audioShort(audio[0].name)} +${audio.length - 1}`;
 
-  const hotkeyState = mode.id && mode.hotkey ? status?.hotkeys?.find((h) => h.modeId === mode.id && h.hotkey.toLowerCase() === mode.hotkey!.toLowerCase()) : undefined;
+  // Tecla
+  const hotkeyState =
+    mode.id && mode.hotkey ? status?.hotkeys?.find((h) => h.modeId === mode.id && h.hotkey.toLowerCase() === mode.hotkey!.toLowerCase()) : undefined;
   const hotkeyError = hotkeyState && !hotkeyState.registered ? (hotkeyState.error ?? `Não foi possível registrar ${hotkeyState.hotkey}.`) : null;
 
   const warnings = modeWarnings(
@@ -74,160 +177,207 @@ function ModeEditor({ view, setup, initial, onDone }: { view: AgentView; setup: 
     selfId,
     liveDisplays.map((d) => d.id),
   );
+  const problem = modeProblem(mode);
 
-  const save = async () => {
-    setSaving(true);
-    setSaveError(null);
-    const result = await editSetup(view.agent.id, (s) => upsertMode(s, { ...mode, name: mode.name.trim() }));
-    setSaving(false);
-    if (result.ok) onDone();
-    else setSaveError(result.message ?? 'Não foi possível salvar o modo.');
+  const confirmRemove = async () => {
+    setRemoveError(null);
+    const result = await editSetup(view.agent.id, (s) => removeMode(s, mode.id));
+    if (result.ok) onRemoved();
+    else setRemoveError(result.message ?? 'Não foi possível remover o modo.');
   };
 
   return (
     <>
-      <Group header={initial.id ? `Editar "${initial.name}"` : 'Novo modo'}>
-        <Cell>
-          <Field label="Nome do modo" value={mode.name} onChangeText={(name) => setMode((m) => ({ ...m, name }))} placeholder="Ex.: Jogar na TV" autoCapitalize="sentences" />
-          <Label>De qual computador é o modo</Label>
-          <ChipRow>
-            {setup.computers.map((c) => (
-              <Chip key={c.id} label={c.name} selected={mode.computerId === c.id} onPress={() => setMode((m) => ({ ...m, computerId: c.id }))} />
-            ))}
-          </ChipRow>
+      <Group header="Nome">
+        <Cell style={styles.nameCell}>
+          <TextInput
+            value={mode.name}
+            onChangeText={(name) => commit((m) => ({ ...m, name }), true)}
+            onBlur={flush}
+            onSubmitEditing={flush}
+            returnKeyType="done"
+            placeholder="Ex.: Jogar na TV"
+            placeholderTextColor={t.colors.tertiary}
+            autoCapitalize="sentences"
+            accessibilityLabel="Nome do modo"
+            style={[t.type.body, styles.nameInput, { color: t.colors.label }]}
+          />
         </Cell>
       </Group>
+      <SaveStatus state={save} />
 
-      <Group header="Monitores da mesa" footer="Para qual computador cada monitor vai.">
+      <Group header="O que o modo faz" footer={problem && mode.name.trim() ? problem : undefined}>
+        <Disclosure title="Computador" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
+          {setup.computers.map((c) => (
+            <OptionRow key={c.id} title={c.name} selected={mode.computerId === c.id} onPress={() => commit((m) => ({ ...m, computerId: c.id }))} />
+          ))}
+        </Disclosure>
+
         {setup.monitors.map((mon) => {
           const options = setup.computers.filter((c) => mon.inputs[c.id] != null);
+          const to = mode.desk[mon.id];
           return (
-            <Cell key={mon.id}>
-              <Text style={[t.type.headline, { color: t.colors.label, marginBottom: 8 }]}>{mon.model}</Text>
-              <ChipRow>
-                <Chip
-                  label="Não mexer"
-                  selected={mode.desk[mon.id] === undefined}
-                  onPress={() =>
-                    setMode((m) => {
-                      const desk = { ...m.desk };
-                      delete desk[mon.id];
-                      return { ...m, desk };
-                    })
-                  }
-                />
-                {options.map((c) => (
-                  <Chip key={c.id} label={c.name} selected={mode.desk[mon.id] === c.id} onPress={() => setMode((m) => ({ ...m, desk: { ...m.desk, [mon.id]: c.id } }))} />
-                ))}
-              </ChipRow>
-            </Cell>
+            <Disclosure
+              key={mon.id}
+              title={mon.model}
+              value={to === undefined ? 'Não mexer' : computerName(to)}
+              open={open === `desk:${mon.id}`}
+              onToggle={() => toggle(`desk:${mon.id}`)}
+            >
+              <OptionRow
+                title="Não mexer"
+                selected={to === undefined}
+                onPress={() =>
+                  commit((m) => {
+                    const desk = { ...m.desk };
+                    delete desk[mon.id];
+                    return { ...m, desk };
+                  })
+                }
+              />
+              {options.map((c) => (
+                <OptionRow key={c.id} title={c.name} selected={to === c.id} onPress={() => commit((m) => ({ ...m, desk: { ...m.desk, [mon.id]: c.id } }))} />
+              ))}
+            </Disclosure>
           );
         })}
-      </Group>
 
-      <Group header="Telas do PC" footer={screens ? 'As telas escolhidas ficam ligadas no Windows; as outras desligam.' : undefined}>
-        <Cell>
-          <ChipRow>
-            <Chip label="Não mexer" selected={!screens} onPress={() => setMode((m) => ({ ...m, screens: null }))} />
-            <Chip label="Escolher telas" selected={!!screens} onPress={() => setMode((m) => ({ ...m, screens: m.screens ?? { on: [], primary: null } }))} />
-          </ChipRow>
-          {screens && (
+        <Disclosure title="Telas do PC" value={screensValue} open={open === 'screens'} onToggle={() => toggle('screens')}>
+          <OptionRow title="Não mexer" selected={!screens} onPress={() => commit((m) => ({ ...m, screens: null }))} />
+          <SubHeader>Ficam ligadas</SubHeader>
+          {displays.map((d) => (
+            <OptionRow
+              key={d.id}
+              title={d.name}
+              subtitle={d.connected ? undefined : 'Não conectada'}
+              selected={!!screens?.on.some((s) => s.id === d.id)}
+              onPress={() => toggleScreen(d)}
+            />
+          ))}
+          {displays.length === 0 && <SectionNote>O PC não informou as telas agora.</SectionNote>}
+          {screens && screens.on.length >= 2 && (
             <>
-              <View style={{ marginTop: 8 }}>
-                <ChipRow>
-                  {displayChips.map((d) => (
-                    <Chip
-                      key={d.id}
-                      label={d.connected ? d.name : `${d.name} (não conectada)`}
-                      selected={screens.on.some((s) => s.id === d.id)}
-                      onPress={() => toggleScreen(d)}
-                    />
-                  ))}
-                </ChipRow>
-              </View>
-              {screens.on.length >= 2 && (
-                <>
-                  <Label>Tela principal</Label>
-                  <ChipRow>
-                    {screens.on.map((s) => (
-                      <Chip
-                        key={s.id}
-                        label={s.name}
-                        selected={(screens.primary ?? screens.on[0].id) === s.id}
-                        onPress={() => setMode((m) => (m.screens ? { ...m, screens: { ...m.screens, primary: s.id } } : m))}
-                      />
-                    ))}
-                  </ChipRow>
-                </>
-              )}
+              <SubHeader>Tela principal</SubHeader>
+              {screens.on.map((s) => (
+                <OptionRow
+                  key={s.id}
+                  title={s.name}
+                  selected={(screens.primary ?? screens.on[0].id) === s.id}
+                  onPress={() => commit((m) => (m.screens ? { ...m, screens: { ...m.screens, primary: s.id } } : m))}
+                />
+              ))}
             </>
           )}
-        </Cell>
-      </Group>
+          <SectionNote>As telas marcadas ficam ligadas no Windows; as outras desligam.</SectionNote>
+        </Disclosure>
 
-      <Group header="Som do PC" footer="O PC usa a primeira saída da lista que estiver disponível.">
-        <Cell>
-          <ChipRow>
-            <Chip label="Não mexer" selected={audio.length === 0} onPress={() => setMode((m) => ({ ...m, audio: null }))} />
-          </ChipRow>
+        <Disclosure
+          title="Som do PC"
+          value={audioValue}
+          open={open === 'audio'}
+          onToggle={() => {
+            setAddingAudio(false);
+            toggle('audio');
+          }}
+        >
+          <SubHeader>Saídas de som (em ordem de preferência)</SubHeader>
+          {audio.length === 0 && <OptionRow title="Não mexer no som" disabled />}
           {audio.map((a, i) => (
-            <View key={a.id} style={styles.audioRow}>
-              <Text style={[t.type.body, { color: t.colors.label, flex: 1 }]}>{`${i + 1}. ${audioShort(a.name)}`}</Text>
-              {i > 0 && <SecondaryButton title="Subir" onPress={() => moveAudioUp(i)} style={styles.small} />}
-              <SecondaryButton title="Tirar" onPress={() => removeAudio(i)} style={styles.small} />
-            </View>
+            <OptionRow
+              key={a.id}
+              title={`${i + 1}. ${audioShort(a.name)}`}
+              trailing={
+                <View style={styles.actions}>
+                  {audio.length > 1 && (
+                    <>
+                      <IconButton icon="chevron-up" label={`Subir ${audioShort(a.name)}`} disabled={i === 0} onPress={() => moveAudio(i, i - 1)} />
+                      <IconButton
+                        icon="chevron-down"
+                        label={`Descer ${audioShort(a.name)}`}
+                        disabled={i === audio.length - 1}
+                        onPress={() => moveAudio(i, i + 1)}
+                      />
+                    </>
+                  )}
+                  <IconButton icon="remove-circle" color={t.colors.red} label={`Remover ${audioShort(a.name)}`} onPress={() => removeAudio(i)} />
+                </View>
+              }
+            />
           ))}
-          <Label>Adicionar:</Label>
-          <ChipRow>
-            {audioChoices.map((a) => (
-              <Chip key={a.id} label={a.state === 'active' ? audioShort(a.name) : `${audioShort(a.name)} (desconectada)`} onPress={() => addAudio(a)} />
-            ))}
-          </ChipRow>
-        </Cell>
-      </Group>
-
-      <Group header="Steam Big Picture">
-        <Cell>
-          <ChipRow>
-            <Chip label="Não mexer" selected={mode.steam === null} onPress={() => setMode((m) => ({ ...m, steam: null }))} />
-            <Chip label="Abrir" selected={mode.steam === 'open'} onPress={() => setMode((m) => ({ ...m, steam: 'open' }))} />
-            <Chip label="Fechar" selected={mode.steam === 'close'} onPress={() => setMode((m) => ({ ...m, steam: 'close' }))} />
-          </ChipRow>
-        </Cell>
-      </Group>
-
-      <Group header="Tecla de atalho" footer="Funciona com o PC ligado, também dentro de jogos. Programe o teclado de macro ou o mouse para mandar esta combinação.">
-        <Cell>
-          <ChipRow>
-            <Chip label="Nenhuma" selected={mode.hotkey === null} onPress={() => setMode((m) => ({ ...m, hotkey: null }))} />
-            {HOTKEY_OPTIONS.map((key) => {
-              const owner = setup.modes.find((o) => o.id !== mode.id && o.hotkey?.toLowerCase() === key.toLowerCase());
-              return (
-                <Chip
-                  key={key}
-                  label={owner ? `${key} (${owner.name})` : key}
-                  selected={mode.hotkey?.toLowerCase() === key.toLowerCase()}
-                  disabled={!!owner}
-                  onPress={() => setMode((m) => ({ ...m, hotkey: key }))}
+          <OptionRow
+            title="Adicionar saída…"
+            leading={<Ionicons name="add-circle" size={22} color={t.colors.green} style={styles.leading} />}
+            onPress={() => setAddingAudio((v) => !v)}
+          />
+          {addingAudio && (
+            <>
+              {audioChoices.length === 0 && <SectionNote>Nenhuma outra saída no PC agora.</SectionNote>}
+              {audioChoices.map((a) => (
+                <OptionRow
+                  key={a.id}
+                  title={audioShort(a.name)}
+                  subtitle={a.state === 'active' ? undefined : 'Desconectada'}
+                  onPress={() => {
+                    addAudio(a);
+                    setAddingAudio(false);
+                  }}
                 />
-              );
-            })}
-          </ChipRow>
-          {hotkeyError && <Note tone="red">{hotkeyError}</Note>}
-        </Cell>
+              ))}
+            </>
+          )}
+          <SectionNote>O PC usa a primeira saída da lista que estiver disponível.</SectionNote>
+        </Disclosure>
+
+        <Disclosure
+          title="Steam Big Picture"
+          value={mode.steam ? STEAM_LABEL[mode.steam] : 'Não mexer'}
+          open={open === 'steam'}
+          onToggle={() => toggle('steam')}
+        >
+          <OptionRow title="Não mexer" selected={mode.steam === null} onPress={() => commit((m) => ({ ...m, steam: null }))} />
+          <OptionRow title="Abrir" selected={mode.steam === 'open'} onPress={() => commit((m) => ({ ...m, steam: 'open' }))} />
+          <OptionRow title="Fechar" selected={mode.steam === 'close'} onPress={() => commit((m) => ({ ...m, steam: 'close' }))} />
+        </Disclosure>
+
+        <Disclosure
+          title="Tecla de atalho"
+          value={mode.hotkey ?? 'Nenhuma'}
+          valueTone={hotkeyError ? 'red' : undefined}
+          open={open === 'hotkey'}
+          onToggle={() => toggle('hotkey')}
+        >
+          {hotkeyError && <SectionNote tone="red">{hotkeyError}</SectionNote>}
+          <OptionRow title="Nenhuma" selected={mode.hotkey === null} onPress={() => commit((m) => ({ ...m, hotkey: null }))} />
+          {HOTKEY_OPTIONS.map((key) => {
+            const owner = setup.modes.find((o) => o.id !== mode.id && o.hotkey?.toLowerCase() === key.toLowerCase());
+            return (
+              <OptionRow
+                key={key}
+                title={key}
+                subtitle={owner ? `Usada por ${owner.name}` : undefined}
+                selected={mode.hotkey?.toLowerCase() === key.toLowerCase()}
+                disabled={!!owner}
+                onPress={() => commit((m) => ({ ...m, hotkey: key }))}
+              />
+            );
+          })}
+          <SectionNote>Funciona com o PC ligado, também dentro de jogos. Programe o teclado de macro ou o mouse para mandar esta combinação.</SectionNote>
+        </Disclosure>
       </Group>
 
       {warnings.length > 0 && (
         <Group header="Atenção">
           {warnings.map((w) => (
             <Cell key={w.monitorId}>
-              <Note tone="orange" style={{ marginTop: 0 }}>{w.text}</Note>
+              <Note tone="orange" style={{ marginTop: 0 }}>
+                {w.text}
+              </Note>
               {w.fix && (
                 <SecondaryButton
                   title={w.fix.label}
                   onPress={() => {
                     const to = w.fix!.computerId;
-                    setMode((m) => ({ ...m, desk: { ...m.desk, [w.monitorId]: to } }));
+                    commit((m) => ({ ...m, desk: { ...m.desk, [w.monitorId]: to } }));
                   }}
                   style={{ marginTop: 8 }}
                 />
@@ -237,21 +387,77 @@ function ModeEditor({ view, setup, initial, onDone }: { view: AgentView; setup: 
         </Group>
       )}
 
-      {problem && <Note>{problem}</Note>}
-      {saveError && <Note tone="red">{saveError}</Note>}
-      <ButtonRow>
-        <SecondaryButton title="Cancelar" onPress={onDone} style={{ flex: 1 }} />
-        <PrimaryButton title="Salvar" disabled={!!problem} loading={saving} onPress={save} style={{ flex: 1 }} />
-      </ButtonRow>
+      <Group footer={removeError ?? undefined}>
+        {removing ? (
+          <Cell>
+            <Note
+              tone="label"
+              style={{ marginTop: 0 }}
+            >{`Remover o modo "${stored.name}"? Atalhos e botões que usam o id "${stored.id}" param de funcionar.`}</Note>
+            <ButtonRow>
+              <SecondaryButton title="Cancelar" onPress={() => setRemoving(false)} style={{ flex: 1 }} />
+              <DestructiveButton title="Remover" onPress={confirmRemove} style={{ flex: 1 }} />
+            </ButtonRow>
+          </Cell>
+        ) : (
+          <Row title="Remover modo" destructive onPress={() => setRemoving(true)} accessory="none" />
+        )}
+      </Group>
     </>
   );
 }
 
-function AgentModes({ view, showName, onEdit }: { view: AgentView; showName: boolean; onEdit: (mode: Mode) => void }) {
+/** Ajustes → Modos → um modo: cada mudança salva sozinha no PC. */
+export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
+  const { views } = useStore();
+  const { agentId, modeId } = route.params;
+  const view = views.find((v) => v.agent.id === agentId);
+  const setup = view?.setup;
+  const stored = setup?.modes.find((m) => m.id === modeId);
+  const removed = useRef(false);
+
+  useLayoutEffect(() => {
+    if (stored) navigation.setOptions({ title: stored.name || 'Modo' });
+  }, [navigation, stored]);
+
+  return (
+    <Screen>
+      {view && setup && stored ? (
+        <ModeEditor
+          view={view}
+          setup={setup}
+          stored={stored}
+          onRemoved={() => {
+            removed.current = true;
+            navigation.goBack();
+          }}
+        />
+      ) : (
+        <Group>
+          <Cell>
+            <Note style={{ marginTop: 0 }}>{removed.current ? 'Modo removido.' : (view?.error ?? 'Este modo não está mais no cadastro do PC.')}</Note>
+          </Cell>
+        </Group>
+      )}
+    </Screen>
+  );
+}
+
+function AgentModes({
+  view,
+  showName,
+  onOpen,
+  onCreated,
+}: {
+  view: AgentView;
+  showName: boolean;
+  onOpen: (modeId: string) => void;
+  onCreated: (known: string[], name: string) => void;
+}) {
   const t = useTheme();
   const { editSetup } = useStore();
-  const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const setup = view.setup;
   const header = showName ? view.agent.name : undefined;
 
@@ -259,101 +465,69 @@ function AgentModes({ view, showName, onEdit }: { view: AgentView; showName: boo
     return (
       <Group header={header}>
         <Cell>
-          <Note>{view.error ?? 'Sem resposta do computador. Abra o SwitchMonitor no PC.'}</Note>
+          <Note style={{ marginTop: 0 }}>{view.error ?? 'Sem resposta do computador. Abra o SwitchMonitor no PC.'}</Note>
         </Cell>
       </Group>
     );
   }
 
   const active = view.status?.activeModes ?? [];
-  const confirmRemove = async (mode: Mode) => {
+  const create = async () => {
     setError(null);
-    const result = await editSetup(view.agent.id, (s) => removeMode(s, mode.id));
-    setRemoving(null);
-    if (!result.ok) setError(result.message ?? 'Não foi possível remover o modo.');
+    setCreating(true);
+    const known = setup.modes.map((m) => m.id);
+    const name = newModeName(setup.modes);
+    const result = await editSetup(view.agent.id, (s) => upsertMode(s, { ...emptyMode(view.agent.agentId ?? ''), name, hotkey: nextFreeHotkey(s.modes) }));
+    setCreating(false);
+    if (result.ok) onCreated(known, name);
+    else setError(result.message ?? 'Não foi possível criar o modo.');
   };
 
   return (
-    <>
-      {error && <Note tone="red">{error}</Note>}
-      <Group header={header}>
-        {setup.modes.map((m) => {
-          const isActive = active.includes(m.id);
-          const computer = setup.computers.find((c) => c.id === m.computerId);
-          return (
-            <Cell key={m.id}>
-              <View style={styles.titleRow}>
-                <StatusDot color={isActive ? t.colors.green : t.colors.fill} />
-                <View style={{ flex: 1 }}>
-                  <CellTitle>{m.name}</CellTitle>
-                </View>
-                {isActive && <Text style={[t.type.caption, { color: t.colors.green, fontWeight: '600' }]}>Ativo</Text>}
-              </View>
-              <Note>{modeSummary(m, setup)}</Note>
-              {m.hotkey && <Note>{`Tecla: ${m.hotkey}`}</Note>}
-              <Note>{computer?.name ?? 'Computador removido'}</Note>
-              {removing === m.id ? (
-                <>
-                  <Note tone="label" style={{ marginTop: 12 }}>{`Remover o modo "${m.name}"? Atalhos e botões que usam o id "${m.id}" param de funcionar.`}</Note>
-                  <ButtonRow>
-                    <SecondaryButton title="Cancelar" onPress={() => setRemoving(null)} style={{ flex: 1 }} />
-                    <DestructiveButton title="Remover" onPress={() => confirmRemove(m)} style={{ flex: 1 }} />
-                  </ButtonRow>
-                </>
-              ) : (
-                <ButtonRow>
-                  <SecondaryButton title="Editar" onPress={() => onEdit(m)} style={{ flex: 1 }} />
-                  <DestructiveButton title="Remover" onPress={() => setRemoving(m.id)} style={{ flex: 1 }} />
-                </ButtonRow>
-              )}
-            </Cell>
-          );
-        })}
-      </Group>
-      <PrimaryButton
-        title="Novo modo"
-        icon="add"
-        onPress={() => onEdit({ ...emptyMode(view.agent.agentId ?? ''), hotkey: nextFreeHotkey(setup.modes) })}
-        style={{ marginBottom: 28 }}
-      />
-    </>
+    <Group header={header} footer={error ?? undefined}>
+      {setup.modes.map((m) => (
+        <Row key={m.id} title={m.name} value={active.includes(m.id) ? 'Ativo' : (m.hotkey ?? undefined)} onPress={() => onOpen(m.id)} />
+      ))}
+      <Row icon="add" iconColor={t.colors.tint} title={creating ? 'Criando…' : 'Novo modo'} disabled={creating} onPress={create} accessory="none" />
+    </Group>
   );
 }
 
-/** Ajustes → Modos: um bloco por agente pareado; o editor abre no lugar da lista. */
-export function ModesScreen() {
+/** Ajustes → Modos: a lista de cada agente pareado; tocar abre o modo, "Novo modo" já cria e abre. */
+export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
   const { views } = useStore();
-  const [editing, setEditing] = useState<{ agentId: string; mode: Mode } | null>(null);
-  const editingView = editing ? views.find((v) => v.agent.id === editing.agentId) : undefined;
+  const [pending, setPending] = useState<{ agentId: string; known: string[]; name: string } | null>(null);
 
-  if (editing && editingView?.setup) {
-    return (
-      <Screen>
-        <ModeEditor
-          key={`${editing.agentId}:${editing.mode.id}`}
-          view={editingView}
-          setup={editingView.setup}
-          initial={editing.mode}
-          onDone={() => setEditing(null)}
-        />
-      </Screen>
-    );
-  }
+  // O PC cria o id do modo novo: abre o editor quando ele aparecer no cadastro salvo.
+  useEffect(() => {
+    if (!pending) return;
+    const created = views.find((v) => v.agent.id === pending.agentId)?.setup?.modes.find((m) => !pending.known.includes(m.id) && m.name === pending.name);
+    if (!created) return;
+    setPending(null);
+    navigation.navigate('Modo', { agentId: pending.agentId, modeId: created.id });
+  }, [views, pending, navigation]);
 
   return (
     <Screen>
-      <Note style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 0 }}>
-        Um modo deixa tudo pronto num toque: para onde vão os monitores da mesa, quais telas do PC ficam ligadas, por onde sai o som e se o Steam abre.
-      </Note>
       {views.map((v) => (
-        <AgentModes key={v.agent.id} view={v} showName={views.length > 1} onEdit={(mode) => setEditing({ agentId: v.agent.id, mode })} />
+        <AgentModes
+          key={v.agent.id}
+          view={v}
+          showName={views.length > 1}
+          onOpen={(modeId) => navigation.navigate('Modo', { agentId: v.agent.id, modeId })}
+          onCreated={(known, name) => setPending({ agentId: v.agent.id, known, name })}
+        />
       ))}
+      <Note style={{ marginHorizontal: 16, marginTop: -16 }}>Um modo deixa tudo pronto num toque: monitores da mesa, telas do PC, som e Steam.</Note>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center' },
-  audioRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  small: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 6 },
+  nameCell: { paddingVertical: 0 },
+  nameInput: { minHeight: 44, paddingVertical: 10 },
+  subHeader: { marginLeft: 28, marginRight: 16, marginTop: 10, marginBottom: 2 },
+  sectionNote: { marginLeft: 28, marginRight: 16, marginBottom: 6 },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  leading: { marginRight: 10 },
 });
