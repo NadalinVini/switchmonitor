@@ -3,13 +3,14 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { HOTKEY_OPTIONS, powerOf, setPower } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
-import { Cell, Chip, ChipRow, Group, Note, Screen } from '../ui';
+import { Cell, Disclosure, Group, Note, OptionRow, SaveStatus, Screen, useAccordion } from '../ui';
 
 function AgentPower({ view, showName }: { view: AgentView; showName: boolean }) {
   const t = useTheme();
   const { editSetup } = useStore();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { open, toggle } = useAccordion();
   const setup = view.setup;
   const header = showName ? view.agent.name : undefined;
 
@@ -49,26 +50,25 @@ function AgentPower({ view, showName }: { view: AgentView; showName: boolean }) 
           />
         </View>
       </Group>
-      <Group header="Tecla de desligar" footer="Aperte duas vezes em até 3 s: o primeiro toque só mostra um aviso no PC.">
-        <Cell>
-          <ChipRow>
-            <Chip label="Nenhuma" selected={power.shutdownHotkey === null} disabled={saving} onPress={() => save({ shutdownHotkey: null })} />
-            {HOTKEY_OPTIONS.map((key) => {
-              const owner = setup.modes.find((m) => m.hotkey?.toLowerCase() === key.toLowerCase());
-              return (
-                <Chip
-                  key={key}
-                  label={owner ? `${key} (${owner.name})` : key}
-                  selected={power.shutdownHotkey?.toLowerCase() === key.toLowerCase()}
-                  disabled={!!owner || saving}
-                  onPress={() => save({ shutdownHotkey: key })}
-                />
-              );
-            })}
-          </ChipRow>
-          {error && <Note tone="red">{error}</Note>}
-        </Cell>
+      <Group footer={'Aperte duas vezes em até 3 s: o primeiro toque só mostra um aviso no PC.'}>
+        <Disclosure title="Tecla de desligar" value={power.shutdownHotkey ?? 'Nenhuma'} open={open === 'hotkey'} onToggle={() => toggle('hotkey')}>
+          <OptionRow title="Nenhuma" selected={power.shutdownHotkey === null} disabled={saving} onPress={() => save({ shutdownHotkey: null })} />
+          {HOTKEY_OPTIONS.map((key) => {
+            const owner = setup.modes.find((m) => m.hotkey?.toLowerCase() === key.toLowerCase());
+            return (
+              <OptionRow
+                key={key}
+                title={key}
+                subtitle={owner ? `Usada por ${owner.name}` : undefined}
+                selected={power.shutdownHotkey?.toLowerCase() === key.toLowerCase()}
+                disabled={!!owner || saving}
+                onPress={() => save({ shutdownHotkey: key })}
+              />
+            );
+          })}
+        </Disclosure>
       </Group>
+      {error && <SaveStatus state={{ kind: 'error', message: error }} />}
     </>
   );
 }

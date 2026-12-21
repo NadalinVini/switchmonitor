@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { Children, Fragment, useContext, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { Children, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  LayoutAnimation,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -39,20 +40,205 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  // No iOS a barra de abas é translúcida e fica por cima do conteúdo: o fim da lista desce o tanto da barra.
+  // No iOS a barra de abas (desenhada pelo JS) é translúcida e fica por cima do conteúdo. O ajuste automático já
+  // cobre o topo e a área do indicador de início; aqui só entra o resto da altura da barra, sem contar duas vezes.
+  const insets = useSafeAreaInsets();
   const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
-  const bottom = Platform.OS === 'ios' ? tabBar : 0;
+  const bottom = Platform.OS === 'ios' ? Math.max(0, tabBar - insets.bottom) : 0;
+  // O indicador só gira quando a pessoa puxa: um "atualizando" já ligado ao abrir a tela esconde o título grande
+  // e deixa uma faixa vazia no topo (RefreshControl com título grande no iOS).
+  const [pulled, setPulled] = useState(false);
+  useEffect(() => {
+    if (!refreshing) setPulled(false);
+  }, [refreshing]);
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.colors.groupedBg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       scrollIndicatorInsets={{ bottom }}
-      contentContainerStyle={[styles.screenContent, { paddingBottom: 40 + bottom }, contentStyle]}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.colors.secondary} /> : undefined}
+      contentContainerStyle={[styles.screenContent, { paddingBottom: bottom }, contentStyle]}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={pulled && !!refreshing}
+            onRefresh={() => {
+              setPulled(true);
+              onRefresh();
+            }}
+            tintColor={t.colors.secondary}
+          />
+        ) : undefined
+      }
     >
       {children}
     </ScrollView>
+  );
+}
+
+/** Anima a próxima mudança de layout (abrir/fechar uma seção) por mola sem pulinho; com "Reduzir movimento", só esmaece. */
+export function animateLayout(reduce: boolean): void {
+  LayoutAnimation.configureNext(
+    reduce
+      ? LayoutAnimation.create(160, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity)
+      : {
+          duration: 320,
+          create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+          update: { type: LayoutAnimation.Types.spring, springDamping: 1 },
+          delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+        },
+  );
+}
+
+/** Uma seção aberta por vez: `open` é a chave aberta (ou null); `toggle` abre/fecha com animação. */
+export function useAccordion(): { open: string | null; toggle: (key: string) => void } {
+  const reduce = useReduceMotion();
+  const [open, setOpen] = useState<string | null>(null);
+  const toggle = useCallback(
+    (key: string) => {
+      animateLayout(reduce);
+      setOpen((o) => (o === key ? null : key));
+    },
+    [reduce],
+  );
+  return { open, toggle };
+}
+
+/** Linha recolhida que mostra o valor atual ("Tecla de atalho — Nenhuma") e abre o conteúdo embaixo dela ao tocar. Vai dentro de um `Group`. */
+export function Disclosure({
+  title,
+  value,
+  valueTone,
+  icon,
+  iconColor,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  value?: string;
+  valueTone?: 'secondary' | 'red' | 'orange' | 'green';
+  icon?: IconName;
+  iconColor?: string;
+  open: boolean;
+  onToggle: () => void;
+  children?: ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={value ? `${title}, ${value}` : title}
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.colors.fill : 'transparent' }]}
+      >
+        {icon && (
+          <View style={[styles.rowIcon, { backgroundColor: iconColor ?? t.colors.tint }]}>
+            <Ionicons name={icon} size={18} color={t.colors.onTint} />
+          </View>
+        )}
+        <Text style={[t.type.body, styles.rowText, { color: t.colors.label }]}>{title}</Text>
+        {!!value && (
+          <Text style={[t.type.body, styles.disclosureValue, { color: t.colors[valueTone ?? 'secondary'] }]} numberOfLines={1}>
+            {value}
+          </Text>
+        )}
+        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={t.colors.tertiary} style={{ marginLeft: 6 }} />
+      </Pressable>
+      {open && <View style={styles.disclosureBody}>{children}</View>}
+    </View>
+  );
+}
+
+/** Linha de escolha dentro de uma seção aberta: marca à direita, como nos Ajustes do iOS. */
+export function OptionRow({
+  title,
+  subtitle,
+  selected,
+  disabled,
+  onPress,
+  leading,
+  trailing,
+  destructive,
+}: {
+  title: string;
+  subtitle?: string;
+  destructive?: boolean;
+  selected?: boolean;
+  disabled?: boolean;
+  onPress?: () => void;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+}) {
+  const t = useTheme();
+  const body = (
+    <>
+      {leading}
+      <View style={styles.rowText}>
+        <Text style={[t.type.body, { color: destructive ? t.colors.red : t.colors.label }]}>{title}</Text>
+        {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary }]}>{subtitle}</Text>}
+      </View>
+      {trailing}
+      {selected && <Ionicons name="checkmark" size={20} color={t.colors.tint} style={{ marginLeft: 8 }} />}
+    </>
+  );
+  if (!onPress) return <View style={[styles.option, disabled && { opacity: 0.4 }]}>{body}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected, disabled: !!disabled }}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.option, { backgroundColor: pressed ? t.colors.fill : 'transparent', opacity: disabled ? 0.4 : 1 }]}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+/** Botão de ícone pequeno (44 pt de alvo) para ações dentro de uma linha: subir, remover. */
+export function IconButton({
+  icon,
+  color,
+  label,
+  onPress,
+  disabled,
+}: {
+  icon: IconName;
+  color?: string;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.25 : pressed ? 0.5 : 1 }]}
+    >
+      <Ionicons name={icon} size={22} color={color ?? t.colors.tint} />
+    </Pressable>
+  );
+}
+
+export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'error'; message: string };
+
+/** Estado discreto do salvamento automático: "Salvando…", "Salvo" ou o erro do PC em vermelho. */
+export function SaveStatus({ state }: { state: SaveState }) {
+  const t = useTheme();
+  if (state.kind === 'idle') return null;
+  const text = state.kind === 'saving' ? 'Salvando…' : state.kind === 'saved' ? 'Salvo' : state.message;
+  return (
+    <Text accessibilityLiveRegion="polite" style={[t.type.caption, styles.saveStatus, { color: state.kind === 'error' ? t.colors.red : t.colors.secondary }]}>
+      {text}
+    </Text>
   );
 }
 
@@ -118,7 +304,11 @@ export function Row({
         <Text style={[t.type.body, { color: destructive ? t.colors.red : t.colors.label }]}>{title}</Text>
         {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 2 }]}>{subtitle}</Text>}
       </View>
-      {!!value && <Text style={[t.type.body, styles.rowValue, { color: t.colors.secondary }]} numberOfLines={1}>{value}</Text>}
+      {!!value && (
+        <Text style={[t.type.body, styles.rowValue, { color: t.colors.secondary }]} numberOfLines={1}>
+          {value}
+        </Text>
+      )}
       {showChevron && <Ionicons name="chevron-forward" size={18} color={t.colors.tertiary} style={{ marginLeft: 6 }} />}
     </>
   );
@@ -138,11 +328,15 @@ export function Row({
 }
 
 /** Encolhe para 0,97 ao apertar, por mola sem pulinho; com "Reduzir movimento", só esmaece. */
-export function PressableScale({ children, style, disabled, ...props }: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function PressableScale({
+  children,
+  style,
+  disabled,
+  ...props
+}: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
-  const to = (value: number) =>
-    Animated.spring(v, { toValue: value, useNativeDriver: true, bounciness: 0, speed: value ? 40 : 20 }).start();
+  const to = (value: number) => Animated.spring(v, { toValue: value, useNativeDriver: true, bounciness: 0, speed: value ? 40 : 20 }).start();
   const animated = reduce
     ? { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] }) }
     : { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) }] };
@@ -298,7 +492,11 @@ export function Toast({ message, onHide }: { message: ToastMessage | null; onHid
         accessibilityRole="alert"
         style={[styles.toast, { backgroundColor: t.colors.cellBg, borderColor: t.colors.separator }]}
       >
-        {m.loading ? <ActivityIndicator color={t.colors.secondary} style={{ marginRight: 10 }} /> : <Ionicons name={icon} size={22} color={color} style={{ marginRight: 10 }} />}
+        {m.loading ? (
+          <ActivityIndicator color={t.colors.secondary} style={{ marginRight: 10 }} />
+        ) : (
+          <Ionicons name={icon} size={22} color={color} style={{ marginRight: 10 }} />
+        )}
         <Text style={[t.type.footnote, { color: t.colors.label, flexShrink: 1 }]}>{m.text}</Text>
       </Pressable>
     </Animated.View>
@@ -331,10 +529,7 @@ export function Chip({ label, selected, disabled, onPress }: { label: string; se
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [
-        styles.chip,
-        { backgroundColor: selected ? t.colors.tint : t.colors.fill, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
-      ]}
+      style={({ pressed }) => [styles.chip, { backgroundColor: selected ? t.colors.tint : t.colors.fill, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
       <Text style={[t.type.footnote, { color: selected ? t.colors.onTint : t.colors.label, fontWeight: '500' }]}>{label}</Text>
     </Pressable>
@@ -342,7 +537,17 @@ export function Chip({ label, selected, disabled, onPress }: { label: string; se
 }
 
 /** Tela sem conteúdo: ícone, título, explicação e uma ação. */
-export function EmptyState({ icon, title, message, action }: { icon: IconName; title: string; message: string; action?: { title: string; onPress: () => void } }) {
+export function EmptyState({
+  icon,
+  title,
+  message,
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  message: string;
+  action?: { title: string; onPress: () => void };
+}) {
   const t = useTheme();
   return (
     <View style={styles.empty}>
@@ -385,8 +590,13 @@ export function ButtonRow({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  screenContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 },
-  group: { marginBottom: 28 },
+  screenContent: { paddingHorizontal: 16, paddingTop: 8 },
+  group: { marginBottom: 24 },
+  disclosureValue: { marginLeft: 8, maxWidth: '55%', flexShrink: 1 },
+  disclosureBody: { paddingBottom: 6 },
+  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingLeft: 28, paddingRight: 16, paddingVertical: 8 },
+  iconButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  saveStatus: { marginHorizontal: 16, marginTop: -16, marginBottom: 20 },
   groupHeader: { marginHorizontal: 16, marginBottom: 6 },
   groupFooter: { marginHorizontal: 16, marginTop: 6 },
   groupBody: { borderRadius: 12, overflow: 'hidden' },

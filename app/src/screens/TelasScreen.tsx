@@ -10,7 +10,7 @@ import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
 import { useTheme } from '../theme';
 import type { ComputerKind, Mode, ModeRunResult, Setup, SetupComputer, SetupMonitor } from '../types';
-import { Cell, EmptyState, Group, Screen, StatusDot, StatusPill, type PillState } from '../ui';
+import { Cell, Disclosure, EmptyState, Group, Screen, StatusDot, StatusPill, useAccordion, type PillState } from '../ui';
 
 const kindLabel = (kind: ComputerKind) => (kind === 'mac' ? 'macOS' : 'Windows');
 
@@ -92,7 +92,8 @@ function ComputerGroup({ view, setup, computer, modes }: { view: AgentView; setu
   const isPc = self && computer.kind === 'windows';
   const asleep = view.link === 'offline' && view.errorStatus == null;
   const ids = new Set(modes.map((m) => m.id));
-  const failure = lastResult && !lastResult.result.ok && lastResult.agentLocalId === view.agent.id && ids.has(lastResult.result.modeId) ? lastResult.result : null;
+  const failure =
+    lastResult && !lastResult.result.ok && lastResult.agentLocalId === view.agent.id && ids.has(lastResult.result.modeId) ? lastResult.result : null;
   const silent = noAnswer && noAnswer.agentLocalId === view.agent.id && ids.has(noAnswer.modeId) ? noAnswer : null;
 
   return (
@@ -105,15 +106,15 @@ function ComputerGroup({ view, setup, computer, modes }: { view: AgentView; setu
         </View>
       ) : (
         <>
-          {modes.length > 0 ? (
-            <ModeGrid view={view} setup={setup} modes={modes} />
-          ) : (
-            <Message text="Nenhum modo ainda. Crie em Ajustes → Modos." />
-          )}
+          {modes.length > 0 ? <ModeGrid view={view} setup={setup} modes={modes} /> : <Message text="Nenhum modo ainda. Crie em Ajustes → Modos." />}
           {!self && asleep && <Message text="Os modos deste computador também precisam do PC ligado." />}
         </>
       )}
-      {failure && <View style={{ marginTop: 12 }}><FailureGroup result={failure} /></View>}
+      {failure && (
+        <View style={{ marginTop: 12 }}>
+          <FailureGroup result={failure} />
+        </View>
+      )}
       {silent && (
         <View style={{ marginTop: 12 }}>
           <Group
@@ -169,11 +170,28 @@ function AgentSection({ view }: { view: AgentView }) {
   );
 }
 
+/** A entrada lida agora pelo PC e o computador do cadastro que usa essa entrada. */
+function monitorReading(monitor: SetupMonitor, view: AgentView, setup: Setup) {
+  const reading = view.status?.monitors.find((m) => m.id === monitor.id)?.currentInput ?? null;
+  const owner = reading === null ? undefined : setup.computers.find((c) => monitor.inputs[c.id] === reading);
+  return { reading, owner };
+}
+
+/** Resumo da linha recolhida: "2 mostrando o PC", "1 mostrando o PC · 1 mostrando o Mac". */
+function monitorsSummary(list: { monitor: SetupMonitor; view: AgentView; setup: Setup }[]): string {
+  const counts = new Map<string, number>();
+  for (const { monitor, view, setup } of list) {
+    const { reading, owner } = monitorReading(monitor, view, setup);
+    const key = reading === null ? 'sem leitura' : owner ? `mostrando o ${owner.name}` : 'em outra entrada';
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].map(([k, n]) => `${n} ${k}`).join(' · ');
+}
+
 /** Uma linha por monitor do cadastro, com a entrada lida agora pelo PC. */
 function MonitorLine({ monitor, view, setup }: { monitor: SetupMonitor; view: AgentView; setup: Setup }) {
   const t = useTheme();
-  const reading = view.status?.monitors.find((m) => m.id === monitor.id)?.currentInput ?? null;
-  const owner = reading === null ? undefined : setup.computers.find((c) => monitor.inputs[c.id] === reading);
+  const { reading, owner } = monitorReading(monitor, view, setup);
   const line =
     reading === null
       ? { color: t.colors.tertiary, text: 'Desligado no PC ou sem leitura agora' }
@@ -195,11 +213,11 @@ function MonitorLine({ monitor, view, setup }: { monitor: SetupMonitor; view: Ag
 export function TelasScreen() {
   const openScanner = useOpenScanner();
   const { views, refreshing, refresh, lastResult, applying } = useStore();
+  const { open, toggle } = useAccordion();
   const failure = lastResult && !lastResult.result.ok ? lastResult : null;
   const failureView = failure ? views.find((v) => v.agent.id === failure.agentLocalId) : undefined;
   // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia (incidente de 2026-12-15).
-  const screensStuck =
-    !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
+  const screensStuck = !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
   const monitors = views.flatMap((view) => (view.setup ? view.setup.monitors.map((monitor) => ({ view, setup: view.setup!, monitor })) : []));
   // "Desligar o PC" no fim, para cada PC Windows que responde (sem resposta, o lugar é do "Ligar o PC").
   const shutdowns = views.filter((v) => v.agent.kind === 'windows' && v.setup && !(v.link === 'offline' && v.errorStatus == null));
@@ -233,10 +251,12 @@ export function TelasScreen() {
       )}
 
       {monitors.length > 0 && (
-        <Group header="Monitores">
-          {monitors.map(({ view, setup, monitor }) => (
-            <MonitorLine key={`${view.agent.id}:${monitor.id}`} monitor={monitor} view={view} setup={setup} />
-          ))}
+        <Group>
+          <Disclosure title="Monitores" value={monitorsSummary(monitors)} open={open === 'monitors'} onToggle={() => toggle('monitors')}>
+            {monitors.map(({ view, setup, monitor }) => (
+              <MonitorLine key={`${view.agent.id}:${monitor.id}`} monitor={monitor} view={view} setup={setup} />
+            ))}
+          </Disclosure>
         </Group>
       )}
 

@@ -6,7 +6,9 @@ import { addComputer, removeComputer, renameComputer } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme, type ThemeColors } from '../theme';
 import type { SetupComputer } from '../types';
-import { ButtonRow, Cell, Chip, ChipRow, DestructiveButton, Group, Note, PrimaryButton, Screen, SecondaryButton, StatusDot } from '../ui';
+import { ButtonRow, Cell, DestructiveButton, Disclosure, Group, Note, OptionRow, Row, Screen, SecondaryButton, StatusDot, useAccordion } from '../ui';
+
+type Fold = { open: string | null; toggle: (key: string) => void };
 
 /** Estado do pareamento, pelo `link` e pelo `error` do agente. */
 function linkStatus({ agent: computer, link, error }: AgentView, c: ThemeColors): { color: string; text: string } {
@@ -31,26 +33,35 @@ function Kind({ children }: { children: string }) {
   return <Text style={[t.type.caption, { color: t.colors.secondary, fontWeight: '600' }]}>{children.toUpperCase()}</Text>;
 }
 
-function AgentCell({ view }: { view: AgentView }) {
+function AgentCell({ view, fold }: { view: AgentView; fold: Fold }) {
   const t = useTheme();
   const { forgetAgent } = useStore();
   const computer = view.agent;
   const status = linkStatus(view, t.colors);
+  const key = `agent:${computer.id}`;
+  const short = view.link === 'online' ? 'Conectado' : view.link === 'checking' || view.link === 'searching' ? 'Procurando…' : 'Sem resposta';
   return (
-    <Cell>
-      <Kind>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Kind>
-      <Text style={[t.type.title, { color: t.colors.label, marginTop: 2 }]}>{computer.name}</Text>
-      <View style={styles.statusRow}>
-        <StatusDot color={status.color} />
-        <Text style={[t.type.footnote, { color: status.color, flexShrink: 1 }]}>{status.text}</Text>
-      </View>
-      <DestructiveButton title="Esquecer" onPress={() => forgetAgent(computer.id)} />
-      {computer.kind === 'windows' && <RestartPc computer={computer} />}
-    </Cell>
+    <Disclosure
+      title={computer.name}
+      value={short}
+      valueTone={view.link === 'online' ? 'green' : view.link === 'offline' || view.link === 'outdated' ? 'red' : 'orange'}
+      open={fold.open === key}
+      onToggle={() => fold.toggle(key)}
+    >
+      <Cell>
+        <Kind>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Kind>
+        <View style={styles.statusRow}>
+          <StatusDot color={status.color} />
+          <Text style={[t.type.footnote, { color: status.color, flexShrink: 1 }]}>{status.text}</Text>
+        </View>
+        <DestructiveButton title="Esquecer" onPress={() => forgetAgent(computer.id)} />
+        {computer.kind === 'windows' && <RestartPc computer={computer} />}
+      </Cell>
+    </Disclosure>
   );
 }
 
-function RegistryComputerCell({ view, computer }: { view: AgentView; computer: SetupComputer }) {
+function RegistryComputerCell({ view, computer, fold }: { view: AgentView; computer: SetupComputer; fold: Fold }) {
   const t = useTheme();
   const { editSetup } = useStore();
   const [renaming, setRenaming] = useState(false);
@@ -72,61 +83,70 @@ function RegistryComputerCell({ view, computer }: { view: AgentView; computer: S
     else setName(computer.name);
   };
 
+  const key = `registry:${view.agent.id}:${computer.id}`;
   return (
-    <Cell>
-      <View style={styles.kindRow}>
-        <View style={{ flex: 1 }}>
-          <Kind>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Kind>
+    <Disclosure
+      title={computer.name}
+      value={isSelf ? 'Este PC' : computer.kind === 'mac' ? 'macOS' : 'Windows'}
+      open={fold.open === key}
+      onToggle={() => fold.toggle(key)}
+    >
+      <Cell>
+        <View style={styles.kindRow}>
+          <View style={{ flex: 1 }}>
+            <Kind>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Kind>
+          </View>
+          {isSelf && <Text style={[t.type.caption, { color: t.colors.green, fontWeight: '600' }]}>Este PC</Text>}
         </View>
-        {isSelf && <Text style={[t.type.caption, { color: t.colors.green, fontWeight: '600' }]}>Este PC</Text>}
-      </View>
-      {renaming ? (
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          autoFocus
-          onSubmitEditing={saveName}
-          onBlur={saveName}
-          returnKeyType="done"
-          accessibilityLabel="Nome do computador"
-          style={[t.type.title, styles.nameInput, { color: t.colors.label, borderBottomColor: t.colors.tint }]}
-        />
-      ) : (
-        <Text style={[t.type.title, { color: t.colors.label, marginTop: 2 }]}>{computer.name}</Text>
-      )}
-      {error && <Note tone="red">{error}</Note>}
-      {confirm ? (
-        <>
-          <Note tone="label" style={{ marginTop: 8 }}>{`Remover ${computer.name}? Os modos dele também saem.`}</Note>
+        {renaming ? (
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            autoFocus
+            onSubmitEditing={saveName}
+            onBlur={saveName}
+            returnKeyType="done"
+            accessibilityLabel="Nome do computador"
+            style={[t.type.title, styles.nameInput, { color: t.colors.label, borderBottomColor: t.colors.tint }]}
+          />
+        ) : (
+          <Text style={[t.type.title, { color: t.colors.label, marginTop: 2 }]}>{computer.name}</Text>
+        )}
+        {error && <Note tone="red">{error}</Note>}
+        {confirm ? (
+          <>
+            <Note tone="label" style={{ marginTop: 8 }}>{`Remover ${computer.name}? Os modos dele também saem.`}</Note>
+            <ButtonRow>
+              <SecondaryButton title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
+              <DestructiveButton
+                title="Remover"
+                onPress={async () => {
+                  if (await run((s) => removeComputer(s, computer.id))) setConfirm(false);
+                }}
+                style={{ flex: 1 }}
+              />
+            </ButtonRow>
+          </>
+        ) : (
           <ButtonRow>
-            <SecondaryButton title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
-            <DestructiveButton
-              title="Remover"
-              onPress={async () => {
-                if (await run((s) => removeComputer(s, computer.id))) setConfirm(false);
+            <SecondaryButton
+              title="Renomear"
+              onPress={() => {
+                setName(computer.name);
+                setRenaming(true);
               }}
               style={{ flex: 1 }}
             />
+            {!isSelf && <DestructiveButton title="Remover" onPress={() => setConfirm(true)} style={{ flex: 1 }} />}
           </ButtonRow>
-        </>
-      ) : (
-        <ButtonRow>
-          <SecondaryButton
-            title="Renomear"
-            onPress={() => {
-              setName(computer.name);
-              setRenaming(true);
-            }}
-            style={{ flex: 1 }}
-          />
-          {!isSelf && <DestructiveButton title="Remover" onPress={() => setConfirm(true)} style={{ flex: 1 }} />}
-        </ButtonRow>
-      )}
-    </Cell>
+        )}
+      </Cell>
+    </Disclosure>
   );
 }
 
-function RegistryComputers({ view, header }: { view: AgentView; header: string }) {
+function RegistryComputers({ view, header, fold }: { view: AgentView; header: string; fold: Fold }) {
+  const t = useTheme();
   const { editSetup } = useStore();
   const [error, setError] = useState<string | null>(null);
   const setup = view.setup;
@@ -147,15 +167,11 @@ function RegistryComputers({ view, header }: { view: AgentView; header: string }
   return (
     <Group header={header} footer="Para onde os monitores da mesa podem ir. O Mac não precisa de launcher.">
       {setup.computers.map((c) => (
-        <RegistryComputerCell key={c.id} view={view} computer={c} />
+        <RegistryComputerCell key={c.id} view={view} computer={c} fold={fold} />
       ))}
-      <Cell>
-        <ChipRow>
-          <Chip label="+ Mac" onPress={() => void add('mac')} />
-          <Chip label="+ Windows" onPress={() => void add('windows')} />
-        </ChipRow>
-        {error && <Note tone="red">{error}</Note>}
-      </Cell>
+      <Row icon="add" iconColor={t.colors.tint} title="Adicionar Mac" onPress={() => void add('mac')} accessory="none" />
+      <Row icon="add" iconColor={t.colors.tint} title="Adicionar Windows" onPress={() => void add('windows')} accessory="none" />
+      {error && <OptionRow title={error} destructive />}
     </Group>
   );
 }
@@ -164,28 +180,25 @@ function RegistryComputers({ view, header }: { view: AgentView; header: string }
 export function ComputersScreen() {
   const openScanner = useOpenScanner();
   const { views } = useStore();
+  const fold = useAccordion();
+  const t = useTheme();
 
   return (
     <Screen>
-      <Group footer="Para parear, abra o SwitchMonitor no computador e escaneie o QR code. Não precisa digitar nada.">
-        <Cell>
-          <PrimaryButton title="Parear com o PC" icon="qr-code-outline" onPress={openScanner} />
-        </Cell>
-      </Group>
-
-      <Group header="Pareados">
+      <Group header="Pareados" footer="Para parear, abra o SwitchMonitor no computador e escaneie o QR code. Não precisa digitar nada.">
         {views.length === 0 && (
           <Cell>
             <Note style={{ marginTop: 0 }}>Nenhum computador pareado ainda.</Note>
           </Cell>
         )}
         {views.map((v) => (
-          <AgentCell key={v.agent.id} view={v} />
+          <AgentCell key={v.agent.id} view={v} fold={fold} />
         ))}
+        <Row icon="qr-code-outline" iconColor={t.colors.tint} title="Parear com o PC" onPress={openScanner} accessory="none" />
       </Group>
 
       {views.map((v) => (
-        <RegistryComputers key={v.agent.id} view={v} header={views.length > 1 ? `Cadastro de ${v.agent.name}` : 'Computadores do cadastro'} />
+        <RegistryComputers fold={fold} key={v.agent.id} view={v} header={views.length > 1 ? `Cadastro de ${v.agent.name}` : 'Computadores do cadastro'} />
       ))}
     </Screen>
   );
