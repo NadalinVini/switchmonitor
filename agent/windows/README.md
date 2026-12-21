@@ -26,7 +26,7 @@ Na primeira execução:
 
 Depois disso ele inicia só na bandeja. Para ver os QR codes de novo, clique duas vezes no ícone ou simplesmente abra o exe outra vez (a instância que já roda mostra a janela).
 
-Visual: tema escuro monocromático desenhado à mão (`Theme.cs`, `Controls.cs`, `PairingForm.cs`), com barra de título escura no Windows 11 e menu da bandeja no mesmo tema. Menu da bandeja: Parear celular, Iniciar com o Windows, Abrir pasta de logs e Sair.
+Visual: tema escuro monocromático desenhado à mão (`Theme.cs`, `Controls.cs`, `PairingForm.cs`), com barra de título escura no Windows 11 e menu da bandeja no mesmo tema. Menu da bandeja: Modos, Parear celular, Iniciar com o Windows, Abrir pasta de logs e Sair.
 
 "Gerar novo token" (na janela de pareamento) derruba na hora os celulares já pareados; eles precisam escanear de novo.
 
@@ -46,6 +46,12 @@ Desde a v0.5.0 o agente guarda o cadastro e aplica os modos (API v2 em [docs/arq
 
 Para voltar o PC a "sem cadastro": feche o launcher, apague `setup.json`, `setup.json.bak` e `setup.json.tmp` (se existir) e abra de novo. Sem o `setup.json`, o `.bak` não é usado, mas um `.tmp` legível seria.
 
+### Teclas de atalho, bandeja e comando (v0.6.0)
+
+- **Teclas de atalho globais:** cada modo do cadastro pode ter uma tecla (`Ctrl+Alt+Shift+1`, `F13`…), registrada com `RegisterHotKey` numa janela escondida da thread da bandeja e refeita a cada gravação do cadastro. Se outro programa já usa a tecla, ela fica sem registro e o motivo aparece em `GET /status` (`hotkeys`) e no app (editor de modo). Aplicar por tecla grava a origem `hotkey` no histórico.
+- **Menu da bandeja → Modos:** lista os modos, com ✓ no ativo; clicar aplica (origem `tray`) e a bandeja avisa o resultado num balão.
+- **Comando `switchmonitor`:** `switchmonitor modos`, `switchmonitor modo "jogar na tv"` e `switchmonitor estado`, com código de saída 0/1/2 (docs/arquitetura.md). O `switchmonitor.exe` é compilado de `agent/cli` junto com o launcher; ligue-o ao Path com `--install-command`.
+
 ### Modos de linha de comando
 
 | Argumento | O que faz |
@@ -54,6 +60,7 @@ Para voltar o PC a "sem cadastro": feche o launcher, apague `setup.json`, `setup
 | `--console` | só o agente, com log no terminal (desenvolvimento) |
 | `--print-pairing` | imprime os dois links de pareamento e sai |
 | `--create-shortcut` | cria o atalho "SwitchMonitor" na Área de Trabalho (ícone salvo em `%USERPROFILE%\.switchmonitor\SwitchMonitor.ico`) e sai |
+| `--install-command` | põe a pasta do exe no Path do usuário (`HKCU\Environment`) para o comando `switchmonitor` funcionar em qualquer terminal novo, e sai. Rode no Terminal do usuário, não num shell do Claude (o HKCU é virtualizado lá). Se o Path do usuário não for um valor de texto, não muda nada e sai com erro |
 
 Só uma instância roda por vez (mutex `Local\SwitchMonitor.Agent`). Ao fechar o launcher, o Expo é encerrado junto (Job Object), mesmo se o processo for morto.
 
