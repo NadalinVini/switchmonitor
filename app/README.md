@@ -18,9 +18,11 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 |---|---|
 | Início | os modos de cada computador, com o modo aceso agora; um toque aplica o modo inteiro (telas, entradas, som e Steam) |
 | Computadores | escanear QR code, computadores pareados (status, renomear, remover) e destinos sem launcher (+ Mac / + Windows) |
-| Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar, com a tecla de atalho que o PC registra), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
+| Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar, com a tecla de atalho que o PC registra), **Energia**, **Atalhos** (endereço, MAC, URLs dos modos e o token, oculto até "Mostrar o token", para os Atalhos do iPhone e a caixa da sala), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
 
 **Desligar o PC (v0.5.0 do app):** o botão "Desligar o PC" (com confirmação) fica ao lado dos modos do PC, e Configurações → "Ao desligar o PC" liga/desliga a regra que passa a mesa para o Mac e define a tecla de desligar. O pedido espera até 90 s; sem resposta, o app diz que o pedido foi enviado. Como ligar o PC: [docs/ligar-o-pc.md](../docs/ligar-o-pc.md).
+
+**Atalhos (v0.6.0 do app):** Configurações → Atalhos mostra o que os Atalhos do iPhone e a caixa da sala precisam, com botão "Copiar" em cada item. Receitas: [docs/atalhos-iphone.md](../docs/atalhos-iphone.md); caixa: [devices/caixa-sala/README.md](../devices/caixa-sala/README.md).
 
 ## Onde fica o cadastro
 
@@ -47,6 +49,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/pairing.ts` | Lê os links de pareamento (`switchmonitor://pair?...`, `exp://.../--/pair?...`) |
 | `src/components/QrScanner.tsx` | Câmera (expo-camera) que lê o QR code do launcher |
 | `src/api.ts` | Cliente HTTP do agente (token no header `X-Switch-Token`) |
+| `src/shortcuts.ts` | Monta os dados da tela Atalhos (endereço `.local`, IP, MAC e URLs com `origin=iphone`), sem o token |
 | `src/storage.ts` | AsyncStorage; cadastro inicial vazio |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |
 | `src/screens/*` | Telas |
