@@ -143,8 +143,13 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
     async Task<DisplayApplyResult> ApplyDisplaysAsync(List<string> ids, string? primary)
     {
         try { return await hw.ApplyDisplaysAsync(ids, primary); }
+        // Motivo conhecido (driver de vídeo, tela de bloqueio): a mensagem já explica e vai para o resumo no log.
         catch (DisplayUnavailableException ex) { return new DisplayApplyResult(false, ex.Message, [], null, ex.Reason); }
-        catch (Exception ex) { return new DisplayApplyResult(false, ex.Message, [], null); }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Falha inesperada ao mudar as telas ({Screens})", string.Join(", ", ids));
+            return new DisplayApplyResult(false, ex.Message, [], null);
+        }
     }
 
     async Task<StepResult> SwitchInputAsync(InputOp op)
@@ -161,11 +166,16 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         });
     }
 
-    /// Uma exceção dentro do passo vira "fail" e o resto do modo continua.
-    static async Task<StepResult> RunStepAsync(string kind, string label, Func<Task<StepResult>> run)
+    /// Uma exceção dentro do passo vira "fail" e o resto do modo continua. O passo leva só a mensagem;
+    /// a exceção inteira, com a pilha, vai para o log.
+    async Task<StepResult> RunStepAsync(string kind, string label, Func<Task<StepResult>> run)
     {
         try { return await run(); }
-        catch (Exception ex) { return new StepResult(kind, label, StepStatus.Fail, ex.Message); }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Falha inesperada no passo {Step}", label);
+            return new StepResult(kind, label, StepStatus.Fail, ex.Message);
+        }
     }
 
     async Task<StepResult> ApplyAudioAsync(Mode mode, List<NamedRef> prefs, bool screensTurnedOn)
