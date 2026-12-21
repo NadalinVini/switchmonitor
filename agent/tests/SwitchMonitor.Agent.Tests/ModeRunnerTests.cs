@@ -10,6 +10,7 @@ sealed class FakeHardware : IModeHardware
     /// <summary>Uma lista por consulta de áudio; a última se repete.</summary>
     public readonly Queue<List<AudioDeviceDto>> AudioRounds = new();
     public TaskCompletionSource? HoldFirstApply;
+    public int ListAudioFailures;
     List<AudioDeviceDto> _audio = [];
 
     public bool IsLocked() => Locked;
@@ -27,7 +28,11 @@ sealed class FakeHardware : IModeHardware
         Calls.Add($"input:{monitorId}={input}");
         return Task.FromResult(Input(monitorId, input));
     }
-    public IReadOnlyList<AudioDeviceDto> ListAudio() => _audio = AudioRounds.Count > 0 ? AudioRounds.Dequeue() : _audio;
+    public IReadOnlyList<AudioDeviceDto> ListAudio()
+    {
+        if (ListAudioFailures > 0) { ListAudioFailures--; throw new System.Runtime.InteropServices.COMException("enumeração falhou"); }
+        return _audio = AudioRounds.Count > 0 ? AudioRounds.Dequeue() : _audio;
+    }
     public AudioApplyResult SetDefaultAudio(AudioDeviceDto device) { Calls.Add($"audio:{device.Id}"); return new(true, null, device.Id, device.Name); }
     public (bool Ok, string? Message) Steam(string action) { Calls.Add($"steam:{action}"); return (true, null); }
     public Task DelayAsync(TimeSpan delay) { Calls.Add("delay"); return Task.CompletedTask; }
@@ -145,13 +150,50 @@ public class ModeRunnerTests : IDisposable
     {
         var hw = new FakeHardware { HoldFirstApply = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         var hold = hw.HoldFirstApply;
+        hw.AudioRounds.Enqueue([TvOut()]);
         var (runner, _, _) = NewRunner(hw);
         var first = runner.ApplyAsync(Fixtures.JogarNaTv, "app");
         var second = runner.ApplyAsync(Fixtures.Trabalho, "hotkey");
         Assert.Equal(new[] { "displays:AW,TV|TV" }, hw.Calls);   // o segundo espera a vez
         hold.SetResult();
         await Task.WhenAll(first, second);
-        Assert.Equal(new[] { "displays:AW,TV|TV", "input:AW=17", "displays:TV|TV", "steam:open", "input:AW=17" }, hw.Calls);
+        Assert.Equal(new[] { "displays:AW,TV|TV", "input:AW=17", "displays:TV|TV", "audio:tv-audio", "steam:open", "input:AW=17" }, hw.Calls);
+    }
+
+    [Fact]
+    public async Task Audio_ListFailsOnce_KeepsWaiting()
+    {
+        var hw = new FakeHardware { ListAudioFailures = 1 };
+        hw.AudioRounds.Enqueue([TvOut()]);
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(Fixtures.JogarNaTv, "app");
+        Assert.Equal(1, hw.Calls.Count(c => c == "delay"));
+        Assert.Contains("audio:tv-audio", hw.Calls);
+        Assert.Equal(StepStatus.Ok, r.Steps.Single(s => s.Kind == StepKind.Audio).Status);
+    }
+
+    [Fact]
+    public async Task Audio_ScreenJustTurnedOn_WaitsForItsOutput()
+    {
+        var hw = new FakeHardware();
+        hw.AudioRounds.Enqueue([]);
+        hw.AudioRounds.Enqueue([TvOut()]);
+        var (runner, _, _) = NewRunner(hw);
+        await runner.ApplyAsync(Fixtures.JogarNaTv, "app");
+        Assert.Equal(1, hw.Calls.Count(c => c == "delay"));
+        Assert.Contains("audio:tv-audio", hw.Calls);
+    }
+
+    [Fact]
+    public async Task Audio_ScreenJustTurnedOn_StopsWaitingOnceAnOutputIsAvailable()
+    {
+        var hw = new FakeHardware { Displays = Fixtures.TvDisplays() };
+        hw.AudioRounds.Enqueue([]);
+        hw.AudioRounds.Enqueue([Fixtures.Audio("aw-audio", AwName)]);
+        var (runner, _, _) = NewRunner(hw);
+        await runner.ApplyAsync(Fixtures.Mesa, "app");
+        Assert.Equal(1, hw.Calls.Count(c => c == "delay"));
+        Assert.Contains("audio:aw-audio", hw.Calls);
     }
 
     [Theory]

@@ -83,6 +83,10 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
 
         var plan = ModePlanner.Plan(setup, mode, displays, selfId);
 
+        var wasActive = displays?.Where(d => d.Active).Select(d => d.Id).ToHashSet(Cmp);
+        var screensTurnedOn = wasActive is not null
+            && (plan.Before ?? []).Concat(plan.After ?? []).Any(id => !wasActive.Contains(id));
+
         var screensErrors = new List<string>();
         string? screensReason = null;
         void ScreensFailed(DisplayApplyResult r)
@@ -126,7 +130,7 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         // Sem telas no modo mas a lista falhou: o erro não tem passo próprio; o log abaixo o registra.
         else if (listError is not null) log.LogWarning("Lista de telas indisponível: {Error}", listError);
 
-        if (mode.Audio is { Count: > 0 } prefs) steps.Add(await RunStepAsync(StepKind.Audio, "Som", () => ApplyAudioAsync(mode, prefs)));
+        if (mode.Audio is { Count: > 0 } prefs) steps.Add(await RunStepAsync(StepKind.Audio, "Som", () => ApplyAudioAsync(mode, prefs, screensTurnedOn)));
         if (mode.Steam is { } steam) steps.Add(await RunStepAsync(StepKind.Steam, "Steam Big Picture", () =>
         {
             var (ok, message) = hw.Steam(steam);
@@ -164,16 +168,22 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         catch (Exception ex) { return new StepResult(kind, label, StepStatus.Fail, ex.Message); }
     }
 
-    async Task<StepResult> ApplyAudioAsync(Mode mode, List<NamedRef> prefs)
+    async Task<StepResult> ApplyAudioAsync(Mode mode, List<NamedRef> prefs, bool screensTurnedOn)
     {
         IReadOnlyList<AudioDeviceDto> devices = [];
-        AudioEvaluation eval;
+        var eval = new AudioEvaluation(null, false);
         for (var round = 0; ; round++)
         {
             try { devices = hw.ListAudio(); }
-            catch (Exception ex) when (ex is COMException or InvalidCastException) { devices = []; }
+            catch (Exception ex) when (ex is COMException or InvalidCastException)
+            {
+                log.LogWarning(ex, "A lista de saídas de som falhou (rodada {Round})", round);
+                if (round < AudioLastRound) { await hw.DelayAsync(AudioPoll); continue; }
+                devices = [];
+            }
             eval = LiveRules.EvaluateAudio(prefs, devices);
-            if (!eval.WorthWaiting || round == AudioLastRound) break;
+            // Tela que acabou de ligar: a saída HDMI dela some do Windows enquanto desligada, então espera até aparecer.
+            if (!(eval.WorthWaiting || (screensTurnedOn && eval.Best is null)) || round == AudioLastRound) break;
             await hw.DelayAsync(AudioPoll);
         }
 
