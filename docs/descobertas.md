@@ -166,6 +166,13 @@ Registro do que foi **medido** (não só pesquisado). Acrescente uma entrada a c
 | Início automático depois de ligar | ⚠️ Na primeira vez, abriu a versão 0.4.1, porque `HKCU\...\Run` apontava para o exe da pasta principal. Corrigido apontando para a versão 0.7.0. |
 | Ponte no Mac | ✅ O serviço foi instalado com o LaunchAgent, compilado no Mac a partir do repositório (o .NET já estava instalado lá). O botão "Testar a ponte" respondeu pelo `.local`. |
 
+Correção do login automático, no mesmo dia:
+- **Primeira tentativa:** o `netplwiz` gravou o nome interno `vinin` no lugar do e-mail da conta Microsoft. O Windows mostrou "We are unable to connect right now" e parou na senha.
+- **Com o e-mail:** gravou certo, mas o usuário não sabia a senha da conta Microsoft. O PIN não serve para o login automático.
+- **Conta Jogos:** uma conta local separada só para jogos foi descartada, porque os apps instalados só na conta antiga não aparecem nela.
+- **Solução:** a conta foi convertida para **conta local sem senha** (`vinin`), e o login automático foi refeito com ela.
+- **Resultado:** ✅ desligar pelo app, ligar pelo botão (ponte no Mac) e o Windows entra sozinho com o SwitchMonitor subindo.
+
 Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e o reinício pelo menu Iniciar; o "Jogar na TV" logo depois do login; a caixa da sala.
 
 ## Próximos testes (em ordem)
