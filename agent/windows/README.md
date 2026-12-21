@@ -52,6 +52,13 @@ Para voltar o PC a "sem cadastro": feche o launcher, apague `setup.json`, `setup
 - **Menu da bandeja → Modos:** lista os modos, com ✓ no ativo; clicar aplica (origem `tray`) e a bandeja avisa o resultado num balão.
 - **Comando `switchmonitor`:** `switchmonitor modos`, `switchmonitor modo "jogar na tv"` e `switchmonitor estado`, com código de saída 0/1/2 (docs/arquitetura.md). O `switchmonitor.exe` é compilado de `agent/cli` junto com o launcher; ligue-o ao Path com `--install-command`.
 
+### Desligar e ligar o PC (v0.7.0)
+
+- **Desligar:** menu da bandeja → "Desligar o PC…", tecla de desligar (dois toques em até 3 s), `switchmonitor desligar` ou o app. Todos passam por `POST /power/shutdown`: aplica a regra "Ao desligar o PC" (monitores ligados no Windows vão para o Mac), grava no histórico (`desligar`) e chama `shutdown /s /f /t 5`. Pedidos repetidos em 30 s são ignorados.
+- **Desligar por fora** (menu Iniciar etc.): o launcher escuta `SessionEnding` e aplica a regra em até 2 s, exceto em reinício (evento 1074) ou quando o próprio agente pediu. Detalhes e limite em docs/arquitetura.md.
+- **Ligar:** Wake-on-LAN; configuração única em [docs/ligar-o-pc.md](../../docs/ligar-o-pc.md).
+- **Nunca chame `/power/shutdown` nem `shutdown.exe` em testes** sem o usuário pedir naquele momento.
+
 ### Modos de linha de comando
 
 | Argumento | O que faz |

@@ -111,10 +111,12 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
       "steam": "open"
     },
     { "id": "trabalho", "name": "Trabalho", "computerId": "mac", "desk": { "TXXVM9651ECU": "mac", "DV9T1Y2": "mac" }, "screens": null, "audio": null, "steam": null }
-  ]
+  ],
+  "power": { "deskToMacOnShutdown": true, "shutdownHotkey": null }
 }
 ```
 - `revision` sobe a cada gravação (0 = nunca gravado). O `PUT` só grava se a `revision` enviada for a do PC: quem editou uma cópia velha recebe 409, relê e refaz a mudança.
+- `power` (v0.7.0, opcional): `deskToMacOnShutdown` (regra "Ao desligar o PC", padrão `true`) e `shutdownHotkey` (tecla de desligar, mesmo formato das dos modos, ou `null`; não pode repetir a de um modo). Ausente = padrão.
 - `computers`: este PC (o `id` é o do agente, o mesmo de `/health`) e os destinos sem agente, como o Mac. `kind`: `windows` ou `mac`.
 - `monitors[].inputs`: id do computador → código MCCS da entrada, em decimal (tabela no fim). Chave ausente = ainda sem sugestão (o PC sugere a entrada atual para ele mesmo, HDMI para o Mac e DP para o Windows); `null` = o usuário escolheu "nenhuma".
 - Cada modo:
@@ -153,6 +155,7 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
   ]
 }
 ```
+- A entrada de `POST /power/shutdown` aparece no histórico com `modeId: "desligar"` e `modeName: "Desligar o PC"`.
 - `origin`: de onde veio o pedido: `app`, `hotkey` (tecla de atalho), `cli` (comando), `box` (caixa da sala), `iphone` (Atalhos do iPhone) ou `tray` (bandeja). Outro valor, ou nenhum, vira `other`.
 - `ok`: nenhum passo falhou e o PC não estava bloqueado. `error`: motivo geral (PC bloqueado ou falha inesperada); senão `null`.
 - `locked: true`: o Windows estava na tela de bloqueio. Nada mudou, e `error` sugere entrar no Windows ou reiniciar o PC pelo app.
@@ -189,6 +192,7 @@ Executável separado (`agent/cli`, `switchmonitor.exe`, ao lado do launcher), po
 | `switchmonitor modos` | `GET /modes` | lista os modos (`*` = ativo) |
 | `switchmonitor modo <id ou nome>` | `POST /modes/{chave}/apply?origin=cli` | aplica o modo e espera o resultado |
 | `switchmonitor estado` | `GET /status` | modos ativos e telas ligadas |
+| `switchmonitor desligar` | `POST /power/shutdown?origin=cli` | passa a mesa para o Mac (regra) e desliga o PC em 5 s, sem confirmação |
 
 Códigos de saída: **0** = tudo certo; **1** = o modo voltou com falha ou com o PC bloqueado; **2** = uso errado, o agente não está rodando ou não respondeu, recusou o pedido, ou respondeu algo inesperado. `launcher --install-command` põe a pasta do exe no Path do usuário (`HKCU\Environment`).
 
@@ -305,6 +309,22 @@ Uma tela desligada continua conectada, mas o Windows para de falar DDC com ela. 
 
 ### `POST /power/restart` (v0.4.0)
 Reinicia o PC em 5 s (`shutdown /r /f`): programas abertos são fechados sem salvar. Para quando o vídeo trava e as telas não voltam (incidente de 2026-12-15 em docs/descobertas.md: o agente continuou no ar, mas o PC só voltou no botão de energia). Resposta `{ "ok": true, "error": null }`. O app pede confirmação antes.
+
+### `POST /power/shutdown` (v0.7.0)
+
+Desliga o PC pelo SwitchMonitor. Parâmetro `origin` como em `/modes/{chave}/apply`. O agente espera a vez na fila dos modos, aplica a regra "Ao desligar o PC" (se ligada), grava no histórico e responde com um `ModeRunResult` (`modeId: "desligar"`, `modeName: "Desligar o PC"`, um passo `input` por monitor que foi para o Mac). Só depois da resposta o `shutdown.exe /s /f /t 5` roda (nunca `/hybrid`); o PC some da rede em uns 5 s.
+
+- **Regra "Ao desligar o PC"** (`power.deskToMacOnShutdown` no `Setup`, ligada por padrão): os monitores da mesa que estão ligados no Windows passam para a entrada do "Mac" (o primeiro computador do tipo `mac`). Só mexe em telas ligadas e nunca liga tela.
+- **Tecla de desligar** (`power.shutdownHotkey`, sem padrão): o primeiro toque só avisa; um segundo em até 3 s desliga. O menu da bandeja tem "Desligar o PC…".
+- **Idempotência:** se um desligamento começou há menos de 30 s, o pedido volta na hora com `ok: true` e sem passos, sem rodar a regra nem o `shutdown.exe`. Se o `shutdown.exe` falhar (exceção ou código diferente de 0), o carimbo é apagado e o log registra o erro; dá para pedir de novo.
+- **Id reservado:** `desligar` é o id da entrada de histórico; um modo com esse id é recusado no `PUT /setup` (400 `O id "desligar" é reservado.`) e o nome "Desligar" gera `desligar-2`.
+- O app espera até 90 s (como o comando). Sem resposta, mostra "O pedido foi enviado; o PC pode desligar em instantes."
+
+### Desligar por fora e o evento 1074
+
+Quando o Windows avisa o fim da sessão por desligamento (`SessionEnding`, motivo `SystemShutdown`) e o pedido não veio do agente (`PowerService.StartedAt` com mais de 30 s), o launcher aplica a regra, com limite de 2 s, e nunca cancela o desligamento. Para não agir num reinício, lê o evento **1074** mais recente do log System (dos últimos 2 min): o tipo vem em inglês mesmo no Windows em pt-BR (`restart`, `power off`, `shutdown`); `restart` não aplica. Sem evento legível, aplica. Um segundo aviso em até 60 s é ignorado.
+
+**Limite:** o aviso vem antes de o desligamento ser confirmado. Se outro programa o cancelar (um documento sem salvar, por exemplo), a mesa pode já ter passado para o Mac; a tecla "Mesa" traz o PC de volta. Em queda de energia ou travamento, nada acontece. Passo a passo da configuração: [ligar-o-pc.md](ligar-o-pc.md).
 
 ## Códigos MCCS de entrada (0x60)
 

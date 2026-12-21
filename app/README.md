@@ -20,6 +20,8 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 | Computadores | escanear QR code, computadores pareados (status, renomear, remover) e destinos sem launcher (+ Mac / + Windows) |
 | Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar, com a tecla de atalho que o PC registra), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
 
+**Desligar o PC (v0.5.0 do app):** o botão "Desligar o PC" (com confirmação) fica ao lado dos modos do PC, e Configurações → "Ao desligar o PC" liga/desliga a regra que passa a mesa para o Mac e define a tecla de desligar. O pedido espera até 90 s; sem resposta, o app diz que o pedido foi enviado. Como ligar o PC: [docs/ligar-o-pc.md](../docs/ligar-o-pc.md).
+
 ## Onde fica o cadastro
 
 O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{key}/apply`), e o estado vem de `GET /status`.

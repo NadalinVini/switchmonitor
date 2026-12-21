@@ -4,6 +4,7 @@ Troca a entrada de vídeo de dois monitores entre um **PC Windows** (jogos, Disp
 
 Leia antes de mexer:
 - [docs/descobertas.md](docs/descobertas.md): o que já foi testado no hardware real, com data e resultado. **Atualize sempre que rodar um teste novo.**
+- [docs/ligar-o-pc.md](docs/ligar-o-pc.md): configuração única (BIOS, login automático) para ligar por Wake-on-LAN e desligar o PC, e os riscos aceitos.
 - [docs/arquitetura.md](docs/arquitetura.md): componentes, decisões e a API HTTP do agente (contrato entre app e agentes).
 - [reports/Troca de entrada de monitores via DDC.md](reports/Troca%20de%20entrada%20de%20monitores%20via%20DDC.md): pesquisa de viabilidade (fontes, riscos por fabricante, Mac/Windows).
 
@@ -46,4 +47,5 @@ reports/, research_notes/   pesquisa inicial
 - Nunca decida a lógica por "ler a entrada atual e alternar": envie códigos explícitos por monitor. Leitura de 0x60 em Dell volta em 2 bytes (0x0F0F); use o byte baixo.
 - Trocar a entrada de um monitor, ou aplicar um modo (`POST /modes/{chave}/apply`, ou o antigo `POST /mode`), tira a tela do usuário: só faça isso em teste com autorização dele.
 - O PC é o executor principal (comprovado: ele troca o AW2518HF e o P2419H para o Mac e traz de volta pela DP inativa). O Mac é executor secundário.
+- **Nunca** chame `POST /power/shutdown`, `switchmonitor desligar` ou `shutdown.exe` em testes ou agentes (nem na porta 7480, nem no launcher real) sem o usuário pedir naquele momento: o PC desliga e a sessão cai. Testes usam fakes (`IShutdown`).
 - Documentação e textos do app em português do Brasil.
