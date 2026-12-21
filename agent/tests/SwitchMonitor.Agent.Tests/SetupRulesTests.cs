@@ -137,3 +137,40 @@ public class SetupRulesHotkeyTests
         Assert.Null(r.Setup!.Modes.Single(m => m.Name == "Y").Hotkey);
     }
 }
+
+public class SetupPowerTests
+{
+    const string Self = Fixtures.Pc;
+
+    [Fact]
+    public void PutWithoutPower_KeepsTheStoredOne()
+    {
+        var stored = Fixtures.UserSetup() with { Power = new(false, "Ctrl+Shift+F12") };
+        var r = SetupRules.Validate(Fixtures.UserSetup(), Self, stored);
+        Assert.Equal(new PowerSettings(false, "Ctrl+Shift+F12"), r.Setup!.Power);
+    }
+
+    [Fact]
+    public void PutWithPower_Replaces()
+    {
+        var stored = Fixtures.UserSetup() with { Power = new(false, "Ctrl+Shift+F12") };
+        var r = SetupRules.Validate(Fixtures.UserSetup() with { Power = new(true, null) }, Self, stored);
+        Assert.Equal(new PowerSettings(true, null), r.Setup!.Power);
+    }
+
+    [Fact]
+    public void ShutdownHotkey_IsNormalized() =>
+        Assert.Equal("Ctrl+Shift+F12", SetupRules.Validate(Fixtures.UserSetup() with { Power = new(true, "shift+ctrl+f12") }, Self).Setup!.Power!.ShutdownHotkey);
+
+    [Fact]
+    public void ShutdownHotkey_Invalid_Fails() =>
+        Assert.StartsWith("Tecla de desligar:", SetupRules.Validate(Fixtures.UserSetup() with { Power = new(true, "Q") }, Self).Error);
+
+    [Fact]
+    public void ShutdownHotkey_SameAsMode_Fails()
+    {
+        var s = Fixtures.UserSetup();
+        s = s with { Modes = [s.Modes[0] with { Hotkey = "Ctrl+Shift+1" }, .. s.Modes.Skip(1)], Power = new(true, "Shift+Ctrl+1") };
+        Assert.Equal("A tecla de desligar é a mesma do modo \"Mesa\".", SetupRules.Validate(s, Self).Error);
+    }
+}

@@ -15,8 +15,12 @@ public sealed record SetupComputer(string Id, string Name, string Kind);
 /// Inputs: computerId -> código MCCS. Chave ausente = ainda sem sugestão; null = o usuário escolheu "nenhuma".
 public sealed record SetupMonitor(string Id, string Model, int[] SupportedInputs, Dictionary<string, int?> Inputs);
 
-/// Version = formato (1). Revision sobe a cada gravação (0 = nunca gravado).
-public sealed record Setup(int Version, int Revision, List<SetupComputer> Computers, List<SetupMonitor> Monitors, List<Mode> Modes);
+/// DeskToMacOnShutdown: ao desligar, passa para o Mac os monitores ligados no Windows. ShutdownHotkey: tecla de desligar (formato canônico) ou null.
+public sealed record PowerSettings(bool DeskToMacOnShutdown = true, string? ShutdownHotkey = null);
+
+/// Version = formato (1). Revision sobe a cada gravação (0 = nunca gravado). Power null = padrão (true, sem tecla).
+public sealed record Setup(int Version, int Revision, List<SetupComputer> Computers, List<SetupMonitor> Monitors, List<Mode> Modes,
+    PowerSettings? Power = null);
 
 public static class ComputerKind { public const string Windows = "windows", Mac = "mac"; }
 
