@@ -30,6 +30,7 @@ public static class AgentHost
         builder.Services.AddSingleton<InputSwitcher>();
         builder.Services.AddSingleton(sp => new SetupStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<SetupStore>>()));
         builder.Services.AddSingleton(sp => new HistoryStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<HistoryStore>>()));
+        builder.Services.AddSingleton(sp => new DeskMemory(AgentConfig.Folder, sp.GetRequiredService<ILogger<DeskMemory>>()));
         builder.Services.AddSingleton<IModeHardware, WindowsModeHardware>();
         // Teclas de atalho: o launcher põe o HotkeyService aqui no modo bandeja; no --console fica vazio.
         builder.Services.AddSingleton<HotkeyHolder>();
@@ -213,7 +214,7 @@ public static class AgentHost
             }).ToList());
         });
 
-        app.MapGet("/status", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors, HotkeyHolder hotkeys) =>
+        app.MapGet("/status", async (SetupStore store, DisplayService displays, AudioService audio, MonitorService monitors, HotkeyHolder hotkeys, DeskMemory desk) =>
         {
             var (live, displaysError) = await CaptureLiveAsync(displays, audio, monitors);
             List<string> activeModes = store.Current is { } setup ? LiveRules.ActiveModes(setup, live) : [];
@@ -226,6 +227,8 @@ public static class AgentHost
                 audio = live.Audio,
                 monitors = live.Monitors,
                 hotkeys = hotkeys.States,
+                // Última entrada mandada a cada monitor: o app usa quando o DDC não lê (tela desligada no Windows).
+                desk = desk.List(),
             };
         });
 
