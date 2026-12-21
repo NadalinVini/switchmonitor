@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Children, Fragment, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { Children, Fragment, useContext, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -7,6 +8,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Platform,
   Text,
   TextInput,
   View,
@@ -36,12 +38,16 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
+  // No iOS a barra de abas é translúcida e fica por cima do conteúdo: o fim da lista desce o tanto da barra.
+  const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
+  const bottom = Platform.OS === 'ios' ? tabBar : 0;
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.colors.groupedBg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.screenContent, contentStyle]}
+      scrollIndicatorInsets={{ bottom }}
+      contentContainerStyle={[styles.screenContent, { paddingBottom: 40 + bottom }, contentStyle]}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={t.colors.secondary} /> : undefined}
     >
       {children}
