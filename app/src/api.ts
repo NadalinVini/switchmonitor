@@ -11,6 +11,16 @@ import type {
   SetupResponse,
 } from './types';
 
+/** Resposta de POST /monitors/{id}/input. */
+export interface InputResult {
+  monitorId: string;
+  input: number;
+  ok: boolean;
+  attempts: number;
+  verified: boolean | null;
+  error: string | null;
+}
+
 export class AgentError extends Error {
   /** Status HTTP de uma resposta que não foi ok (401 inclusive); null em erro de rede e tempo esgotado. */
   readonly status: number | null;
@@ -105,6 +115,17 @@ export const agent = {
       `/modes/${encodeURIComponent(modeId)}/apply?origin=${encodeURIComponent(origin)}`,
       { method: 'POST' },
       60000,
+    ),
+  /**
+   * Troca a entrada de um monitor (POST /monitors/{id}/input). `restoreDisplay`: true quando a entrada leva a outro
+   * computador (o PC desliga a tela dele de novo depois, se um modo a tinha desligado).
+   */
+  monitorInput: (c: Computer, monitorId: string, input: number, restoreDisplay: boolean) =>
+    request<InputResult>(
+      c,
+      `/monitors/${encodeURIComponent(monitorId)}/input`,
+      { method: 'POST', body: JSON.stringify({ input, restoreDisplay }) },
+      25000,
     ),
   history: (c: Computer) => request<ModeRunResult[]>(c, '/history', {}, 8000),
   /** Só a saída de som padrão (POST /mode da v1, sem telas). O PC acha a saída pelo nome se o id mudou. */

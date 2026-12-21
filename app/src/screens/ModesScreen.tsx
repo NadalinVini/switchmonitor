@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { audioShort, emptyMode, modeChangesNothing, modeProblem, modeWarnings } from '../modes';
+import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings } from '../modes';
 import type { AjustesProps } from '../navigation';
 import { HOTKEY_OPTIONS, nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
@@ -562,7 +562,13 @@ function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showNa
   return (
     <Group header={header}>
       {setup.modes.map((m) => (
-        <Row key={m.id} title={m.name} value={active.includes(m.id) ? 'Ativo' : (m.hotkey ?? undefined)} onPress={() => onOpen(m.id)} />
+        <Row
+          key={m.id}
+          title={m.name}
+          subtitle={isDeskPosition(m, setup) ? 'Posição da Mesa' : undefined}
+          value={active.includes(m.id) ? 'Ativo' : (m.hotkey ?? undefined)}
+          onPress={() => onOpen(m.id)}
+        />
       ))}
       <Row icon="add" iconColor={t.colors.tint} title="Novo modo" onPress={onNew} accessory="none" />
     </Group>
