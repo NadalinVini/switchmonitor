@@ -27,27 +27,36 @@ public sealed class SetupStore
 
     public Setup? Current { get { lock (_lock) return _current; } }
 
+    /// <summary>Depois de cada gravação (PUT, importação, monitores descobertos), fora do lock. Chega numa thread qualquer.</summary>
+    public event Action<Setup?>? Changed;
+
     /// <summary>Grava se expectedRevision for a revisão atual (0 sem cadastro); devolve o gravado, com Revision + 1.</summary>
     public Setup Save(Setup next, int expectedRevision)
     {
+        Setup saved;
         lock (_lock)
         {
             var currentRevision = _current?.Revision ?? 0;
             if (expectedRevision != currentRevision) throw new SetupConflictException(_current);
-            return Persist(next with { Revision = currentRevision + 1 });
+            saved = Persist(next with { Revision = currentRevision + 1 });
         }
+        Changed?.Invoke(saved);
+        return saved;
     }
 
     /// <summary>Aplica change ao atual e grava (Revision + 1) só se vier outra instância. Sem cadastro, não faz nada.</summary>
     public Setup? Update(Func<Setup, Setup> change)
     {
+        Setup saved;
         lock (_lock)
         {
             if (_current is null) return null;
             var changed = change(_current);
             if (ReferenceEquals(changed, _current)) return _current;
-            return Persist(changed with { Revision = _current.Revision + 1 });
+            saved = Persist(changed with { Revision = _current.Revision + 1 });
         }
+        Changed?.Invoke(saved);
+        return saved;
     }
 
     Setup Persist(Setup setup)

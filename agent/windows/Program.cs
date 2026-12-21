@@ -98,7 +98,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         using var expo = new ExpoRunner(config, log);
         expo.Start();
-        Application.Run(new TrayContext(config, expo, log));
+        Application.Run(new TrayContext(config, expo, log, web.Services));
         web.StopAsync().GetAwaiter().GetResult();
         return 0;
     }

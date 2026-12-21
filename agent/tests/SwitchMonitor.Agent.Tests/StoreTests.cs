@@ -48,6 +48,19 @@ public class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Changed_FiresAfterEachSaveOnly()
+    {
+        var st = NewStore();
+        var seen = new List<int>();
+        st.Changed += s => seen.Add(s!.Revision);
+        st.Save(First(), 0);
+        st.Update(s => s);
+        st.Update(s => s with { Modes = s.Modes.Take(1).ToList() });
+        Assert.Throws<SetupConflictException>(() => st.Save(First(), 0));
+        Assert.Equal([1, 2], seen);
+    }
+
+    [Fact]
     public void Update_SavesOnlyWhenChanged()
     {
         var st = NewStore();

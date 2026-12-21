@@ -42,3 +42,23 @@ public class HotkeysTests
         Assert.Equal(message, error);
     }
 }
+
+public class HotkeyPlanTests
+{
+    [Fact]
+    public void From_NoSetup_IsEmpty() => Assert.Empty(HotkeyPlan.From(null));
+
+    [Fact]
+    public void From_SkipsModesWithoutHotkeyAndKeepsOrder()
+    {
+        var s = Fixtures.UserSetup();
+        s = s with
+        {
+            Modes = [s.Modes[0] with { Hotkey = "Ctrl+Alt+Shift+2" }, s.Modes[1], s.Modes[2] with { Hotkey = "F13" }, s.Modes[3] with { Hotkey = "Ctrl+Alt+Q" }],
+        };
+        var plan = HotkeyPlan.From(s);
+        Assert.Equal(["mesa", "mesa-tv"], plan.Select(p => p.ModeId));
+        Assert.Equal("Ctrl+Alt+Shift+2", plan[0].Text);
+        Assert.Equal(0x7Cu, plan[1].Chord.VirtualKey);
+    }
+}
