@@ -196,10 +196,13 @@ Ficam em `%USERPROFILE%\.switchmonitor\` (ou na pasta do `SWITCHMONITOR_CONFIG`)
 
 | Arquivo | O que guarda |
 |---|---|
-| `setup.json` | O cadastro, com a revisão. Gravado de forma atômica (escreve `setup.json.tmp` e troca). |
-| `setup.json.bak` | A cópia anterior. Se o `setup.json` estiver ilegível ao iniciar (o PC desligou no meio da gravação), o agente sobe com a cópia anterior e guarda o arquivo ruim como `setup.json.bad-<data>`. Apagar o `setup.json` volta o PC para "sem cadastro": nesse caso o `.bak` não é usado. |
-| `history.json` | As 50 aplicações de modo mais recentes. |
+| `setup.json` | O cadastro, com a revisão. Cada gravação escreve `setup.json.tmp`, manda os dados para o disco e só então troca: o `setup.json` anterior vira `setup.json.bak` e o `.tmp` vira `setup.json`. |
+| `setup.json.bak` | A cópia anterior. Se o `setup.json` estiver ilegível ao iniciar, o agente sobe com a cópia anterior e guarda o arquivo ruim como `setup.json.bad-<data>`. Sem o `setup.json`, o `.bak` não é usado. |
+| `setup.json.tmp` | Existe durante uma gravação, ou depois de uma gravação interrompida. A troca não é atômica: se o PC desligar no meio dela e sobrar o `.tmp` sem o `setup.json`, o agente usa o `.tmp` ao iniciar (se estiver legível) e o põe no lugar. Com o `setup.json` presente, um `.tmp` que sobrou é ignorado. |
+| `history.json` | As 50 aplicações de modo mais recentes (gravado do mesmo jeito, sem o `.bak`). |
 | `importado-do-celular.json` | O que o celular mandou na migração, do jeito que veio. |
+
+Para voltar o PC a "sem cadastro": feche o launcher, apague `setup.json`, `setup.json.bak` e `setup.json.tmp` (se existir) e abra de novo.
 
 ## API do agente (v1)
 

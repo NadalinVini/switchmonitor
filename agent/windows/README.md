@@ -40,10 +40,11 @@ Desde a v0.5.0 o agente guarda o cadastro e aplica os modos (API v2 em [docs/arq
 |---|---|
 | `setup.json` | O cadastro: computadores, monitores (com os códigos de entrada) e modos, com a revisão. |
 | `setup.json.bak` | A cópia anterior. Se o `setup.json` estiver ilegível ao iniciar, o agente sobe com ela e guarda o arquivo ruim como `setup.json.bad-<data>`. |
+| `setup.json.tmp` | Existe durante uma gravação (os dados vão para o disco antes da troca), ou depois de uma gravação interrompida. Se o PC desligar no meio da troca e sobrar o `.tmp` sem o `setup.json`, o agente o põe no lugar ao iniciar. |
 | `history.json` | As 50 aplicações de modo mais recentes. |
 | `importado-do-celular.json` | O que o celular mandou na migração do cadastro antigo, do jeito que veio. |
 
-Apagar o `setup.json` volta o PC para "sem cadastro" (nesse caso o `.bak` não é usado).
+Para voltar o PC a "sem cadastro": feche o launcher, apague `setup.json`, `setup.json.bak` e `setup.json.tmp` (se existir) e abra de novo. Sem o `setup.json`, o `.bak` não é usado, mas um `.tmp` legível seria.
 
 ### Modos de linha de comando
 
