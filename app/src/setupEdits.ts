@@ -1,5 +1,5 @@
 import { newId } from './storage';
-import type { ComputerKind, Mode, NamedRef, Setup } from './types';
+import type { ComputerKind, Mode, NamedRef, PowerSettings, Setup } from './types';
 
 /** Teclas que o editor oferece: Ctrl+Alt+Shift+1 a 9 e F13 a F24. */
 export const HOTKEY_OPTIONS: string[] = [
@@ -15,6 +15,15 @@ export function nextFreeHotkey(modes: Mode[]): string | null {
     if (!used.has(key.toLowerCase())) return key;
   }
   return null;
+}
+
+/** Regras de energia com os padrões de um agente antigo (true, sem tecla). */
+export function powerOf(s: Setup): PowerSettings {
+  return { deskToMacOnShutdown: s.power?.deskToMacOnShutdown ?? true, shutdownHotkey: s.power?.shutdownHotkey ?? null };
+}
+
+export function setPower(s: Setup, change: Partial<PowerSettings>): Setup {
+  return { ...s, power: { ...powerOf(s), ...change } };
 }
 
 /** Modo novo (id vazio) vai para o fim; senão troca o de mesmo id. */

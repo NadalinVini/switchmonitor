@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AudioPicker } from '../components/AudioPicker';
 import { RestartPc } from '../components/RestartPc';
+import { ShutdownPc } from '../components/ShutdownPc';
 import { inputLabel } from '../inputs';
 import { modeSummary, stepLine } from '../modes';
 import { useStore, type AgentLink, type AgentView } from '../store';
@@ -76,10 +77,10 @@ function ModeButton({ view, setup, mode }: { view: AgentView; setup: Setup; mode
 
 /** Avisos e grupos de modos de um PC pareado: um grupo por computador do cadastro que tem modos. */
 function AgentSection({ view }: { view: AgentView }) {
-  const { refreshing, refresh } = useStore();
+  const { refreshing, refresh, applying } = useStore();
   const { setup, link } = view;
   const groups = setup
-    ? setup.computers.map((c) => ({ computer: c, modes: setup.modes.filter((m) => m.computerId === c.id) })).filter((g) => g.modes.length > 0)
+    ? setup.computers.map((c) => ({ computer: c, modes: setup.modes.filter((m) => m.computerId === c.id) })).filter((g) => g.modes.length > 0 || (g.computer.id === view.agent.agentId && g.computer.kind === 'windows'))
     : [];
 
   return (
@@ -127,6 +128,9 @@ function AgentSection({ view }: { view: AgentView }) {
                 <ModeButton key={m.id} view={view} setup={setup} mode={m} />
               ))}
             </View>
+            {computer.id === view.agent.agentId && computer.kind === 'windows' && (
+              <ShutdownPc computer={view.agent} disabled={!!applying || link !== 'online'} />
+            )}
           </View>
         ))}
 

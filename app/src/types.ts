@@ -172,12 +172,21 @@ export interface Mode {
   hotkey: string | null;
 }
 
+/** Regras de energia do PC (agente 0.7.0 em diante). Ausente/null num agente antigo = padrão (true, null). */
+export interface PowerSettings {
+  /** Ao desligar o PC, passa os monitores que estavam no Windows para o Mac. */
+  deskToMacOnShutdown: boolean;
+  /** Tecla global que desliga o PC (dois toques em até 3 s); null = sem tecla. */
+  shutdownHotkey: string | null;
+}
+
 export interface Setup {
   version: number;
   revision: number;
   computers: SetupComputer[];
   monitors: SetupMonitor[];
   modes: Mode[];
+  power?: PowerSettings | null;
 }
 
 export interface SetupResponse {

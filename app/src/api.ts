@@ -81,6 +81,9 @@ export const agent = {
   health: (c: Computer) => request<AgentHealth>(c, '/health'),
   /** Reinício limpo do PC (shutdown /r /f em 5 s). */
   restart: (c: Computer) => request<{ ok: boolean; error: string | null }>(c, '/power/restart', { method: 'POST' }, 10000),
+  /** Desliga o PC (shutdown /s /f em 5 s, depois de passar a mesa para o Mac se a regra estiver ligada). */
+  shutdown: (c: Computer, origin = 'app') =>
+    request<ModeRunResult>(c, `/power/shutdown?origin=${encodeURIComponent(origin)}`, { method: 'POST' }, 30000),
   audio: (c: Computer) => request<AgentAudioDevice[]>(c, '/audio', {}, 8000),
   setup: (c: Computer) => request<SetupResponse>(c, '/setup', {}, 15000),
   putSetup: (c: Computer, setup: Setup) =>

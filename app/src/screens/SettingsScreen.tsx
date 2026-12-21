@@ -6,8 +6,9 @@ import type { ModeRunResult } from '../types';
 import { Button, Card, colors, Dot, Muted, SectionTitle } from '../ui';
 import { ModesSection } from './ModesScreen';
 import { MonitorsSection } from './MonitorsScreen';
+import { PowerSection } from './PowerSection';
 
-type Section = 'monitors' | 'modes' | 'history' | 'advanced';
+type Section = 'monitors' | 'modes' | 'power' | 'history' | 'advanced';
 
 /** Data curta de um `at` já lido por parseAt; vazio se não deu para ler. */
 function formatWhen(at: number): string {
@@ -114,6 +115,7 @@ export function SettingsScreen() {
   const items: { key: Section; label: string }[] = [
     { key: 'monitors', label: 'Monitores' },
     { key: 'modes', label: 'Modos' },
+    { key: 'power', label: 'Energia' },
     { key: 'history', label: 'Histórico' },
     { key: 'advanced', label: 'Avançado' },
   ];
@@ -136,6 +138,7 @@ export function SettingsScreen() {
       <SectionTitle>{items.find((i) => i.key === section)?.label}</SectionTitle>
       {section === 'monitors' && <MonitorsSection />}
       {section === 'modes' && <ModesSection />}
+      {section === 'power' && <PowerSection />}
       {section === 'history' && <HistorySection />}
       {section === 'advanced' && <AdvancedSection />}
     </ScrollView>
