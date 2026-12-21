@@ -6,7 +6,7 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 
 1. Instale o **Expo Go** pela App Store. Desde o Expo Go 57, **a mesma conta Expo precisa estar logada no PC (`npx expo login`) e no Expo Go** (ícone de conta no canto superior direito); sem isso aparece "You need to be signed in to Expo Go and Expo CLI" ([docs](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/)).
 2. No PC, abra o launcher (`agent/windows`, ver [README](../agent/windows/README.md)). Ele sobe o agente e o servidor do Expo e mostra a janela **Parear celular**.
-3. Aponte a **câmera do iPhone** para o QR code. O Expo Go abre o app e já pareia o PC (cria também o "Mac" como destino e descobre os monitores). O iPhone e o PC precisam estar no mesmo Wi-Fi.
+3. Aponte a **câmera do iPhone** para o QR code. O Expo Go abre o app e já pareia o PC. O cadastro (computadores, monitores e modos) vem do PC (`GET /setup`, com a migração única descrita abaixo). Destinos macOS entram em **Computadores** com **+ Mac**. O iPhone e o PC precisam estar no mesmo Wi-Fi.
 4. Na primeira vez, o iOS pergunta sobre **acesso à rede local**: permita.
 5. Aba **Início** → toque no modo que quer aplicar. Na primeira conexão com o agente v0.5.0, o app migra sozinho para o PC o que o celular tinha (veja "Onde fica o cadastro").
 
@@ -22,7 +22,7 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 
 ## Onde fica o cadastro
 
-O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{id}/apply`), e o estado vem de `GET /status`.
+O cadastro (computadores, monitores e modos) fica **no PC**, no `setup.json` do agente. O app lê com `GET /setup` e grava com `PUT /setup`; o celular guarda só os pareamentos (URL e token de cada agente). Os modos são aplicados pelo PC (`POST /modes/{key}/apply`), e o estado vem de `GET /status`.
 
 **Migração automática:** na primeira conexão com um agente v0.5.0 que ainda não tem cadastro, o app envia o que o celular tinha (computadores, monitores e modos, sem URL nem token). O agente cria o cadastro e um modo "Tudo no <nome>" para cada computador. Se dois celulares (ou duas aberturas do app) tentarem migrar, o segundo recebe 409 e o app apenas relê o cadastro do PC.
 
