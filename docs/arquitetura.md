@@ -100,7 +100,8 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
         { "id": "{0.0.0.00000000}.{1baf...}", "name": "Speakers (G935 Gaming Headset)" },
         { "id": "{0.0.0.00000000}.{3d05...}", "name": "DELL AW2518HF (NVIDIA High Definition Audio)" }
       ],
-      "steam": null
+      "steam": null,
+      "hotkey": "Ctrl+Alt+Shift+1"
     },
     {
       "id": "jogar-na-tv", "name": "Jogar na TV", "computerId": "05a0e2c1d6a9",
@@ -121,7 +122,8 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
   - `desk`: monitor → computador que ele deve mostrar; monitor ausente = não mexer;
   - `screens`: telas que ficam ligadas no Windows e a principal (`primary`); as demais desligam. `null` = não mexer;
   - `audio`: saídas em ordem de preferência; o PC usa a primeira disponível. Se o id de uma saída mudou, o PC a acha pelo nome e grava o id novo. `null` = não mexer;
-  - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer). Só essas ações fixas: nenhuma rota recebe caminho ou comando de programa.
+  - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer). Só essas ações fixas: nenhuma rota recebe caminho ou comando de programa;
+  - `hotkey`: tecla de atalho global que aplica o modo (v0.6.0), ou `null`/ausente. Formato canônico `Ctrl+Alt+Shift+1`: Ctrl/Alt/Shift/Win mais 0–9, A–Z ou F1–F24; sem modificador, só F13 a F24; Ctrl+Alt sem Shift é recusado (no teclado ABNT2 é o AltGr). O `PUT` normaliza o texto e recusa com 400 tecla inválida ou repetida em dois modos. O PC registra as teclas (`RegisterHotKey`) na bandeja e as registra de novo a cada gravação do cadastro; no `--console` não há bandeja, então não há teclas.
 - O `PUT` recusa com 400, e a mensagem em `error`: cadastro sem o computador deste PC; computador sem nome ou de tipo desconhecido; dois computadores, ou dois monitores, com o mesmo id; código de entrada fora de 0 a 65535; modo sem nome, com nome repetido, de um computador fora do cadastro ou que não muda nada; `screens` sem nenhuma tela; `steam` fora da lista.
 
 ### Id legível do modo
@@ -175,7 +177,24 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 Em `GET /status`:
 - `locked`: o Windows está na tela de bloqueio (um modo falharia com "PC bloqueado");
 - `activeModes`: ids dos modos ativos, na ordem do cadastro (`[]` sem cadastro);
-- `displays`, `audio` e `monitors`: o mesmo que `GET /displays`, `GET /audio` e `GET /monitors`. `displays` e `audio` vêm `null` se não deu para ler; `displaysError` traz a explicação das telas.
+- `displays`, `audio` e `monitors`: o mesmo que `GET /displays`, `GET /audio` e `GET /monitors`. `displays` e `audio` vêm `null` se não deu para ler; `displaysError` traz a explicação das telas;
+- `hotkeys`: `[{ "modeId", "hotkey", "registered", "error" }]`, uma entrada por modo com tecla. `registered: false` traz em `error` o motivo em português (por exemplo, "Outro programa já usa Ctrl+Alt+Shift+1."). `[]` sem bandeja (`--console`) ou sem teclas.
+
+### Comando `switchmonitor` (v0.6.0)
+
+Executável separado (`agent/cli`, `switchmonitor.exe`, ao lado do launcher), porque um exe de janela não devolve código de saída nem espera no PowerShell. Ele lê a porta e o token do mesmo `agent.json` do launcher (ou do `SWITCHMONITOR_CONFIG`) e fala com `127.0.0.1`:
+
+| Comando | Rota | O que faz |
+|---|---|---|
+| `switchmonitor modos` | `GET /modes` | lista os modos (`*` = ativo) |
+| `switchmonitor modo <id ou nome>` | `POST /modes/{chave}/apply?origin=cli` | aplica o modo e espera o resultado |
+| `switchmonitor estado` | `GET /status` | modos ativos e telas ligadas |
+
+Códigos de saída: **0** = tudo certo; **1** = o modo voltou com falha ou com o PC bloqueado; **2** = uso errado, o agente não está rodando ou não respondeu, recusou o pedido, ou respondeu algo inesperado. `launcher --install-command` põe a pasta do exe no Path do usuário (`HKCU\Environment`).
+
+### Limite conhecido: app antigo apaga as teclas
+
+Um app mais velho que o v0.4.0 não conhece o campo `hotkey`: ao gravar o cadastro com `PUT /setup`, ele devolve os modos sem a tecla, e o PC as apaga. Atualize o app antes de editar modos por ele.
 
 ### Migração (`POST /setup/import`)
 

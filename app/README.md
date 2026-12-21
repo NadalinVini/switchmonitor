@@ -18,7 +18,7 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): aba
 |---|---|
 | Início | os modos de cada computador, com o modo aceso agora; um toque aplica o modo inteiro (telas, entradas, som e Steam) |
 | Computadores | escanear QR code, computadores pareados (status, renomear, remover) e destinos sem launcher (+ Mac / + Windows) |
-| Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
+| Configurações | **Monitores** (entrada de cada monitor por computador), **Modos** (criar e editar, com a tecla de atalho que o PC registra), **Histórico** (últimos 50 modos aplicados, com o resultado de cada passo) e **Avançado** (restaurar o app) |
 
 ## Onde fica o cadastro
 
@@ -48,6 +48,10 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/storage.ts` | AsyncStorage; cadastro inicial vazio |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |
 | `src/screens/*` | Telas |
+
+## Teclas de atalho (v0.4.0)
+
+No editor de modo, "Tecla de atalho" escolhe entre chips fixos (Ctrl+Alt+Shift+1 a 9 e F13 a F24) ou nenhuma. Quem registra a tecla é o PC (agente v0.6.0), e o app só grava o campo `hotkey` do modo. Se o Windows recusar a tecla (outro programa já a usa), o aviso vem do `GET /status`. Modo novo ganha a próxima tecla livre Ctrl+Alt+Shift+N; os modos que já existiam ficam sem tecla até você escolher. Um app mais velho que não conhece `hotkey` apaga as teclas ao salvar o cadastro: use o v0.4.0.
 
 ## Lógica da troca
 
