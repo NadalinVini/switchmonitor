@@ -60,6 +60,8 @@ interface Store {
   chooseAudio: (agentLocalId: string, device: NamedRef, modeId: string | null) => Promise<{ ok: boolean; message: string }>;
   /** Reinício limpo do PC (programas abertos são fechados sem salvar). Para quando o vídeo trava. */
   restartComputer: (agentLocalId: string) => Promise<{ ok: boolean; message: string }>;
+  /** Desliga o PC pelo agente (origem `app`); o PC passa a mesa para o Mac antes, se a regra estiver ligada. */
+  shutdownComputer: (agentLocalId: string) => Promise<{ ok: boolean; message: string }>;
   pairComputer: (info: PairingInfo) => Promise<PairResult>;
   /** Tira só o pareamento deste celular. O cadastro continua no PC. */
   forgetAgent: (agentLocalId: string) => void;
@@ -668,6 +670,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [callAgent],
   );
 
+  const shutdownComputer = useCallback<Store['shutdownComputer']>(
+    async (agentLocalId) => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      if (!c) return { ok: false, message: 'Computador não encontrado.' };
+      try {
+        const r = await callAgent(c, (x) => agent.shutdown(x, 'app'));
+        // O PC responde antes de desligar; ele some da rede em uns 5 s e a leitura periódica o mostra como sem resposta.
+        return r.error ? { ok: false, message: `${c.name}: ${r.error}` } : { ok: true, message: 'O PC está desligando.' };
+      } catch (e) {
+        return { ok: false, message: (e as Error).message };
+      }
+    },
+    [callAgent],
+  );
+
   const listAudio = useCallback(
     (agentLocalId: string) => {
       const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
@@ -724,13 +741,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       listAudio,
       chooseAudio,
       restartComputer,
+      shutdownComputer,
       pairComputer,
       forgetAgent,
       resetAll,
     }),
     [
       ready, views, refreshing, refresh, applying, lastResult, noAnswer, applyMode, editSetup, loadHistory, audioPrompt,
-      dismissAudioPrompt, listAudio, chooseAudio, restartComputer, pairComputer, forgetAgent, resetAll,
+      dismissAudioPrompt, listAudio, chooseAudio, restartComputer, shutdownComputer, pairComputer, forgetAgent, resetAll,
     ],
   );
 
