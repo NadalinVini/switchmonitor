@@ -32,7 +32,17 @@ public class StoreTests : IDisposable
         var st = NewStore();
         st.Save(First(), 0);
         var ex = Assert.Throws<SetupConflictException>(() => st.Save(First(), expectedRevision: 0));
-        Assert.Equal(1, ex.Current.Revision);
+        Assert.Equal(1, ex.Current!.Revision);
+    }
+
+    [Fact]
+    public void Save_OnEmptyStoreWithStaleRevision_ConflictsWithoutSetup()
+    {
+        var st = NewStore();
+        var ex = Assert.Throws<SetupConflictException>(() => st.Save(First(), expectedRevision: 5));
+        Assert.Null(ex.Current);
+        Assert.False(st.Exists);
+        Assert.False(File.Exists(Path.Combine(_dir, "setup.json")));
     }
 
     [Fact]
