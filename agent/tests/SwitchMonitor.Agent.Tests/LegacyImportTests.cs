@@ -68,4 +68,32 @@ public class LegacyImportTests
     [Fact]
     public void Build_ResultPassesValidation() =>
         Assert.Null(SetupRules.Validate(LegacyImport.Build(UserPhone(), AgentId, "PC-GAMER", []), AgentId).Error);
+
+    [Fact]
+    public void Build_RenamesOldModesWithSameNameAndSkipsBlankOnes()
+    {
+        var phone = UserPhone() with { Modes = [
+            new("c1", "Cinema", "a1", [new("TV1", "LG TV")], null, null),
+            new("c2", "cinema", "a1", [new("TV1", "LG TV")], null, null),
+            new("c3", "  ", "a1", [new("TV1", "LG TV")], null, null)] };
+        var s = LegacyImport.Build(phone, AgentId, "PC-GAMER", []);
+        var old = s.Modes.Where(m => m.Screens is not null).Select(m => m.Name).ToList();
+        Assert.Equal(new[] { "Cinema", "cinema 2" }, old);
+        Assert.Null(SetupRules.Validate(s, AgentId).Error);
+    }
+
+    [Fact]
+    public void Build_MessyPhoneStillPassesValidation()
+    {
+        var phone = new LegacyImportRequest("a1",
+            [new("a1", "PC", "windows"), new("m1", "Mac", "mac"), new("m1", "Outro", "mac"),
+             new("m2", " ", "mac"), new(AgentId, "Clone", "windows")],
+            [new("SER1", "AW", [15, 17], new() { ["a1"] = 15, ["m1"] = 17 }), new("SER1", "Repetido", null, null)],
+            [new("x1", null!, "a1", [new("TV1", "LG TV")], null, null)]);
+        var s = LegacyImport.Build(phone, AgentId, "PC-GAMER", []);
+        Assert.Equal(new[] { AgentId, "m1", "m2" }, s.Computers.Select(c => c.Id));
+        Assert.Equal("Mac", s.Computers[2].Name);
+        Assert.Equal("AW", Assert.Single(s.Monitors).Model);
+        Assert.Null(SetupRules.Validate(s, AgentId).Error);
+    }
 }
