@@ -1,10 +1,84 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useStore } from '../store';
-import { Button, colors, Muted, SectionTitle } from '../ui';
+import { originLabel, stepLine } from '../modes';
+import { useStore, type AgentView } from '../store';
+import type { ModeRunResult } from '../types';
+import { Button, Card, colors, Dot, Muted, SectionTitle } from '../ui';
 import { ModesSection } from './ModesScreen';
+import { MonitorsSection } from './MonitorsScreen';
 
-type Section = 'modes' | 'advanced';
+type Section = 'monitors' | 'modes' | 'history' | 'advanced';
+
+function formatWhen(at: number): string {
+  const d = new Date(at);
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const today = new Date();
+  const sameDay = d.toDateString() === today.toDateString();
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return sameDay ? `Hoje, ${time}` : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}, ${time}`;
+}
+
+function AgentHistory({ view }: { view: AgentView }) {
+  const { loadHistory } = useStore();
+  const [entries, setEntries] = useState<ModeRunResult[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const agentId = view.agent.id;
+
+  useEffect(() => {
+    let alive = true;
+    loadHistory(agentId).then(
+      (list) => alive && setEntries(list),
+      (e) => alive && setError(e instanceof Error ? e.message : 'Não foi possível ler o histórico.'),
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentId]);
+
+  if (error) return <Card><Muted>{error}</Muted></Card>;
+  if (!entries) return <Card><Muted>Carregando…</Muted></Card>;
+  if (entries.length === 0) return <Card><Muted>Nenhum modo aplicado ainda.</Muted></Card>;
+  return (
+    <>
+      {entries.map((e, i) => {
+        const problems = e.steps.filter((s) => s.status === 'fail' || s.status === 'skip');
+        return (
+          <Card key={`${e.at}-${i}`}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Dot color={e.ok ? colors.ok : colors.danger} />
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 }}>{`${e.modeName} · ${originLabel(e.origin)}`}</Text>
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 6 }}>{formatWhen(Date.parse(e.at))}</Text>
+            {problems.length === 0 ? (
+              <Muted>Tudo certo.</Muted>
+            ) : (
+              problems.map((s, k) => (
+                <Text key={k} style={{ color: s.status === 'fail' ? colors.danger : colors.muted, fontSize: 13 }}>
+                  {stepLine(s)}
+                </Text>
+              ))
+            )}
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+
+function HistorySection() {
+  const { views } = useStore();
+  return (
+    <View>
+      {views.map((v) => (
+        <View key={v.agent.id}>
+          {views.length > 1 && <SectionTitle>{v.agent.name}</SectionTitle>}
+          <AgentHistory view={v} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 function AdvancedSection() {
   const { resetAll } = useStore();
@@ -36,7 +110,9 @@ function AdvancedSection() {
 export function SettingsScreen() {
   const [section, setSection] = useState<Section>('modes');
   const items: { key: Section; label: string }[] = [
+    { key: 'monitors', label: 'Monitores' },
     { key: 'modes', label: 'Modos' },
+    { key: 'history', label: 'Histórico' },
     { key: 'advanced', label: 'Avançado' },
   ];
   return (
@@ -56,7 +132,9 @@ export function SettingsScreen() {
         ))}
       </View>
       <SectionTitle>{items.find((i) => i.key === section)?.label}</SectionTitle>
+      {section === 'monitors' && <MonitorsSection />}
       {section === 'modes' && <ModesSection />}
+      {section === 'history' && <HistorySection />}
       {section === 'advanced' && <AdvancedSection />}
     </ScrollView>
   );
