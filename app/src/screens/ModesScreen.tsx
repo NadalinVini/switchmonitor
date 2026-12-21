@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { audioShort, emptyMode, modeProblem, modeWarnings } from '../modes';
+import { audioShort, emptyMode, modeChangesNothing, modeProblem, modeWarnings } from '../modes';
 import type { AjustesProps } from '../navigation';
 import { HOTKEY_OPTIONS, nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
@@ -53,15 +53,20 @@ function SectionNote({ children, tone }: { children: string; tone?: 'secondary' 
  * Salvamento automático do modo: cada mudança grava o modo inteiro no PC (texto espera 600 ms parado).
  * As gravações saem em fila, na ordem; se o PC recusar a última, o editor volta ao que está guardado.
  */
-function useModeAutosave(agentLocalId: string, stored: Mode | undefined) {
+function useModeAutosave(agentLocalId: string, initial: Mode, stored: Mode | undefined, modes: Mode[], onCreated: (id: string) => void) {
   const { editSetup } = useStore();
-  const [mode, setMode] = useState<Mode | undefined>(stored);
+  const [mode, setMode] = useState<Mode>(initial);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
-  const latest = useRef(stored);
+  const latest = useRef(initial);
   const storedRef = useRef(stored);
   storedRef.current = stored;
   const queue = useRef<Promise<void>>(Promise.resolve());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Modo novo: o PC cria o id. Enquanto a criação não volta, mudanças esperam em `pending`.
+  const id = useRef(initial.id);
+  const known = useRef(modes.map((m) => m.id));
+  const creating = useRef<'no' | 'sending' | string>('no'); // string = nome enviado, esperando o id
+  const pending = useRef<Mode | null>(null);
 
   const persist = (next: Mode) => {
     const name = next.name.trim();
@@ -69,19 +74,64 @@ function useModeAutosave(agentLocalId: string, stored: Mode | undefined) {
       setSave({ kind: 'error', message: 'Dê um nome ao modo.' });
       return;
     }
+    // Não muda nada: o PC recusaria. Fica só no editor até escolher algo.
+    if (modeChangesNothing(next)) {
+      setSave({ kind: 'idle' });
+      return;
+    }
+    if (!id.current && creating.current !== 'no') {
+      pending.current = next;
+      setSave({ kind: 'saving' });
+      return;
+    }
+    const isNew = !id.current;
+    if (isNew) creating.current = 'sending';
+    const toSave = { ...next, id: id.current, name };
     setSave({ kind: 'saving' });
     queue.current = queue.current.then(async () => {
-      const r = await editSetup(agentLocalId, (s) => upsertMode(s, { ...next, name }));
+      const r = await editSetup(agentLocalId, (s) => upsertMode(s, toSave));
+      if (isNew) {
+        if (r.ok) {
+          creating.current = name;
+          return; // o efeito abaixo acha o id e grava o que ficou pendente
+        }
+        creating.current = 'no';
+        const again = pending.current;
+        pending.current = null;
+        setSave({ kind: 'error', message: r.message ?? 'Não foi possível criar o modo.' });
+        if (again && latest.current !== next) persist(latest.current);
+        return;
+      }
       if (latest.current !== next) return; // uma mudança mais nova já está na fila
       if (r.ok) {
         setSave({ kind: 'saved' });
       } else {
         setSave({ kind: 'error', message: r.message ?? 'Não foi possível salvar o modo.' });
-        latest.current = storedRef.current;
-        setMode(storedRef.current);
+        if (storedRef.current) {
+          latest.current = storedRef.current;
+          setMode(storedRef.current);
+        }
       }
     });
   };
+
+  // O modo novo apareceu no cadastro salvo: passa a editar ele.
+  useEffect(() => {
+    const name = creating.current;
+    if (id.current || name === 'no' || name === 'sending') return;
+    const created = modes.find((m) => !known.current.includes(m.id) && m.name === name);
+    if (!created) return;
+    id.current = created.id;
+    creating.current = 'no';
+    latest.current = { ...latest.current, id: created.id };
+    setMode(latest.current);
+    onCreated(created.id);
+    const again = pending.current;
+    pending.current = null;
+    if (again) persist(latest.current);
+    else setSave({ kind: 'saved' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modes]);
 
   const flush = () => {
     if (!timer.current) return;
@@ -113,15 +163,29 @@ function useModeAutosave(agentLocalId: string, stored: Mode | undefined) {
   return { mode, save, commit, flush };
 }
 
-function ModeEditor({ view, setup, stored, onRemoved }: { view: AgentView; setup: Setup; stored: Mode; onRemoved: () => void }) {
+function ModeEditor({
+  view,
+  setup,
+  initial,
+  stored,
+  onCreated,
+  onRemoved,
+}: {
+  view: AgentView;
+  setup: Setup;
+  initial: Mode;
+  stored: Mode | undefined;
+  onCreated: (id: string) => void;
+  onRemoved: () => void;
+}) {
   const t = useTheme();
   const { editSetup } = useStore();
-  const { mode: draft, save, commit, flush } = useModeAutosave(view.agent.id, stored);
+  const { mode, save, commit, flush } = useModeAutosave(view.agent.id, initial, stored, setup.modes, onCreated);
   const { open, toggle } = useAccordion();
   const [addingAudio, setAddingAudio] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
-  const mode = draft ?? stored;
+  const empty = modeChangesNothing(mode);
 
   const status = view.status;
   const liveDisplays = status?.displays ?? [];
@@ -188,6 +252,24 @@ function ModeEditor({ view, setup, stored, onRemoved }: { view: AgentView; setup
 
   return (
     <>
+      {save.kind === 'error' && (
+        <Group>
+          <Cell>
+            <Note tone="red" style={{ marginTop: 0 }}>
+              {save.message}
+            </Note>
+          </Cell>
+        </Group>
+      )}
+      {empty && (
+        <Group>
+          <Cell>
+            <Note tone="label" style={{ marginTop: 0 }}>
+              Escolha o que este modo muda (monitores, telas, som ou Steam). Ele é salvo sozinho a partir daí.
+            </Note>
+          </Cell>
+        </Group>
+      )}
       <Group header="Nome">
         <Cell style={styles.nameCell}>
           <TextInput
@@ -204,9 +286,9 @@ function ModeEditor({ view, setup, stored, onRemoved }: { view: AgentView; setup
           />
         </Cell>
       </Group>
-      <SaveStatus state={save} />
+      <SaveStatus state={save.kind === 'error' ? { kind: 'idle' } : save} />
 
-      <Group header="O que o modo faz" footer={problem && mode.name.trim() ? problem : undefined}>
+      <Group header="O que o modo faz" footer={problem && !empty && mode.name.trim() ? problem : undefined}>
         <Disclosure title="Computador" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
           {setup.computers.map((c) => (
             <OptionRow key={c.id} title={c.name} selected={mode.computerId === c.id} onPress={() => commit((m) => ({ ...m, computerId: c.id }))} />
@@ -387,46 +469,62 @@ function ModeEditor({ view, setup, stored, onRemoved }: { view: AgentView; setup
         </Group>
       )}
 
-      <Group footer={removeError ?? undefined}>
-        {removing ? (
-          <Cell>
-            <Note
-              tone="label"
-              style={{ marginTop: 0 }}
-            >{`Remover o modo "${stored.name}"? Atalhos e botões que usam o id "${stored.id}" param de funcionar.`}</Note>
-            <ButtonRow>
-              <SecondaryButton title="Cancelar" onPress={() => setRemoving(false)} style={{ flex: 1 }} />
-              <DestructiveButton title="Remover" onPress={confirmRemove} style={{ flex: 1 }} />
-            </ButtonRow>
-          </Cell>
-        ) : (
-          <Row title="Remover modo" destructive onPress={() => setRemoving(true)} accessory="none" />
-        )}
-      </Group>
+      {stored && (
+        <Group footer={removeError ?? undefined}>
+          {removing ? (
+            <Cell>
+              <Note
+                tone="label"
+                style={{ marginTop: 0 }}
+              >{`Remover o modo "${stored.name}"? Atalhos e botões que usam o id "${stored.id}" param de funcionar.`}</Note>
+              <ButtonRow>
+                <SecondaryButton title="Cancelar" onPress={() => setRemoving(false)} style={{ flex: 1 }} />
+                <DestructiveButton title="Remover" onPress={confirmRemove} style={{ flex: 1 }} />
+              </ButtonRow>
+            </Cell>
+          ) : (
+            <Row title="Remover modo" destructive onPress={() => setRemoving(true)} accessory="none" />
+          )}
+        </Group>
+      )}
     </>
   );
 }
 
-/** Ajustes → Modos → um modo: cada mudança salva sozinha no PC. */
+/** Ajustes → Modos → um modo: cada mudança salva sozinha no PC. Modo novo é rascunho até mudar algo. */
 export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
   const { views } = useStore();
   const { agentId, modeId } = route.params;
   const view = views.find((v) => v.agent.id === agentId);
   const setup = view?.setup;
-  const stored = setup?.modes.find((m) => m.id === modeId);
+  const stored = modeId ? setup?.modes.find((m) => m.id === modeId) : undefined;
   const removed = useRef(false);
+  const [initial, setInitial] = useState<Mode | null>(null);
+  const start =
+    initial ??
+    (modeId
+      ? (stored ?? null)
+      : setup
+        ? { ...emptyMode(view?.agent.agentId ?? ''), name: newModeName(setup.modes), hotkey: nextFreeHotkey(setup.modes) }
+        : null);
+  useEffect(() => {
+    if (!initial && start) setInitial(start);
+  }, [initial, start]);
 
   useLayoutEffect(() => {
-    if (stored) navigation.setOptions({ title: stored.name || 'Modo' });
-  }, [navigation, stored]);
+    navigation.setOptions({ title: stored?.name || (modeId ? 'Modo' : 'Novo modo') });
+  }, [navigation, stored, modeId]);
 
+  const showEditor = view && setup && start && (!modeId || stored);
   return (
     <Screen>
-      {view && setup && stored ? (
+      {showEditor ? (
         <ModeEditor
           view={view}
           setup={setup}
+          initial={start}
           stored={stored}
+          onCreated={(id) => navigation.setParams({ modeId: id })}
           onRemoved={() => {
             removed.current = true;
             navigation.goBack();
@@ -443,21 +541,8 @@ export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
   );
 }
 
-function AgentModes({
-  view,
-  showName,
-  onOpen,
-  onCreated,
-}: {
-  view: AgentView;
-  showName: boolean;
-  onOpen: (modeId: string) => void;
-  onCreated: (known: string[], name: string) => void;
-}) {
+function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showName: boolean; onOpen: (modeId: string) => void; onNew: () => void }) {
   const t = useTheme();
-  const { editSetup } = useStore();
-  const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const setup = view.setup;
   const header = showName ? view.agent.name : undefined;
 
@@ -465,47 +550,28 @@ function AgentModes({
     return (
       <Group header={header}>
         <Cell>
-          <Note style={{ marginTop: 0 }}>{view.error ?? 'Sem resposta do computador. Abra o SwitchMonitor no PC.'}</Note>
+          <Note tone={view.error ? 'red' : undefined} style={{ marginTop: 0 }}>
+            {view.error ?? 'Sem resposta do computador. Abra o SwitchMonitor no PC.'}
+          </Note>
         </Cell>
       </Group>
     );
   }
 
   const active = view.status?.activeModes ?? [];
-  const create = async () => {
-    setError(null);
-    setCreating(true);
-    const known = setup.modes.map((m) => m.id);
-    const name = newModeName(setup.modes);
-    const result = await editSetup(view.agent.id, (s) => upsertMode(s, { ...emptyMode(view.agent.agentId ?? ''), name, hotkey: nextFreeHotkey(s.modes) }));
-    setCreating(false);
-    if (result.ok) onCreated(known, name);
-    else setError(result.message ?? 'Não foi possível criar o modo.');
-  };
-
   return (
-    <Group header={header} footer={error ?? undefined}>
+    <Group header={header}>
       {setup.modes.map((m) => (
         <Row key={m.id} title={m.name} value={active.includes(m.id) ? 'Ativo' : (m.hotkey ?? undefined)} onPress={() => onOpen(m.id)} />
       ))}
-      <Row icon="add" iconColor={t.colors.tint} title={creating ? 'Criando…' : 'Novo modo'} disabled={creating} onPress={create} accessory="none" />
+      <Row icon="add" iconColor={t.colors.tint} title="Novo modo" onPress={onNew} accessory="none" />
     </Group>
   );
 }
 
-/** Ajustes → Modos: a lista de cada agente pareado; tocar abre o modo, "Novo modo" já cria e abre. */
+/** Ajustes → Modos: a lista de cada agente pareado; tocar abre o modo, "Novo modo" abre um rascunho (salvo quando mudar algo). */
 export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
   const { views } = useStore();
-  const [pending, setPending] = useState<{ agentId: string; known: string[]; name: string } | null>(null);
-
-  // O PC cria o id do modo novo: abre o editor quando ele aparecer no cadastro salvo.
-  useEffect(() => {
-    if (!pending) return;
-    const created = views.find((v) => v.agent.id === pending.agentId)?.setup?.modes.find((m) => !pending.known.includes(m.id) && m.name === pending.name);
-    if (!created) return;
-    setPending(null);
-    navigation.navigate('Modo', { agentId: pending.agentId, modeId: created.id });
-  }, [views, pending, navigation]);
 
   return (
     <Screen>
@@ -515,7 +581,7 @@ export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
           view={v}
           showName={views.length > 1}
           onOpen={(modeId) => navigation.navigate('Modo', { agentId: v.agent.id, modeId })}
-          onCreated={(known, name) => setPending({ agentId: v.agent.id, known, name })}
+          onNew={() => navigation.navigate('Modo', { agentId: v.agent.id, modeId: null })}
         />
       ))}
       <Note style={{ marginHorizontal: 16, marginTop: -16 }}>Um modo deixa tudo pronto num toque: monitores da mesa, telas do PC, som e Steam.</Note>

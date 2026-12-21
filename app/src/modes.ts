@@ -69,13 +69,16 @@ export function originLabel(origin: string): string {
   }
 }
 
+/** O modo não muda nada (mesma regra do agente): sem monitores, telas, som nem Steam. */
+export function modeChangesNothing(mode: Mode): boolean {
+  return Object.keys(mode.desk).length === 0 && mode.screens === null && (mode.audio === null || mode.audio.length === 0) && mode.steam === null;
+}
+
 /** Primeiro motivo pelo qual o modo não pode ser salvo, ou null. */
 export function modeProblem(mode: Mode): string | null {
   if (!mode.name.trim()) return 'Dê um nome ao modo.';
   if (mode.screens && mode.screens.on.length === 0) return 'Escolha pelo menos uma tela, ou "Não mexer".';
-  const changesSomething =
-    Object.keys(mode.desk).length > 0 || mode.screens !== null || (mode.audio !== null && mode.audio.length > 0) || mode.steam !== null;
-  if (!changesSomething) return 'Escolha pelo menos uma coisa para o modo mudar.';
+  if (modeChangesNothing(mode)) return 'Escolha pelo menos uma coisa para o modo mudar.';
   return null;
 }
 

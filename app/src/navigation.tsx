@@ -21,7 +21,8 @@ export type AjustesStack = {
   Ajustes: undefined;
   Monitores: undefined;
   Modos: undefined;
-  Modo: { agentId: string; modeId: string };
+  /** modeId null = modo novo, ainda rascunho no celular. */
+  Modo: { agentId: string; modeId: string | null };
   Energia: undefined;
   PonteMac: undefined;
   Atalhos: undefined;
