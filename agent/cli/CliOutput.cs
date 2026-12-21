@@ -34,6 +34,16 @@ public static class CliOutput
         return (string.Join("\n", lines), 1);
     }
 
+    /// <summary>Resposta do /power/shutdown: o aviso e uma linha por monitor que foi (ou tentou ir) para o Mac.</summary>
+    public static string Shutdown(JsonElement result)
+    {
+        var lines = new List<string> { "O PC vai desligar em 5 s." };
+        if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array)
+            foreach (var s in steps.EnumerateArray())
+                lines.Add(Str(s, "status") == "fail" ? $"  {Str(s, "label")}: {Str(s, "message")}" : $"  {Str(s, "label")}");
+        return string.Join("\n", lines);
+    }
+
     public static string Status(JsonElement status)
     {
         var lines = new List<string>();

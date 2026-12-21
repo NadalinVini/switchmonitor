@@ -38,7 +38,7 @@ public sealed class TrayContext : ApplicationContext
             (_, _) => _invoker.BeginInvoke((Action)ShowPairing), null, Timeout.Infinite, executeOnlyOnce: false);
 
         // Teclas de atalho: registradas nesta thread; o cadastro gravado (thread do HTTP) volta para cá por BeginInvoke.
-        _hotkeys = new HotkeyService(() => _store.Current, modeId => ApplyModeAsync(modeId, "hotkey"));
+        _hotkeys = new HotkeyService(() => _store.Current, modeId => ApplyModeAsync(modeId, "hotkey"), OnShutdownHotkeyAsync);
         _store.Changed += OnSetupChanged;   // antes do primeiro Refresh: um cadastro gravado no meio não se perde
         _hotkeys.Refresh();
         services.GetRequiredService<HotkeyHolder>().Service = _hotkeys;
@@ -66,6 +66,8 @@ public sealed class TrayContext : ApplicationContext
         autostart.CheckedChanged += (_, _) => AutoStart.Set(autostart.Checked);
         menu.Items.Add(autostart);
         menu.Items.Add(Item("Abrir pasta de logs", (_, _) => System.Diagnostics.Process.Start("explorer.exe", AgentConfig.Folder)));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Item("Desligar o PC…", (_, _) => ConfirmShutdownFromTray()));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("Sair", (_, _) => ExitThread()));
         // A janela também liga/desliga o início automático: sincroniza ao abrir o menu.
@@ -164,6 +166,30 @@ public sealed class TrayContext : ApplicationContext
             _invoker.BeginInvoke(() => _icon.ShowBalloonTip(error ? 8000 : 3000, title, text, error ? ToolTipIcon.Error : ToolTipIcon.Info));
         }
         catch (Exception ex) { _log.LogError(ex, "Falha ao aplicar o modo {Mode} ({Origin})", modeId, origin); }
+    }
+
+    private readonly ShutdownConfirm _shutdownConfirm = new(() => DateTimeOffset.Now);
+
+    /// <summary>Tecla de desligar: o primeiro toque avisa; o segundo em até 3 s desliga.</summary>
+    private Task OnShutdownHotkeyAsync()
+    {
+        if (_shutdownConfirm.Press()) return ShutdownAsync("hotkey");
+        try { _invoker.BeginInvoke(() => _icon.ShowBalloonTip(3000, "Desligar o PC", ShutdownConfirm.Notice, ToolTipIcon.Warning)); }
+        catch (InvalidOperationException) { }
+        return Task.CompletedTask;
+    }
+
+    private void ConfirmShutdownFromTray()
+    {
+        var answer = MessageBox.Show("Desligar o PC agora? Programas abertos serão fechados.", "SwitchMonitor",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer == DialogResult.Yes) _ = Task.Run(() => ShutdownAsync("tray"));
+    }
+
+    private async Task ShutdownAsync(string origin)
+    {
+        try { await _services.GetRequiredService<PowerService>().ShutdownAsync(origin); }
+        catch (Exception ex) { _log.LogError(ex, "Falha ao desligar o PC ({Origin})", origin); }
     }
 
     /// <summary>Nunca cancela (e.Cancel fica false); segura no máximo 2 s.</summary>

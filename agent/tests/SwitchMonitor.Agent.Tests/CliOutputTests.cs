@@ -80,3 +80,19 @@ public class CliOutputTests
         Assert.Equal("PC bloqueado.\nModos ativos: nenhum\nTelas: Sem acesso às telas.", text);
     }
 }
+
+public class CliShutdownTests
+{
+    static JsonElement J(string json) => JsonDocument.Parse(json).RootElement;
+
+    [Fact]
+    public void Shutdown_NoSwitch() =>
+        Assert.Equal("O PC vai desligar em 5 s.", CliOutput.Shutdown(J("""{"modeId":"desligar","ok":true,"steps":[]}""")));
+
+    [Fact]
+    public void Shutdown_OneLinePerMonitorSentToTheMac() =>
+        Assert.Equal("O PC vai desligar em 5 s.\n  AW2518HF → Mac\n  P2419H → Mac: não respondeu ao DDC", CliOutput.Shutdown(J("""
+            {"modeId":"desligar","ok":false,"steps":[{"kind":"input","label":"AW2518HF → Mac","status":"ok"},
+             {"kind":"input","label":"P2419H → Mac","status":"fail","message":"não respondeu ao DDC"}]}
+            """)));
+}

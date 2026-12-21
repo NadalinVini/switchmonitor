@@ -8,6 +8,7 @@ namespace SwitchMonitor.Cli;
 ///   switchmonitor modos               lista os modos (* = ativo)
 ///   switchmonitor modo &lt;id ou nome&gt;  aplica um modo
 ///   switchmonitor estado              modos ativos e telas ligadas
+///   switchmonitor desligar            desliga o PC (passa antes a mesa para o Mac), sem confirmação
 /// Saída: 0 = tudo certo; 1 = o modo voltou com falha; 2 = o agente não respondeu ou recusou o pedido.
 /// </summary>
 internal static class Program
@@ -19,13 +20,14 @@ internal static class Program
           switchmonitor modos               lista os modos (* = ativo agora)
           switchmonitor modo <id ou nome>   aplica um modo (nome com espaço vai entre aspas)
           switchmonitor estado              mostra os modos ativos e as telas ligadas
+          switchmonitor desligar            desliga o PC agora (sem confirmação)
         """;
 
     private static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         var command = args.Length > 0 ? args[0].ToLowerInvariant() : "";
-        if (command is not ("modos" or "estado" or "modo") || (command == "modo") != (args.Length >= 2))
+        if (command is not ("modos" or "estado" or "modo" or "desligar") || (command == "modo") != (args.Length >= 2) || (command == "desligar" && args.Length > 1))
         {
             Console.Error.WriteLine(Help);
             return 2;
@@ -37,7 +39,7 @@ internal static class Program
             return 2;
         }
 
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(command == "modo" ? 90 : 20) };
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/"), Timeout = TimeSpan.FromSeconds(command is "modo" or "desligar" ? 90 : 20) };
         http.DefaultRequestHeaders.Add("X-Switch-Token", token);
 
         try
@@ -50,6 +52,15 @@ internal static class Program
                     if (!ok) return Refused(body);
                     if (body.ValueKind != JsonValueKind.Array) return Unexpected();
                     Console.WriteLine(CliOutput.Modes(body));
+                    return 0;
+                }
+                case "desligar":
+                {
+                    // Código 0 se o agente aceitou, mesmo com troca de monitor falhando: o PC desliga do mesmo jeito.
+                    var (ok, body) = await SendAsync(http, HttpMethod.Post, "power/shutdown?origin=cli");
+                    if (!ok) return Refused(body);
+                    if (body.ValueKind != JsonValueKind.Object) return Unexpected();
+                    Console.WriteLine(CliOutput.Shutdown(body));
                     return 0;
                 }
                 case "estado":
