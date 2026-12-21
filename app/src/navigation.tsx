@@ -9,7 +9,7 @@ import { AtalhosScreen } from './screens/AtalhosScreen';
 import { AvancadoScreen } from './screens/AvancadoScreen';
 import { ComputersScreen } from './screens/ComputersScreen';
 import { HistoricoScreen } from './screens/HistoricoScreen';
-import { ModesScreen } from './screens/ModesScreen';
+import { ModeEditorScreen, ModesScreen } from './screens/ModesScreen';
 import { MonitorsScreen } from './screens/MonitorsScreen';
 import { PonteMacScreen } from './screens/PonteMacScreen';
 import { EnergiaScreen } from './screens/PowerSection';
@@ -21,6 +21,7 @@ export type AjustesStack = {
   Ajustes: undefined;
   Monitores: undefined;
   Modos: undefined;
+  Modo: { agentId: string; modeId: string };
   Energia: undefined;
   PonteMac: undefined;
   Atalhos: undefined;
@@ -75,6 +76,7 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Ajustes" component={AjustesScreen} options={{ title: 'Ajustes' }} />
       <AjustesNav.Screen name="Monitores" component={MonitorsScreen} options={{ title: 'Monitores' }} />
       <AjustesNav.Screen name="Modos" component={ModesScreen} options={{ title: 'Modos' }} />
+      <AjustesNav.Screen name="Modo" component={ModeEditorScreen} options={{ title: 'Modo', headerLargeTitleEnabled: false }} />
       <AjustesNav.Screen name="Energia" component={EnergiaScreen} options={{ title: 'Ao desligar o PC' }} />
       <AjustesNav.Screen name="PonteMac" component={PonteMacScreen} options={{ title: 'Ponte no Mac' }} />
       <AjustesNav.Screen name="Atalhos" component={AtalhosScreen} options={{ title: 'Atalhos do iPhone' }} />
