@@ -36,6 +36,10 @@ public static class AgentHost
         // Um executor só: a fila dele é o que faz os pedidos de modo esperarem a vez.
         builder.Services.AddSingleton(sp => new ModeRunner(sp.GetRequiredService<SetupStore>(), sp.GetRequiredService<HistoryStore>(),
             sp.GetRequiredService<IModeHardware>(), config.Id, sp.GetRequiredService<ILogger<ModeRunner>>()));
+        builder.Services.AddSingleton<IShutdown, ShutdownExe>();
+        builder.Services.AddSingleton(sp => new PowerService(sp.GetRequiredService<SetupStore>(), sp.GetRequiredService<HistoryStore>(),
+            sp.GetRequiredService<IModeHardware>(), sp.GetRequiredService<ModeRunner>(), sp.GetRequiredService<IShutdown>(),
+            sp.GetRequiredService<ILogger<PowerService>>()));
         builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
         builder.Logging.ClearProviders();
         if (console) builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
@@ -130,6 +134,10 @@ public static class AgentHost
                 return Results.Json(new { ok = false, error = ex.Message }, statusCode: 500);
             }
         });
+
+        // Desligar pelo SwitchMonitor: espera a vez na fila dos modos, passa a mesa para o Mac (regra "ao desligar"),
+        // grava o histórico e responde; o shutdown.exe roda logo depois da resposta. Sem CancellationToken de propósito.
+        app.MapPost("/power/shutdown", async (string? origin, PowerService power) => Results.Ok(await power.ShutdownAsync(origin)));
 
         app.MapGet("/audio", (AudioService svc) => svc.List());
 
