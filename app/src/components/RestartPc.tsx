@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { error as hapticError, success } from '../feedback';
 import { useStore } from '../store';
 import type { Computer } from '../types';
-import { Button, colors, Muted } from '../ui';
+import { ButtonRow, DestructiveButton, Note, SecondaryButton } from '../ui';
 
 /**
  * "Reiniciar o PC" com confirmação. Para quando o vídeo do PC trava: em 2026-12-15 o driver da NVIDIA travou,
@@ -14,40 +15,37 @@ export function RestartPc({ computer, compact }: { computer: Computer; compact?:
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  if (result?.ok) return <Text style={[styles.result, { color: colors.ok }]}>{result.message}</Text>;
+  if (result?.ok) return <Note tone="green" style={{ marginTop: 10 }}>{result.message}</Note>;
 
   return (
-    <View style={{ marginTop: compact ? 10 : 14 }}>
+    <View style={{ marginTop: compact ? 0 : 12 }}>
       {confirm ? (
         <>
-          <Muted>
+          <Note tone="label">
             Reinicia {computer.name} agora. Programas abertos (inclusive jogos) são fechados sem salvar. Use quando as telas não voltam.
-          </Muted>
-          <View style={styles.row}>
-            <Button title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
-            <Button
+          </Note>
+          <ButtonRow>
+            <SecondaryButton title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
+            <DestructiveButton
               title="Reiniciar"
-              variant="danger"
               loading={busy}
               onPress={async () => {
                 setBusy(true);
-                setResult(await restartComputer(computer.id));
+                const r = await restartComputer(computer.id);
+                if (r.ok) success();
+                else hapticError();
+                setResult(r);
                 setBusy(false);
                 setConfirm(false);
               }}
               style={{ flex: 1 }}
             />
-          </View>
+          </ButtonRow>
         </>
       ) : (
-        <Button title={`Reiniciar ${computer.name}`} variant="danger" onPress={() => setConfirm(true)} />
+        <DestructiveButton title={`Reiniciar ${computer.name}`} icon="refresh" onPress={() => setConfirm(true)} />
       )}
-      {result && !result.ok && <Text style={[styles.result, { color: colors.danger }]}>{result.message}</Text>}
+      {result && !result.ok && <Note tone="red" style={{ marginTop: 10 }}>{result.message}</Note>}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  result: { fontSize: 13, marginTop: 10 },
-});

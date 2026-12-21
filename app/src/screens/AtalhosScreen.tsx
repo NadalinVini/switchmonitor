@@ -1,0 +1,147 @@
+import * as Clipboard from 'expo-clipboard';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { probeHealth } from '../api';
+import { shortcutInfo } from '../shortcuts';
+import { useStore, type AgentView } from '../store';
+import { useTheme } from '../theme';
+import type { AgentHealth } from '../types';
+import { ButtonRow, Cell, Field, Group, Note, Screen, SecondaryButton } from '../ui';
+import { DEFAULT_WAKE_SHORTCUT, loadWakeShortcutName, saveWakeShortcutName } from '../wakeShortcut';
+
+/** Uma linha com o rótulo, o valor e o botão "Copiar". */
+function CopyRow({ label, value, copyKey, copied, onCopy }: { label: string; value: string; copyKey: string; copied: string | null; onCopy: (key: string, value: string) => void }) {
+  const t = useTheme();
+  return (
+    <View style={styles.row}>
+      <View style={{ flex: 1, marginRight: 12 }}>
+        <Text style={[t.type.caption, { color: t.colors.secondary }]}>{label}</Text>
+        <Text selectable style={[t.type.footnote, { color: t.colors.label }]}>{value}</Text>
+      </View>
+      <SecondaryButton title={copied === copyKey ? 'Copiado' : 'Copiar'} onPress={() => onCopy(copyKey, value)} style={styles.copy} />
+    </View>
+  );
+}
+
+function AgentShortcuts({ view, showName }: { view: AgentView; showName: boolean }) {
+  const t = useTheme();
+  const [health, setHealth] = useState<AgentHealth | null>(null);
+  const [showToken, setShowToken] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const url = view.agent.agentUrl;
+
+  useEffect(() => {
+    let alive = true;
+    probeHealth(url, 2500).then((h) => alive && setHealth(h));
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+
+  // Some do estado quando o app sai da tela; o token não fica guardado em nenhum outro lugar.
+  useEffect(() => () => setShowToken(false), []);
+
+  const info = shortcutInfo(view.agent, view.setup, health);
+  const copy = async (key: string, value: string) => {
+    await Clipboard.setStringAsync(value);
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 2000);
+  };
+  const row = (label: string, value: string, key: string) => (
+    <Cell key={key}>
+      <CopyRow label={label} value={value} copyKey={key} copied={copied} onCopy={copy} />
+    </Cell>
+  );
+
+  return (
+    <>
+      <Group header={showName ? view.agent.name : 'PC'}>
+        {row('Endereço do PC', info.host, 'host')}
+        {row('IP atual', info.ip, 'ip')}
+        {row('Porta', String(info.port), 'port')}
+        {info.mac ? (
+          row('MAC (Wake-on-LAN)', info.mac, 'mac')
+        ) : (
+          <Cell>
+            <Note style={{ marginTop: 0 }}>MAC indisponível: o PC não respondeu agora.</Note>
+          </Cell>
+        )}
+      </Group>
+
+      <Group header="Modos">
+        {info.modes.length === 0 && (
+          <Cell>
+            <Note style={{ marginTop: 0 }}>O PC ainda não tem modos cadastrados.</Note>
+          </Cell>
+        )}
+        {info.modes.map((m) => row(`${m.name} (${m.id})`, m.url, `mode:${m.id}`))}
+        {row('Desligar o PC', info.shutdownUrl, 'shutdown')}
+      </Group>
+
+      <Group header="Token">
+        <Cell>
+          <Text selectable={showToken} style={[t.type.footnote, { color: t.colors.label }]}>
+            {showToken ? view.agent.token : '••••••••••••••••'}
+          </Text>
+          <ButtonRow>
+            {showToken ? (
+              <SecondaryButton title="Ocultar" onPress={() => setShowToken(false)} style={{ flex: 1 }} />
+            ) : (
+              <SecondaryButton title="Mostrar o token" onPress={() => setShowToken(true)} style={{ flex: 1 }} />
+            )}
+            <SecondaryButton title={copied === 'token' ? 'Copiado' : 'Copiar'} onPress={() => copy('token', view.agent.token)} style={{ flex: 1 }} />
+          </ButtonRow>
+        </Cell>
+      </Group>
+    </>
+  );
+}
+
+/** Ajustes → Atalhos do iPhone: o atalho de ligar o PC e os dados para os Atalhos e a caixa da sala. */
+export function AtalhosScreen() {
+  const { views } = useStore();
+  const windows = views.filter((v) => !v.agent.kind || v.agent.kind === 'windows');
+  const [wakeName, setWakeName] = useState(DEFAULT_WAKE_SHORTCUT);
+  useEffect(() => {
+    loadWakeShortcutName().then(setWakeName);
+  }, []);
+  return (
+    <Screen>
+      <Group
+        header='Botão "Ligar o PC"'
+        footer="Sem a ponte no Mac, o botão da tela Telas, quando o PC não responde, abre este atalho. Fica guardado só neste celular."
+      >
+        <Cell>
+          <Field
+            label="Nome do atalho no app Atalhos"
+            value={wakeName}
+            onChangeText={setWakeName}
+            onEndEditing={() => saveWakeShortcutName(wakeName)}
+            onBlur={() => saveWakeShortcutName(wakeName)}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </Cell>
+      </Group>
+      <Note style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 0 }}>
+        Use estes dados nos Atalhos do iPhone e na caixa da sala. O token dá acesso ao PC: não compartilhe.
+      </Note>
+      {windows.length === 0 && (
+        <Group>
+          <Cell>
+            <Note style={{ marginTop: 0 }}>Pareie o PC Windows para ver os dados dos atalhos.</Note>
+          </Cell>
+        </Group>
+      )}
+      {windows.map((v) => (
+        <AgentShortcuts key={v.agent.id} view={v} showName={windows.length > 1} />
+      ))}
+      <Note style={{ marginHorizontal: 16 }}>Receitas passo a passo: docs/atalhos-iphone.md, no repositório do projeto.</Note>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  copy: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 6, minWidth: 92 },
+});

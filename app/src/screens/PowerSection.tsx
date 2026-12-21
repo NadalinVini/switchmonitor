@@ -2,19 +2,24 @@ import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { HOTKEY_OPTIONS, powerOf, setPower } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
-import { Card, Chip, colors, Muted } from '../ui';
+import { useTheme } from '../theme';
+import { Cell, Chip, ChipRow, Group, Note, Screen } from '../ui';
 
-function AgentPower({ view }: { view: AgentView }) {
+function AgentPower({ view, showName }: { view: AgentView; showName: boolean }) {
+  const t = useTheme();
   const { editSetup } = useStore();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const setup = view.setup;
+  const header = showName ? view.agent.name : undefined;
 
   if (!setup) {
     return (
-      <Card>
-        <Muted>{view.error ?? 'Sem resposta do computador. Abra o SwitchMonitor no PC.'}</Muted>
-      </Card>
+      <Group header={header}>
+        <Cell>
+          <Note>{view.error ?? 'Sem resposta do computador. Abra o SwitchMonitor no PC.'}</Note>
+        </Cell>
+      </Group>
     );
   }
 
@@ -28,61 +33,66 @@ function AgentPower({ view }: { view: AgentView }) {
   };
 
   return (
-    <Card>
-      <Text style={styles.title}>Ao desligar o PC</Text>
-      <View style={styles.switchRow}>
-        <Text style={styles.switchLabel}>Passar a mesa para o Mac</Text>
-        <Switch
-          accessibilityLabel="Passar a mesa para o Mac"
-          value={power.deskToMacOnShutdown}
-          disabled={saving}
-          onValueChange={(v) => save({ deskToMacOnShutdown: v })}
-        />
-      </View>
-      <Muted>
-        Antes de desligar, os monitores que estão no Windows passam para o Mac. Vale para desligar pelo app, pela tecla, pela bandeja e pelo menu
-        Iniciar; reiniciar não conta.
-      </Muted>
-
-      <Text style={styles.label}>Tecla de desligar</Text>
-      <View style={styles.chips}>
-        <Chip label="Nenhuma" selected={power.shutdownHotkey === null} disabled={saving} onPress={() => save({ shutdownHotkey: null })} />
-        {HOTKEY_OPTIONS.map((key) => {
-          const owner = setup.modes.find((m) => m.hotkey?.toLowerCase() === key.toLowerCase());
-          return (
-            <Chip
-              key={key}
-              label={owner ? `${key} (${owner.name})` : key}
-              selected={power.shutdownHotkey?.toLowerCase() === key.toLowerCase()}
-              disabled={!!owner || saving}
-              onPress={() => save({ shutdownHotkey: key })}
-            />
-          );
-        })}
-      </View>
-      <Muted>Aperte duas vezes em até 3 s: o primeiro toque só mostra um aviso no PC.</Muted>
-      {error && <Text style={styles.error}>{error}</Text>}
-    </Card>
+    <>
+      <Group
+        header={header}
+        footer="Antes de desligar, os monitores que estão no Windows passam para o Mac. Vale para desligar pelo app, pela tecla, pela bandeja e pelo menu Iniciar; reiniciar não conta."
+      >
+        <View style={styles.switchRow}>
+          <Text style={[t.type.body, { color: t.colors.label, flex: 1, marginRight: 12 }]}>Passar a mesa para o Mac</Text>
+          <Switch
+            accessibilityLabel="Passar a mesa para o Mac"
+            value={power.deskToMacOnShutdown}
+            disabled={saving}
+            trackColor={{ true: t.colors.green }}
+            onValueChange={(v) => save({ deskToMacOnShutdown: v })}
+          />
+        </View>
+      </Group>
+      <Group header="Tecla de desligar" footer="Aperte duas vezes em até 3 s: o primeiro toque só mostra um aviso no PC.">
+        <Cell>
+          <ChipRow>
+            <Chip label="Nenhuma" selected={power.shutdownHotkey === null} disabled={saving} onPress={() => save({ shutdownHotkey: null })} />
+            {HOTKEY_OPTIONS.map((key) => {
+              const owner = setup.modes.find((m) => m.hotkey?.toLowerCase() === key.toLowerCase());
+              return (
+                <Chip
+                  key={key}
+                  label={owner ? `${key} (${owner.name})` : key}
+                  selected={power.shutdownHotkey?.toLowerCase() === key.toLowerCase()}
+                  disabled={!!owner || saving}
+                  onPress={() => save({ shutdownHotkey: key })}
+                />
+              );
+            })}
+          </ChipRow>
+          {error && <Note tone="red">{error}</Note>}
+        </Cell>
+      </Group>
+    </>
   );
 }
 
-export function PowerSection() {
+/** Ajustes → Ao desligar o PC. */
+export function EnergiaScreen() {
   const { views } = useStore();
   const windows = views.filter((v) => !v.agent.kind || v.agent.kind === 'windows');
   return (
-    <View>
+    <Screen>
+      {windows.length === 0 && (
+        <Group>
+          <Cell>
+            <Note>Pareie o PC Windows para ajustar o que acontece ao desligar.</Note>
+          </Cell>
+        </Group>
+      )}
       {windows.map((v) => (
-        <AgentPower key={v.agent.id} view={v} />
+        <AgentPower key={v.agent.id} view={v} showName={windows.length > 1} />
       ))}
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 8 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  switchLabel: { color: colors.text, fontSize: 15, flex: 1, marginRight: 10 },
-  label: { color: colors.muted, fontSize: 12, marginTop: 14, marginBottom: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap' },
-  error: { color: colors.danger, fontSize: 13, marginTop: 12 },
+  switchRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
 });

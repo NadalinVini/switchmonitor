@@ -3,18 +3,18 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, type Theme as NavTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BlurView } from 'expo-blur';
-import { type ReactNode } from 'react';
 import { Platform, StyleSheet } from 'react-native';
+import { AjustesScreen } from './screens/AjustesScreen';
+import { AtalhosScreen } from './screens/AtalhosScreen';
+import { AvancadoScreen } from './screens/AvancadoScreen';
 import { ComputersScreen } from './screens/ComputersScreen';
-import { ModesSection } from './screens/ModesScreen';
-import { MonitorsSection } from './screens/MonitorsScreen';
-import { PowerSection } from './screens/PowerSection';
-import { AdvancedSection, HistorySection } from './screens/SettingsScreen';
-import { ShortcutsSection } from './screens/ShortcutsSection';
+import { HistoricoScreen } from './screens/HistoricoScreen';
+import { ModesScreen } from './screens/ModesScreen';
+import { MonitorsScreen } from './screens/MonitorsScreen';
+import { PonteMacScreen } from './screens/PonteMacScreen';
+import { EnergiaScreen } from './screens/PowerSection';
 import { TelasScreen } from './screens/TelasScreen';
-import { useOpenScanner } from './scanner';
 import { useTheme } from './theme';
-import { Group, Row, Screen } from './ui';
 
 export type TelasStack = { Telas: undefined };
 export type AjustesStack = {
@@ -68,68 +68,19 @@ function TelasStackScreen() {
   );
 }
 
-// Provisório até a Tarefa 4: as seções atuais dentro de `Screen`.
-function Section({ children }: { children: ReactNode }) {
-  return <Screen>{children}</Screen>;
-}
-
-function AjustesHome({ navigation }: AjustesProps<'Ajustes'>) {
-  return (
-    <Screen>
-      <Group header="Telas e entradas">
-        <Row icon="desktop-outline" title="Monitores" onPress={() => navigation.navigate('Monitores')} />
-        <Row icon="layers-outline" title="Modos" onPress={() => navigation.navigate('Modos')} />
-      </Group>
-      <Group header="Energia">
-        <Row icon="power-outline" title="Ao desligar o PC" onPress={() => navigation.navigate('Energia')} />
-      </Group>
-      <Group header="Ligar e atalhos">
-        <Row icon="logo-apple" title="Ponte no Mac" onPress={() => navigation.navigate('PonteMac')} />
-        <Row icon="flash-outline" title="Atalhos do iPhone" onPress={() => navigation.navigate('Atalhos')} />
-      </Group>
-      <Group header="Computadores">
-        <Row icon="laptop-outline" title="Computadores e pareamento" onPress={() => navigation.navigate('Computadores')} />
-      </Group>
-      <Group header="Registro">
-        <Row icon="time-outline" title="Histórico" onPress={() => navigation.navigate('Historico')} />
-      </Group>
-      <Group>
-        <Row icon="construct-outline" title="Avançado" onPress={() => navigation.navigate('Avancado')} />
-      </Group>
-    </Screen>
-  );
-}
-
 function AjustesStackScreen() {
   const options = useStackOptions();
-  const openScanner = useOpenScanner();
   return (
     <AjustesNav.Navigator screenOptions={options}>
-      <AjustesNav.Screen name="Ajustes" component={AjustesHome} options={{ title: 'Ajustes' }} />
-      <AjustesNav.Screen name="Monitores" options={{ title: 'Monitores' }}>
-        {() => <Section><MonitorsSection /></Section>}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="Modos" options={{ title: 'Modos' }}>
-        {() => <Section><ModesSection /></Section>}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="Energia" options={{ title: 'Ao desligar o PC' }}>
-        {() => <Section><PowerSection /></Section>}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="PonteMac" options={{ title: 'Ponte no Mac' }}>
-        {() => <Section><ShortcutsSection /></Section>}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="Atalhos" options={{ title: 'Atalhos do iPhone' }}>
-        {() => <Section><ShortcutsSection /></Section>}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="Computadores" options={{ title: 'Computadores' }}>
-        {() => <ComputersScreen onScan={openScanner} />}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="Historico" options={{ title: 'Histórico' }}>
-        {() => <Section><HistorySection /></Section>}
-      </AjustesNav.Screen>
-      <AjustesNav.Screen name="Avancado" options={{ title: 'Avançado' }}>
-        {() => <Section><AdvancedSection /></Section>}
-      </AjustesNav.Screen>
+      <AjustesNav.Screen name="Ajustes" component={AjustesScreen} options={{ title: 'Ajustes' }} />
+      <AjustesNav.Screen name="Monitores" component={MonitorsScreen} options={{ title: 'Monitores' }} />
+      <AjustesNav.Screen name="Modos" component={ModesScreen} options={{ title: 'Modos' }} />
+      <AjustesNav.Screen name="Energia" component={EnergiaScreen} options={{ title: 'Ao desligar o PC' }} />
+      <AjustesNav.Screen name="PonteMac" component={PonteMacScreen} options={{ title: 'Ponte no Mac' }} />
+      <AjustesNav.Screen name="Atalhos" component={AtalhosScreen} options={{ title: 'Atalhos do iPhone' }} />
+      <AjustesNav.Screen name="Computadores" component={ComputersScreen} options={{ title: 'Computadores' }} />
+      <AjustesNav.Screen name="Historico" component={HistoricoScreen} options={{ title: 'Histórico' }} />
+      <AjustesNav.Screen name="Avancado" component={AvancadoScreen} options={{ title: 'Avançado' }} />
     </AjustesNav.Navigator>
   );
 }
