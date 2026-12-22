@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { AudioPicker } from '../components/AudioPicker';
 import { ModeTile } from '../components/ModeTile';
 import { RestartPc } from '../components/RestartPc';
@@ -10,6 +10,7 @@ import { isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
 import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
 import { RADIUS, useTheme } from '../theme';
+import { Alvo, useTourDasTelas } from '../tutorial/tutorial';
 import type { ComputerKind, Mode, ModeRunResult, Setup, SetupComputer, SetupMonitor } from '../types';
 import { animateLayout, Cell, EmptyState, Group, Note, Screen, SegmentedControl, StatusPill, type PillState } from '../ui';
 
@@ -39,7 +40,7 @@ function useLargeText(): boolean {
   return useWindowDimensions().fontScale >= 1.35;
 }
 
-function ComputerHeader({ name, kind, link, desk }: { name: string; kind: ComputerKind; link: AgentLink | null; desk?: PillState | null }) {
+function ComputerHeader({ name, kind, link, desk, alvo }: { name: string; kind: ComputerKind; link: AgentLink | null; desk?: PillState | null; alvo?: boolean }) {
   const t = useTheme();
   return (
     <View style={styles.header}>
@@ -47,7 +48,13 @@ function ComputerHeader({ name, kind, link, desk }: { name: string; kind: Comput
         {name}
         <Text style={[t.type.footnote, { color: t.colors.secondary }]}>{`  ${kindLabel(kind)}`}</Text>
       </Text>
-      {link ? <StatusPill {...PILL[link]} /> : desk ? <StatusPill state={desk} /> : null}
+      {link ? (
+        <Alvo id={alvo ? 'estado' : undefined}>
+          <StatusPill {...PILL[link]} />
+        </Alvo>
+      ) : desk ? (
+        <StatusPill state={desk} />
+      ) : null}
     </View>
   );
 }
@@ -97,12 +104,14 @@ function ComputerGroup({
   computer,
   modes,
   onlyDesk,
+  primeiro,
 }: {
   view: AgentView;
   setup: Setup;
   computer: SetupComputer;
   modes: Mode[];
   onlyDesk: boolean;
+  primeiro: boolean;
 }) {
   const t = useTheme();
   const { lastResult, noAnswer } = useStore();
@@ -116,18 +125,26 @@ function ComputerGroup({
 
   return (
     <View style={styles.section}>
-      <ComputerHeader name={computer.name} kind={computer.kind} link={self ? view.link : null}
+      <ComputerHeader
+        name={computer.name}
+        kind={computer.kind}
+        link={self ? view.link : null}
+        alvo={primeiro && isPc}
         desk={self || view.link !== 'online' ? null : deskPill(view, setup, computer.id)}
       />
       {isPc && asleep ? (
         <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
-          <WakePc computer={view.agent} />
+          <Alvo id={primeiro ? 'ligar' : undefined}>
+            <WakePc computer={view.agent} />
+          </Alvo>
           <Message text="Os modos voltam quando o PC ligar." />
         </View>
       ) : (
         <>
           {modes.length > 0 ? (
-            <ModeGrid view={view} setup={setup} modes={modes} />
+            <Alvo id={primeiro && isPc ? 'modos' : undefined}>
+              <ModeGrid view={view} setup={setup} modes={modes} />
+            </Alvo>
           ) : (
             !onlyDesk && <Message text="Nenhum modo ainda. Crie em Ajustes → Modos." />
           )}
@@ -151,7 +168,7 @@ function ComputerGroup({
   );
 }
 
-function AgentSection({ view }: { view: AgentView }) {
+function AgentSection({ view, primeiro }: { view: AgentView; primeiro: boolean }) {
   const t = useTheme();
   const { setup, link } = view;
   const groups = setup
@@ -192,7 +209,9 @@ function AgentSection({ view }: { view: AgentView }) {
           {isAsleep(view) &&
             (view.agent.kind === 'windows' ? (
               <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
-                <WakePc computer={view.agent} />
+                <Alvo id={primeiro ? 'ligar' : undefined}>
+                  <WakePc computer={view.agent} />
+                </Alvo>
                 <Message text="Os modos aparecem quando o PC ligar." />
               </View>
             ) : (
@@ -201,7 +220,7 @@ function AgentSection({ view }: { view: AgentView }) {
         </View>
       )}
 
-      {setup && groups.map((g) => <ComputerGroup key={g.computer.id} view={view} setup={setup} computer={g.computer} modes={g.modes} onlyDesk={g.onlyDesk} />)}
+      {setup && groups.map((g) => <ComputerGroup key={g.computer.id} view={view} setup={setup} computer={g.computer} modes={g.modes} onlyDesk={g.onlyDesk} primeiro={primeiro} />)}
     </View>
   );
 }
@@ -292,7 +311,7 @@ function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; se
 }
 
 /** Card "Mesa": para qual computador as telas da mesa estão viradas, e trocar com um toque (códigos explícitos por monitor). */
-function MesaCard({ view, setup }: { view: AgentView; setup: Setup }) {
+function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; primeiro: boolean }) {
   const t = useTheme();
   const reduce = useReduceMotion();
   const { switchDesk } = useStore();
@@ -334,28 +353,30 @@ function MesaCard({ view, setup }: { view: AgentView; setup: Setup }) {
       <View style={styles.header}>
         <Text style={[t.type.title, { color: t.colors.label }]}>Mesa</Text>
       </View>
-      <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
-        <SegmentedControl
-          segments={computers.map((c) => ({ key: c.id, label: c.name }))}
-          selected={busy ?? current}
-          busy={busy}
-          disabled={disabled}
-          onSelect={choose}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityHint="Mostra cada monitor"
-          onPress={toggle}
-          style={({ pressed }) => [styles.mesaLine, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[t.type.footnote, { color: t.colors.secondary, flex: 1 }]}>{line}</Text>
-          <Text style={[t.type.footnote, { color: t.colors.tertiary, transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>
-        </Pressable>
-        {open && monitors.map((m) => <MonitorSwitch key={m.id} view={view} setup={setup} monitor={m} disabled={disabled} />)}
-        {!!message && <Message text={message} tone="red" />}
-        {asleep && <Message text="O PC troca as entradas: ligue o PC para mudar a mesa." />}
-      </View>
+      <Alvo id={primeiro ? 'mesa' : undefined}>
+        <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
+          <SegmentedControl
+            segments={computers.map((c) => ({ key: c.id, label: c.name }))}
+            selected={busy ?? current}
+            busy={busy}
+            disabled={disabled}
+            onSelect={choose}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityHint="Mostra cada monitor"
+            onPress={toggle}
+            style={({ pressed }) => [styles.mesaLine, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[t.type.footnote, { color: t.colors.secondary, flex: 1 }]}>{line}</Text>
+            <Text style={[t.type.footnote, { color: t.colors.tertiary, transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>
+          </Pressable>
+          {open && monitors.map((m) => <MonitorSwitch key={m.id} view={view} setup={setup} monitor={m} disabled={disabled} />)}
+          {!!message && <Message text={message} tone="red" />}
+          {asleep && <Message text="O PC troca as entradas: ligue o PC para mudar a mesa." />}
+        </View>
+      </Alvo>
     </View>
   );
 }
@@ -368,12 +389,16 @@ export function TelasScreen() {
   const failureView = failure ? views.find((v) => v.agent.id === failure.agentLocalId) : undefined;
   // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia (incidente de 2026-12-15).
   const screensStuck = !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
+  // O tutorial aponta para o primeiro PC Windows da tela.
+  const primeiro = views.find((v) => v.agent.kind === 'windows')?.agent.id;
+  const rolagem = useRef<ScrollViewInstance>(null);
+  useTourDasTelas(rolagem);
   // "Desligar o PC" no fim, para cada PC Windows que responde (sem resposta, o lugar é do "Ligar o PC").
   const shutdowns = views.filter((v) => v.agent.kind === 'windows' && v.setup && !isAsleep(v));
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
-      {views.map((view) => view.setup && view.setup.monitors.length > 0 && <MesaCard key={`mesa:${view.agent.id}`} view={view} setup={view.setup} />)}
+    <Screen scrollRef={rolagem} refreshing={refreshing} onRefresh={refresh}>
+      {views.map((view) => view.setup && view.setup.monitors.length > 0 && <MesaCard key={`mesa:${view.agent.id}`} view={view} setup={view.setup} primeiro={view.agent.id === primeiro} />)}
 
       <AudioPicker />
 
@@ -387,7 +412,7 @@ export function TelasScreen() {
       )}
 
       {views.map((view) => (
-        <AgentSection key={view.agent.id} view={view} />
+        <AgentSection key={view.agent.id} view={view} primeiro={view.agent.id === primeiro} />
       ))}
 
       {screensStuck && failureView && failureView.agent.kind === 'windows' && (
@@ -403,7 +428,9 @@ export function TelasScreen() {
 
       {shutdowns.map((v) => (
         <View key={v.agent.id} style={styles.section}>
-          <ShutdownPc computer={v.agent} disabled={!!applying || v.link !== 'online'} />
+          <Alvo id={v.agent.id === primeiro ? 'desligar' : undefined}>
+            <ShutdownPc computer={v.agent} disabled={!!applying || v.link !== 'online'} />
+          </Alvo>
         </View>
       ))}
     </Screen>

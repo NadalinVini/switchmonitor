@@ -16,6 +16,7 @@ import { PonteMacScreen } from './screens/PonteMacScreen';
 import { EnergiaScreen } from './screens/PowerSection';
 import { TelasScreen } from './screens/TelasScreen';
 import { useTheme } from './theme';
+import { Alvo } from './tutorial/tutorial';
 
 export type TelasStack = { Telas: undefined };
 export type AjustesStack = {
@@ -139,7 +140,12 @@ export function RootNavigator() {
           component={AjustesStackScreen}
           options={{
             title: 'Ajustes',
-            tabBarIcon: ({ focused, color, size }) => <Ionicons name={focused ? 'settings' : 'settings-outline'} size={size} color={color} />,
+            // A barra desenha as duas versões do ícone, uma sobre a outra: só uma delas é o alvo do tutorial.
+            tabBarIcon: ({ focused, color, size }) => (
+              <Alvo id={focused ? undefined : 'ajustes'}>
+                <Ionicons name={focused ? 'settings' : 'settings-outline'} size={size} color={color} />
+              </Alvo>
+            ),
           }}
         />
       </Tabs.Navigator>

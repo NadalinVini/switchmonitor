@@ -190,6 +190,8 @@ Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e 
 
 ## Próximos testes (em ordem)
 
+0. **Tutorial no iPhone** (0.12.0, testado só na versão web com um agente falso): atualizar o app no Mac, abrir **Ajustes → Como usar o app** e percorrer tudo. Conferir se o destaque cai no lugar certo com o título grande da aba Telas, se nenhum toque troca as telas durante o tour, e o VoiceOver. Depois, "Restaurar app" e parear de novo pelo QR.
+
 0. **"Ligar o PC" com o app aberto do zero** (0.11.2, servido pelo Mac): desligar o PC, fechar o Expo Go, abrir o app e tocar em "Ligar o PC".
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.

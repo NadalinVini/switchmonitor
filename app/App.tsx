@@ -1,3 +1,4 @@
+import { TourGuideOverlay, TourGuideProvider } from '@wrack/react-native-tour-guide';
 import { useURL } from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,11 +9,14 @@ import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation'
 import { parsePairingLink, type PairingInfo } from './src/pairing';
 import { StoreProvider, useStore } from './src/store';
 import { useTheme } from './src/theme';
+import { Apresentacao } from './src/tutorial/Apresentacao';
+import { TutorialProvider, useTutorial } from './src/tutorial/tutorial';
 import { Toast, type ToastMessage } from './src/ui';
 
 function Main() {
   const t = useTheme();
   const { ready, pairComputer } = useStore();
+  const { pronto, apresentando } = useTutorial();
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const url = useURL();
@@ -41,7 +45,7 @@ function Main() {
   const openScanner = useCallback(() => setScanning(true), []);
   const hideNotice = useCallback(() => setNotice(null), []);
 
-  if (!ready) {
+  if (!ready || !pronto) {
     return (
       <View style={[styles.flex, styles.center, { backgroundColor: t.colors.groupedBg }]}>
         <ActivityIndicator color={t.colors.secondary} />
@@ -51,9 +55,12 @@ function Main() {
 
   return (
     <View style={[styles.flex, { backgroundColor: t.colors.groupedBg }]}>
-      <ScannerProvider value={openScanner}>
-        <RootNavigator />
-      </ScannerProvider>
+      <View style={styles.flex} accessibilityElementsHidden={apresentando} importantForAccessibility={apresentando ? 'no-hide-descendants' : 'auto'}>
+        <ScannerProvider value={openScanner}>
+          <RootNavigator />
+        </ScannerProvider>
+      </View>
+      {apresentando && <Apresentacao onParear={openScanner} />}
       <Toast message={notice} onHide={hideNotice} />
       <QrScanner visible={scanning} onClose={() => setScanning(false)} onPaired={pair} />
     </View>
@@ -65,7 +72,12 @@ export default function App() {
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="auto" />
-        <Main />
+        <TourGuideProvider>
+          <TutorialProvider>
+            <Main />
+          </TutorialProvider>
+          <TourGuideOverlay />
+        </TourGuideProvider>
       </StoreProvider>
     </SafeAreaProvider>
   );

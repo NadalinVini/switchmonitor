@@ -19,6 +19,12 @@
       "skillPath": "SKILL.md",
       "source": "edugarretanoia/guidetour",
       "sourceType": "github"
+    },
+    "make-tour": {
+      "commit": "d6956a12fdc79f4365d3d59b198ffa2ba514a233",
+      "skillPath": "skills/make-tour/SKILL.md",
+      "source": "henriquescastilho/make-tour",
+      "sourceType": "github"
     }
   },
   "version": 2

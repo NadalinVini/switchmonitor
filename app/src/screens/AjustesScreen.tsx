@@ -6,6 +6,7 @@ import type { AjustesProps } from '../navigation';
 import { powerOf } from '../setupEdits';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
+import { useTutorial } from '../tutorial/tutorial';
 import { Group, Row, Screen } from '../ui';
 
 const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
@@ -14,6 +15,7 @@ const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : 
 export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
   const t = useTheme();
   const { views } = useStore();
+  const { rever } = useTutorial();
   const [bridge, setBridge] = useState<boolean | null>(null);
 
   // Relê ao voltar da tela da ponte.
@@ -65,6 +67,7 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
         <Row icon="flash" iconColor={t.colors.orange} title="Atalhos do iPhone" onPress={() => navigation.navigate('Atalhos')} />
       </Group>
       <Group footer={`SwitchMonitor ${appConfig.expo.version}`}>
+        <Row icon="help-circle-outline" iconColor={t.colors.green} title="Como usar o app" onPress={rever} />
         <Row icon="time-outline" iconColor={t.colors.tint} title="Histórico" onPress={() => navigation.navigate('Historico')} />
         <Row icon="construct-outline" iconColor={t.colors.gray} title="Avançado" onPress={() => navigation.navigate('Avancado')} />
       </Group>
