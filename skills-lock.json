@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "apple-design": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "51f46a0bb090131ec3eaff35e66e931564d9064aaf053a0498e4667471627fee",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "appllama-app-design-skill": {
+      "commit": "7682d2c38224e35366029dfac57e22d64d17f9f8",
+      "computedHash": "72e277fb3fd2baa1429824132269715feac74ab8cabbf7067a0fb1cddf666ffa",
+      "skillPath": "skills/appllama-app-design-skill/SKILL.md",
+      "source": "Appllama/appllama-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -26,6 +26,7 @@ app/             app Expo (iPhone): abas Telas (modos, ligar e desligar o PC) e 
 devices/caixa-sala/   caixa da sala (ESP32, PlatformIO): 3 botões que ligam o PC por WoL e aplicam modos ou desligam
 agent/mac-bridge/     ponte no Mac (.NET, osx-arm64, LaunchAgent): recebe POST /wol do app e manda o Wake-on-LAN para o PC
 scripts/         ddc-probe.ps1: lê/grava VCP 0x60 direto, para testes manuais
+.claude/skills/   skills de design para mexer no app (apple-design e appllama-app-design-skill, MIT; origem em skills-lock.json)
 docs/            conhecimento do projeto (descobertas, arquitetura)
 reports/, research_notes/   pesquisa inicial
 ```
