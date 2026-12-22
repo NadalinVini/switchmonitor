@@ -27,8 +27,9 @@ devices/caixa-sala/   caixa da sala (ESP32, PlatformIO): 3 botões que ligam o P
 agent/mac-bridge/     ponte no Mac (.NET, osx-arm64, LaunchAgent): recebe POST /wol do app e manda o Wake-on-LAN para o PC
 agent/mac-expo/       servidor do Expo no Mac (LaunchAgent): o Expo Go abre o app com o PC desligado (`expoHost` no agent.json do PC)
 scripts/         ddc-probe.ps1: lê/grava VCP 0x60 direto, para testes manuais
-.claude/skills/   skills de design para mexer no app (apple-design e appllama-app-design-skill, MIT; origem em skills-lock.json)
+.claude/skills/   skills de design para mexer no app (apple-design e appllama-app-design-skill) e de tutorial guiado (guidetour); MIT, origem em skills-lock.json
 docs/            conhecimento do projeto (descobertas, arquitetura)
+docs/tutorial/   tutorial guiado do app (réplica das telas); `index.html` é gerado, ver docs/tutorial/README.md
 reports/, research_notes/   pesquisa inicial
 ```
 
@@ -47,7 +48,8 @@ reports/, research_notes/   pesquisa inicial
 - Build do agente: o repositório é **SHA-256**, por isso o SourceLink está desligado no `.csproj` (ele só aceita hashes SHA-1).
 - App: `cd app; npx expo start` (iPhone: Expo Go na mesma rede). Versão web para testar aqui: `scripts\app-web.cmd` (porta 8081; também é a config `app-web` em `.claude/launch.json` para o navegador embutido, em tamanho de iPhone). Detalhes em [app/README.md](app/README.md).
 - Antes de concluir mudanças no app: `cd app; npx tsc --noEmit`. Use `npx expo install` para dependências (ver `app/AGENTS.md`); o plugin oficial do Expo para o Claude está habilitado em `app/.claude/settings.json`.
-- Node.js e .NET foram instalados via winget: se `node`/`dotnet` não forem achados no shell, recarregue o PATH (`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`).
+- Tutorial guiado: mudou uma tela ou um texto do app, atualize `docs/tutorial/pagina.html` e `roteiro.json` e rode `python -I .claude/skills/guidetour/scripts/montar.py docs/tutorial/pagina.html docs/tutorial/roteiro.json -o docs/tutorial/index.html`.
+- Node.js, .NET e Python 3.12 foram instalados via winget: se `node`/`dotnet`/`python` não forem achados no shell, recarregue o PATH (`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`).
 
 ## Regras do projeto
 

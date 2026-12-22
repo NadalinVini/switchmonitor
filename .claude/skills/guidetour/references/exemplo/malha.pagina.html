@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Malha — Operação ao vivo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --paper:#f4f3ef; --panel:#fbfbf9; --ink:#121418; --ink-2:#3a3d44; --mute:#7b7d84; --line:#e3e1db; --line-2:#d6d3cb;
+  --side:#0f1114; --side-2:#1a1d22; --side-ink:#9ea2ab;
+  --sig:#c6ef2b; --sig-ink:#3f5200; --warn:#c77700; --warn-bg:#fdf0d8; --bad:#c2372d; --bad-bg:#fbe5e2; --ok:#1d7a4f; --ok-bg:#e1f1e8;
+  --f:"IBM Plex Sans",-apple-system,system-ui,sans-serif; --m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --gt-accent:#c6ef2b; --gt-accent-2:#c6ef2b; --gt-accent-deep:#3f5200; --gt-paper:#fbfbf9; --gt-ink:#121418; --gt-line:#e3e1db;
+  --gt-ui:var(--f); --gt-display:var(--f); --gt-mono:var(--m); --gt-dim:rgba(10,11,14,.66);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.4 var(--f);display:grid;grid-template-columns:228px 1fr;overflow:hidden;-webkit-font-smoothing:antialiased}
+.num{font-family:var(--m);font-feature-settings:"tnum"}
+
+/* lateral */
+aside{background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;padding:14px 10px;gap:2px}
+.ws{display:flex;align-items:center;gap:10px;padding:6px 8px 16px}
+.mark{width:26px;height:26px;border-radius:5px;background:var(--sig);position:relative;flex:none}
+.mark::before,.mark::after{content:"";position:absolute;background:var(--side);height:2.5px;left:5px;right:5px}
+.mark::before{top:8px}.mark::after{bottom:8px}
+.ws b{color:#fff;font-size:15px;font-weight:600;display:block;line-height:1.1}
+.ws small{font-size:11.5px;color:var(--side-ink)}
+.grp{font:500 10.5px var(--m);letter-spacing:.12em;text-transform:uppercase;color:#5d616a;padding:14px 10px 6px}
+.it{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:5px;font-size:13px}
+.it:hover{background:var(--side-2)}
+.it.on{background:var(--side-2);color:#fff}
+.it .ic{width:14px;height:14px;border:1.5px solid currentColor;border-radius:3px;opacity:.7;flex:none}
+.it .ic.c{border-radius:50%}
+.it .n{margin-left:auto;font:500 11px var(--m);color:#6d717a}
+.it .n.bad{color:#fff;background:var(--bad);border-radius:3px;padding:0 5px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--sig);box-shadow:0 0 0 3px rgba(198,239,43,.18);margin-left:auto}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 8px;border-top:1px solid #20232a}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--f);color:#fff;flex:none}
+.me b{display:block;color:#e8e9ec;font-weight:500;font-size:12.5px}
+.me small{font-size:11px}
+
+/* topo */
+main{display:flex;flex-direction:column;min-width:0;height:100vh}
+.top{height:54px;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.crumb{font-size:13px;color:var(--mute);white-space:nowrap}
+.crumb b{color:var(--ink);font-weight:600}
+.seg{display:flex;border:1px solid var(--line-2);border-radius:5px;overflow:hidden}
+.seg span{padding:5px 10px;font-size:12px;color:var(--ink-2);border-left:1px solid var(--line-2)}
+.seg span:first-child{border-left:0}
+.seg span.on{background:var(--ink);color:#fff}
+.k{display:flex;align-items:center;gap:8px;border:1px solid var(--line-2);border-radius:5px;padding:5px 8px 5px 10px;color:var(--mute);width:250px;background:#fff}
+.k kbd{margin-left:auto;font:500 10.5px var(--m);border:1px solid var(--line-2);border-radius:3px;padding:1px 4px;color:var(--ink-2)}
+.livepill{display:flex;align-items:center;gap:7px;font:500 12px var(--m);color:var(--ink);border:1px solid var(--line-2);border-radius:5px;padding:5px 9px;background:#fff}
+.livepill i{width:7px;height:7px;border-radius:50%;background:#7fb400;box-shadow:0 0 0 3px rgba(127,180,0,.2)}
+.sp{flex:1}
+#gt-dock{color:var(--ink);font-size:12px}
+
+/* tela ao vivo */
+.tela{flex:1;min-height:0}
+.live{display:grid;grid-template-columns:340px 1fr 340px;height:100%}
+.col{background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.col.l{border-right:1px solid var(--line)}
+.col.r{border-left:1px solid var(--line)}
+.ph{padding:14px 16px 10px;display:flex;align-items:baseline;gap:8px}
+.ph h2{margin:0;font-size:14px;font-weight:600}
+.ph .num{color:var(--mute);font-size:12px}
+.tabs{display:flex;gap:4px;padding:0 12px 10px;border-bottom:1px solid var(--line)}
+.tabs span{white-space:nowrap;font-size:12px;padding:4px 7px;border-radius:4px;color:var(--ink-2)}
+.tabs span.on{background:var(--ink);color:#fff}
+.tabs span em{font-style:normal;font-family:var(--m);opacity:.65;margin-left:4px}
+.rows{overflow:hidden}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:4px 10px;padding:10px 16px;border-bottom:1px solid var(--line);align-items:center}
+.row.sel{background:#f1f5e3;box-shadow:inset 3px 0 0 var(--sig-ink)}
+.row .t{font-weight:600;font-size:13px}
+.row .t .num{font-weight:500;color:var(--mute);margin-right:6px}
+.row .d{grid-column:2;font-size:12px;color:var(--mute);display:flex;gap:8px;align-items:center}
+.bar{height:3px;background:var(--line);border-radius:2px;width:70px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.chip{font:500 11px var(--f);padding:2px 7px;border-radius:3px;white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.warn{background:var(--warn-bg);color:var(--warn)} .chip.bad{background:var(--bad-bg);color:var(--bad)} .chip.mute{background:#ecebe6;color:var(--ink-2)}
+.eta{grid-row:1/3;grid-column:3;text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.eta .num{font-size:12px;color:var(--ink-2)}
+
+.map{position:relative;overflow:hidden;background:#e9e7e1}
+.map>svg{position:absolute;inset:0;width:100%;height:100%}
+.zone{font:500 10px var(--m);letter-spacing:.14em;fill:#9a9890;text-transform:uppercase}
+.mseg{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#fff}
+.mtools{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:5px;background:#fff;overflow:hidden}
+.mtools span{width:30px;height:30px;display:grid;place-items:center;border-top:1px solid var(--line);font:500 14px var(--m);color:var(--ink-2)}
+.mtools span:first-child{border-top:0}
+.legend{position:absolute;left:14px;top:14px;background:#fff;border:1px solid var(--line-2);border-radius:5px;padding:8px 10px;display:flex;gap:14px;font-size:11.5px;color:var(--ink-2)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.kpis{position:absolute;left:14px;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid var(--line-2);border-radius:6px}
+.kpi{padding:10px 14px;border-left:1px solid var(--line);display:grid;grid-template-columns:1fr auto;align-items:end}
+.kpi:first-child{border-left:0}
+.kpi small{grid-column:1/-1;font-size:11.5px;color:var(--mute)}
+.kpi b{font:600 22px var(--m);letter-spacing:-.02em}
+.kpi em{font:500 11px var(--m);font-style:normal}
+.up{color:var(--ok)} .dn{color:var(--bad)}
+.kpi svg{grid-column:2;grid-row:2;width:64px;height:22px}
+
+.rh{padding:14px 16px;border-bottom:1px solid var(--line)}
+.rh .ttl{display:flex;align-items:center;gap:8px}
+.rh h3{margin:0;font-size:17px;font-weight:600}
+.rh h3 .num{color:var(--mute);font-weight:500}
+.drv{display:flex;align-items:center;gap:10px;margin-top:12px}
+.drv b{display:block;font-weight:500}
+.drv small{color:var(--mute);font-family:var(--m);font-size:11.5px}
+.acts{display:flex;gap:6px;margin-top:12px}
+.btn{font:500 12px var(--f);padding:6px 11px;border-radius:5px;border:1px solid var(--line-2);background:#fff;color:var(--ink)}
+.btn.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.meta{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--line)}
+.meta div{padding:10px 16px;border-left:1px solid var(--line)}
+.meta div:first-child{border-left:0}
+.meta small{display:block;color:var(--mute);font-size:11px}
+.meta b{font:600 14px var(--m)}
+.tl{padding:12px 16px;display:flex;flex-direction:column;overflow:hidden}
+.st{display:grid;grid-template-columns:44px 14px 1fr;gap:10px;padding:6px 0;position:relative}
+.st .h{font:500 11.5px var(--m);color:var(--mute);padding-top:1px}
+.st .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--line-2);background:#fff;margin-top:3px;position:relative;z-index:1}
+.st::before{content:"";position:absolute;left:58px;top:16px;bottom:-8px;width:2px;background:var(--line)}
+.st:last-child::before{display:none}
+.st.done .dot{background:var(--ink);border-color:var(--ink)}
+.st.now .dot{background:var(--sig);border-color:var(--sig-ink);box-shadow:0 0 0 4px rgba(198,239,43,.3)}
+.st.fail .dot{background:var(--bad);border-color:var(--bad)}
+.st b{font-weight:500;display:block}
+.st small{color:var(--mute);font-size:11.5px}
+.st.done b{color:var(--mute);font-weight:400}
+
+/* exceções */
+.exc{display:flex;flex-direction:column;height:100%;background:var(--panel)}
+.eh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.eh h2{margin:0;font-size:16px;font-weight:600}
+.vtabs{display:flex;gap:2px;margin-left:12px}
+.vtabs span{padding:5px 10px;font-size:12.5px;border-radius:4px;color:var(--ink-2)}
+.vtabs span.on{background:#ecebe6;color:var(--ink);font-weight:500}
+.vtabs span em{font-style:normal;font-family:var(--m);color:var(--mute);margin-left:5px}
+.fbar{display:flex;gap:8px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line)}
+.fl{border:1px dashed var(--line-2);border-radius:4px;padding:4px 9px;font-size:12px;color:var(--ink-2)}
+.fl.set{border-style:solid;background:#fff}
+.fl.set b{font-weight:600}
+.bulk{display:flex;align-items:center;gap:10px;margin:10px 18px 0;padding:8px 12px;background:var(--ink);color:#fff;border-radius:6px;font-size:12.5px}
+.bulk .btn{background:transparent;color:#fff;border-color:#3a3e46}
+.bulk .num{color:var(--sig)}
+table{width:calc(100% - 36px);margin:8px 18px 0;border-collapse:collapse}
+th{font:500 10.5px var(--m);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-align:left;padding:9px 8px;border-bottom:1px solid var(--line-2)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+td .num{font-size:12.5px}
+tr.ck td{background:#f3f6e8}
+.box{width:14px;height:14px;border:1.5px solid var(--line-2);border-radius:3px;display:inline-block;vertical-align:middle}
+tr.ck .box{background:var(--ink);border-color:var(--ink)}
+.who{display:flex;align-items:center;gap:8px}
+.who .av{width:22px;height:22px;font-size:9.5px}
+.lnk{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.gt-w,.gt-card{border-radius:10px!important}
+.ex{font:500 10px var(--m);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);border:1px dashed var(--line-2);border-radius:3px;padding:1px 5px;margin-left:8px}
+</style>
+</head>
+<body>
+<aside>
+  <div class="ws" data-gt="ws"><div class="mark"></div><div><b>Malha</b><small>SP · Centro ▾</small></div></div>
+  <div class="grp">Operação</div>
+  <button class="it on" data-gt="nav-aovivo" data-gt-nav="aovivo"><span class="ic c"></span>Ao vivo<span class="live-dot"></span></button>
+  <button class="it"><span class="ic"></span>Rotas<span class="n">42</span></button>
+  <button class="it" data-gt="nav-excecoes" data-gt-nav="excecoes"><span class="ic"></span>Exceções<span class="n bad">19</span></button>
+  <button class="it"><span class="ic c"></span>Motoristas<span class="n">118</span></button>
+  <button class="it"><span class="ic"></span>Pedidos<span class="n">3.906</span></button>
+  <div class="grp">Planejamento</div>
+  <button class="it"><span class="ic"></span>Janelas de entrega</button>
+  <button class="it"><span class="ic"></span>Zonas</button>
+  <button class="it"><span class="ic"></span>Tarifas</button>
+  <div class="grp">Relatórios</div>
+  <button class="it"><span class="ic"></span>Desempenho</button>
+  <button class="it"><span class="ic"></span>Custos</button>
+  <div class="me"><div class="av" style="background:#4b5563">LV</div><div><b>Lu Vasconcelos</b><small>Supervisora de turno</small></div></div>
+</aside>
+
+<main>
+  <div class="top">
+    <div class="crumb">Operação / <b data-gt-viewname>Ao vivo</b></div>
+    <div class="k" data-gt="busca">⌕ Buscar rota, pedido, placa<kbd>⌘K</kbd></div>
+    <div class="livepill num" data-gt="relogio"><i></i>Ao vivo · 14:32</div>
+    <div class="sp"></div>
+    <div id="gt-dock"></div>
+  </div>
+
+  <section class="tela" data-gt-view="aovivo">
+    <div class="live">
+      <div class="col l" data-gt="rotas">
+        <div class="ph"><h2>Rotas ativas</h2><span class="num">38 de 42</span></div>
+        <div class="tabs" data-gt="filtro-rotas"><span class="on">Todas<em>38</em></span><span>Atrasando<em>5</em></span><span>Sem sinal<em>1</em></span><span>Concluídas<em>4</em></span></div>
+        <div class="rows">
+          <div class="row sel" data-gt="r14"><div class="av" style="background:#6b4f3a">CM</div><div class="t"><span class="num">R-14</span>Bela Vista</div><div class="eta"><span class="chip warn">+12 min</span><span class="num">16:52</span></div><div class="d"><div class="bar"><i style="width:69%"></i></div><span class="num">18/26</span>Caio M.</div></div>
+          <div class="row"><div class="av" style="background:#3b5b6b">JS</div><div class="t"><span class="num">R-07</span>Liberdade</div><div class="eta"><span class="chip ok">No prazo</span><span class="num">16:05</span></div><div class="d"><div class="bar"><i style="width:82%"></i></div><span class="num">23/28</span>Jéssica S.</div></div>
+          <div class="row"><div class="av" style="background:#5a4f74">RA</div><div class="t"><span class="num">R-22</span>Consolação</div><div class="eta"><span class="chip ok">No prazo</span><span class="num">17:10</span></div><div class="d"><div class="bar"><i style="width:41%"></i></div><span class="num">11/27</span>Renato A.</div></div>
+          <div class="row"><div class="av" style="background:#7a3f45">TP</div><div class="t"><span class="num">R-31</span>Sé</div><div class="eta"><span class="chip bad">Sem sinal</span><span class="num">—</span></div><div class="d"><div class="bar"><i style="width:55%"></i></div><span class="num">14/25</span>Tainá P.</div></div>
+          <div class="row"><div class="av" style="background:#41644a">DF</div><div class="t"><span class="num">R-03</span>República</div><div class="eta"><span class="chip ok">No prazo</span><span class="num">15:48</span></div><div class="d"><div class="bar"><i style="width:91%"></i></div><span class="num">29/32</span>Diego F.</div></div>
+          <div class="row"><div class="av" style="background:#6b5b3a">BN</div><div class="t"><span class="num">R-18</span>Cambuci</div><div class="eta"><span class="chip warn">+6 min</span><span class="num">17:34</span></div><div class="d"><div class="bar"><i style="width:30%"></i></div><span class="num">8/26</span>Bruna N.</div></div>
+          <div class="row"><div class="av" style="background:#3a4a6b">PL</div><div class="t"><span class="num">R-26</span>Aclimação</div><div class="eta"><span class="chip ok">No prazo</span><span class="num">16:20</span></div><div class="d"><div class="bar"><i style="width:63%"></i></div><span class="num">17/27</span>Paulo L.</div></div>
+          <div class="row"><div class="av" style="background:#5b3a5b">MV</div><div class="t"><span class="num">R-11</span>Higienópolis</div><div class="eta"><span class="chip ok">No prazo</span><span class="num">16:44</span></div><div class="d"><div class="bar"><i style="width:48%"></i></div><span class="num">12/25</span>Marcos V.</div></div>
+          <div class="row"><div class="av" style="background:#4a5d3a">EC</div><div class="t"><span class="num">R-09</span>Bom Retiro</div><div class="eta"><span class="chip mute">Concluída</span><span class="num">14:21</span></div><div class="d"><div class="bar"><i style="width:100%"></i></div><span class="num">24/24</span>Elisa C.</div></div>
+          <div class="row"><div class="av" style="background:#6b3a3a">GT</div><div class="t"><span class="num">R-35</span>Paraíso</div><div class="eta"><span class="chip ok">No prazo</span><span class="num">17:02</span></div><div class="d"><div class="bar"><i style="width:37%"></i></div><span class="num">10/27</span>Gabriel T.</div></div>
+        </div>
+      </div>
+
+      <div class="map" data-gt="mapa">
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
+          <rect width="1000" height="1000" fill="#e9e7e1"/>
+          <path d="M-20,640 C180,600 260,700 420,660 C580,620 640,520 820,560 C900,578 960,560 1020,540 L1020,600 C940,624 880,640 820,622 C660,586 600,690 430,724 C270,756 170,668 -20,700Z" fill="#d3dbde"/>
+          <path d="M610,130 L760,110 L800,230 L660,270Z" fill="#dce3d2"/><path d="M120,820 L260,790 L290,900 L150,930Z" fill="#dce3d2"/><path d="M380,300 L470,290 L480,360 L392,372Z" fill="#dce3d2"/>
+          <g stroke="#ffffff" stroke-linecap="round" fill="none">
+            <path stroke-width="14" d="M-20,420 L1020,360 M300,-20 L360,1020 M-20,180 L1020,230 M640,-20 L700,1020 M-20,880 L1020,820"/>
+            <path stroke-width="7" d="M-20,300 L1020,290 M-20,540 L1020,470 M-20,760 L1020,700 M150,-20 L190,1020 M480,-20 L520,1020 M820,-20 L860,1020 M-20,40 L620,1020 M1020,80 L420,1020 M0,980 L1020,120"/>
+            <path stroke-width="3" d="M-20,100 L1020,140 M-20,240 L1020,260 M-20,360 L1020,330 M-20,480 L1020,420 M-20,600 L1020,560 M-20,820 L1020,760 M-20,940 L1020,880 M80,-20 L110,1020 M230,-20 L270,1020 M400,-20 L440,1020 M560,-20 L610,1020 M740,-20 L780,1020 M900,-20 L940,1020"/>
+          </g>
+          <g class="zone"><text x="70" y="160">Bom Retiro</text><text x="520" y="200">Higienópolis</text><text x="200" y="350">República</text><text x="560" y="390">Consolação</text><text x="90" y="560">Sé</text><text x="720" y="470">Paraíso</text><text x="380" y="520">Bela Vista</text><text x="230" y="840">Cambuci</text><text x="560" y="900">Aclimação</text><text x="420" y="690">Liberdade</text></g>
+          <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <polyline stroke="#121418" stroke-opacity=".45" stroke-width="3" points="190,760 270,742 300,820 440,800 520,880 620,860"/>
+            <polyline stroke="#121418" stroke-opacity=".45" stroke-width="3" points="360,300 480,292 520,230 640,225 700,300 840,292"/>
+            <polyline stroke="#121418" stroke-opacity=".45" stroke-width="3" points="150,200 250,206 270,300 160,300 120,420"/>
+            <polyline stroke="#121418" stroke-width="9" stroke-opacity=".9" points="300,420 360,416 380,520 500,510 520,600 640,590 660,470 760,465"/>
+            <polyline stroke="#c6ef2b" stroke-width="5" points="300,420 360,416 380,520 500,510 520,600 640,590 660,470 760,465"/>
+          </g>
+          <g data-gt="r14-mapa">
+            <g fill="#121418"><circle cx="300" cy="420" r="6"/><circle cx="360" cy="416" r="6"/><circle cx="380" cy="520" r="6"/><circle cx="500" cy="510" r="6"/></g>
+            <g fill="#fff" stroke="#121418" stroke-width="3"><circle cx="640" cy="590" r="6"/><circle cx="660" cy="470" r="6"/><circle cx="760" cy="465" r="6"/></g>
+            <g transform="translate(520,600)"><circle r="20" fill="#c6ef2b" opacity=".35"/><rect x="-22" y="-13" width="44" height="26" rx="5" fill="#121418"/><text x="0" y="5" text-anchor="middle" font-family="IBM Plex Mono" font-size="13" font-weight="600" fill="#c6ef2b">CM</text></g>
+          </g>
+          <g font-family="IBM Plex Mono" font-size="12" font-weight="600" text-anchor="middle">
+            <g transform="translate(440,800)"><rect x="-20" y="-12" width="40" height="24" rx="5" fill="#121418"/><text y="4" fill="#fff">JS</text></g>
+            <g transform="translate(640,225)"><rect x="-20" y="-12" width="40" height="24" rx="5" fill="#121418"/><text y="4" fill="#fff">RA</text></g>
+            <g transform="translate(160,300)"><rect x="-20" y="-12" width="40" height="24" rx="5" fill="#121418"/><text y="4" fill="#fff">DF</text></g>
+            <g transform="translate(110,560)"><rect x="-20" y="-12" width="40" height="24" rx="5" fill="#c2372d"/><text y="4" fill="#fff">TP</text></g>
+            <g transform="translate(860,640)"><rect x="-20" y="-12" width="40" height="24" rx="5" fill="#121418"/><text y="4" fill="#fff">PL</text></g>
+          </g>
+          <g transform="translate(250,600)"><rect x="-14" y="-14" width="28" height="28" fill="#fff" stroke="#121418" stroke-width="3"/><text y="5" text-anchor="middle" font-family="IBM Plex Mono" font-size="12" font-weight="700" fill="#121418">CD</text></g>
+        </svg>
+        <div class="legend"><span><i style="background:#c6ef2b;outline:1.5px solid #121418"></i>Rota selecionada</span><span><i style="background:#121418;opacity:.45"></i>Outras rotas</span><span><i style="background:#c2372d"></i>Sem sinal</span></div>
+        <div class="seg mseg" data-gt="modo"><span class="on">Mapa</span><span>Lista</span><span>Linha do tempo</span></div>
+        <div class="mtools"><span>+</span><span>−</span><span>◎</span></div>
+        <div class="kpis">
+          <div class="kpi" data-gt="kpi-entregas"><small>Entregas hoje</small><b>1.284</b><svg viewBox="0 0 64 22"><polyline fill="none" stroke="#121418" stroke-width="1.6" points="0,18 10,15 20,16 30,10 40,11 50,6 64,4"/></svg></div>
+          <div class="kpi" data-gt="kpi-prazo"><small>No prazo</small><b>94,2%</b><em class="dn">−0,8 pp</em></div>
+          <div class="kpi" data-gt="kpi-falhas"><small>Tentativas falhas</small><b>37</b><em class="dn">+5</em></div>
+          <div class="kpi" data-gt="kpi-custo"><small>Custo por entrega</small><b>R$ 6,10</b><em class="up">−R$ 0,22</em></div>
+        </div>
+      </div>
+
+      <div class="col r" data-gt="detalhe">
+        <div class="rh">
+          <div class="ttl"><h3><span class="num">R-14</span> Bela Vista</h3><span class="chip warn">Atrasando 12 min</span></div>
+          <div class="drv"><div class="av" style="background:#6b4f3a">CM</div><div><b>Caio Moreira</b><small>Fiorino · placa de exemplo</small></div></div>
+          <div class="acts"><span class="btn">Ligar</span><span class="btn">Mensagem</span><span class="btn p" data-gt="reatribuir">Reatribuir paradas</span></div>
+        </div>
+        <div class="meta"><div><small>Paradas</small><b class="num">18/26</b></div><div><small>Janela</small><b class="num">14–18h</b></div><div><small>Km rodados</small><b class="num">31,4</b></div></div>
+        <div class="tl" data-gt="timeline">
+          <div class="st done"><span class="h">13:58</span><span class="dot"></span><div><b>Rua Treze de Maio, 410</b><small>Entregue · assinatura</small></div></div>
+          <div class="st done"><span class="h">14:09</span><span class="dot"></span><div><b>Rua Rui Barbosa, 88</b><small>Entregue · portaria</small></div></div>
+          <div class="st fail"><span class="h">14:21</span><span class="dot"></span><div><b>Av. Brigadeiro Luís Antônio, 1210</b><small>Tentativa falha · destinatário ausente</small></div></div>
+          <div class="st now"><span class="h">14:31</span><span class="dot"></span><div><b>Rua Major Diogo, 295</b><small>No local há 4 min</small></div></div>
+          <div class="st"><span class="h">14:44</span><span class="dot"></span><div><b>Rua Santo Antônio, 760</b><small>Previsão</small></div></div>
+          <div class="st"><span class="h">14:58</span><span class="dot"></span><div><b>Rua Avanhandava, 40</b><small>Previsão</small></div></div>
+          <div class="st"><span class="h">15:12</span><span class="dot"></span><div><b>Rua Frei Caneca, 1002</b><small>Previsão · janela até 15:30</small></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tela" data-gt-view="excecoes">
+    <div class="exc">
+      <div class="eh"><h2>Exceções</h2>
+        <div class="vtabs" data-gt="visoes"><span class="on">Abertas<em>19</em></span><span>Minhas<em>3</em></span><span>Ausente<em>4</em></span><span>Resolvidas hoje<em>29</em></span></div>
+        <div class="sp"></div><span class="btn" data-gt="exportar">Exportar</span><span class="btn p">Nova regra</span></div>
+      <div class="fbar" data-gt="filtros"><span class="fl set">Turno: <b>Tarde</b></span><span class="fl set">Zona: <b>Centro</b></span><span class="fl">+ Tipo</span><span class="fl">+ Responsável</span><span class="fl">+ Rota</span></div>
+      <div class="bulk" data-gt="lote"><span class="num">2</span> selecionadas<span class="sp"></span><span class="btn">Reagendar</span><span class="btn">Devolver ao CD</span><span class="btn">Atribuir a mim</span></div>
+      <table data-gt="tabela">
+        <thead><tr><th></th><th>Exceção</th><th data-gt="col-tipo">Tipo</th><th>Pedido</th><th>Rota</th><th>Aberta há</th><th>Responsável</th><th></th></tr></thead>
+        <tbody>
+          <tr class="ck"><td><span class="box"></span></td><td class="num">EX-2291</td><td><span class="chip warn">Ausente</span></td><td class="num">#88412</td><td class="num">R-14</td><td class="num">11 min</td><td><div class="who"><div class="av" style="background:#4b5563">LV</div>Lu V.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr class="ck"><td><span class="box"></span></td><td class="num">EX-2290</td><td><span class="chip bad">Endereço incompleto</span></td><td class="num">#88398</td><td class="num">R-22</td><td class="num">18 min</td><td><div class="who"><div class="av" style="background:#4b5563">LV</div>Lu V.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2287</td><td><span class="chip warn">Ausente</span></td><td class="num">#88350</td><td class="num">R-18</td><td class="num">26 min</td><td><div class="who"><div class="av" style="background:#3b5b6b">AR</div>André R.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2284</td><td><span class="chip bad">Avaria</span></td><td class="num">#88311</td><td class="num">R-07</td><td class="num">41 min</td><td><div class="who"><div class="av" style="background:#3b5b6b">AR</div>André R.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2281</td><td><span class="chip mute">Recusado</span></td><td class="num">#88270</td><td class="num">R-31</td><td class="num">52 min</td><td><div class="who"><div class="av" style="background:#5a4f74">NS</div>Nádia S.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2279</td><td><span class="chip warn">Ausente</span></td><td class="num">#88233</td><td class="num">R-26</td><td class="num">1 h 04</td><td><div class="who"><div class="av" style="background:#5a4f74">NS</div>Nádia S.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2276</td><td><span class="chip warn">Ausente</span></td><td class="num">#88190</td><td class="num">R-03</td><td class="num">1 h 19</td><td><div class="who"><div class="av" style="background:#41644a">—</div>Sem dono</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2273</td><td><span class="chip warn">Ausente</span></td><td class="num">#88150</td><td class="num">R-18</td><td class="num">1 h 26</td><td><div class="who"><div class="av" style="background:#3b5b6b">AR</div>André R.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2270</td><td><span class="chip bad">Endereço incompleto</span></td><td class="num">#88113</td><td class="num">R-07</td><td class="num">1 h 31</td><td><div class="who"><div class="av" style="background:#5a4f74">NS</div>Nádia S.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2267</td><td><span class="chip warn">Ausente</span></td><td class="num">#88076</td><td class="num">R-31</td><td class="num">1 h 40</td><td><div class="who"><div class="av" style="background:#41644a">—</div>Sem dono</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2264</td><td><span class="chip bad">Avaria</span></td><td class="num">#88039</td><td class="num">R-26</td><td class="num">1 h 52</td><td><div class="who"><div class="av" style="background:#6b4f3a">KO</div>Kelly O.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2261</td><td><span class="chip mute">Recusado</span></td><td class="num">#88002</td><td class="num">R-03</td><td class="num">2 h 03</td><td><div class="who"><div class="av" style="background:#3b5b6b">AR</div>André R.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2258</td><td><span class="chip warn">Ausente</span></td><td class="num">#87965</td><td class="num">R-22</td><td class="num">2 h 10</td><td><div class="who"><div class="av" style="background:#5a4f74">NS</div>Nádia S.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2255</td><td><span class="chip mute">Fora da janela</span></td><td class="num">#87928</td><td class="num">R-35</td><td class="num">2 h 18</td><td><div class="who"><div class="av" style="background:#41644a">—</div>Sem dono</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2252</td><td><span class="chip bad">Endereço incompleto</span></td><td class="num">#87891</td><td class="num">R-11</td><td class="num">2 h 25</td><td><div class="who"><div class="av" style="background:#6b4f3a">KO</div>Kelly O.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2249</td><td><span class="chip warn">Ausente</span></td><td class="num">#87854</td><td class="num">R-14</td><td class="num">2 h 37</td><td><div class="who"><div class="av" style="background:#3b5b6b">AR</div>André R.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2246</td><td><span class="chip mute">Recusado</span></td><td class="num">#87817</td><td class="num">R-09</td><td class="num">2 h 44</td><td><div class="who"><div class="av" style="background:#5a4f74">NS</div>Nádia S.</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2243</td><td><span class="chip warn">Ausente</span></td><td class="num">#87780</td><td class="num">R-18</td><td class="num">2 h 58</td><td><div class="who"><div class="av" style="background:#41644a">—</div>Sem dono</div></td><td><span class="lnk">Resolver</span></td></tr>
+          <tr><td><span class="box"></span></td><td class="num">EX-2240</td><td><span class="chip bad">Avaria</span></td><td class="num">#87743</td><td class="num">R-26</td><td class="num">3 h 06</td><td><div class="who"><div class="av" style="background:#6b4f3a">KO</div>Kelly O.</div></td><td><span class="lnk">Resolver</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -13,6 +13,12 @@
       "skillPath": "skills/appllama-app-design-skill/SKILL.md",
       "source": "Appllama/appllama-skills",
       "sourceType": "github"
+    },
+    "guidetour": {
+      "commit": "351f70e1c5a098adc69ce022a8bd4d11e1632793",
+      "skillPath": "SKILL.md",
+      "source": "edugarretanoia/guidetour",
+      "sourceType": "github"
     }
   },
   "version": 2

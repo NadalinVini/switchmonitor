@@ -1,0 +1,55 @@
+<!-- guidetour · modelo de apresentação
+     Troque os textos e a disposição dos blocos pelo seu conceito. Mantenha os data-gt.
+     Cada atributo data-gt precisa de um item com o mesmo id no roteiro.json.
+     Mais de um capítulo: duplique a <section data-gt-view> e liste em "views" no roteiro. -->
+<meta charset="utf-8">
+<title>Nome do Conceito</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+/* Layout: cabeçalho com título e controles; mapa do conceito em camadas (núcleo ao centro, peças ao redor). Troque tokens e fontes pela identidade do assunto. */
+:root{
+  --bg:#f6f4ef; --surface:#ffffff; --fg:#1d1b22; --muted:#6c6876; --line:#e2ddd3; --accent:#5b4bd6; --accent-soft:#ece9fb;
+  --f-display:"Instrument Serif",Georgia,serif; --f-ui:"Geist",system-ui,sans-serif; --f-mono:"Geist Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121117;--surface:#1b1a22;--fg:#eceaf2;--muted:#9a95a6;--line:#2c2a35;--accent:#9d8cff;--accent-soft:#25213d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121117;--surface:#1b1a22;--fg:#eceaf2;--muted:#9a95a6;--line:#2c2a35;--accent:#9d8cff;--accent-soft:#25213d;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;border-bottom:1px solid var(--line);padding-bottom:16px}
+header h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(34px,5vw,56px);line-height:1;text-wrap:balance}
+header h1 em{color:var(--accent)}
+header p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+#gt-dock{margin-left:auto;color:var(--fg)}
+.map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.block{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.block .tag{font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.block b{font-size:18px}
+.block p{margin:0;color:var(--muted);font-size:14px}
+.core{grid-column:1/-1;background:var(--accent-soft);border-color:var(--accent);text-align:center;padding:28px}
+.core b{font-family:var(--f-display);font-weight:400;font-size:34px}
+.row-label{grid-column:1/-1;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+@media (max-width:760px){.map{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1 data-gt="tese">Nome do <em>conceito</em></h1>
+      <p>Uma frase que diz o que é e para quem.</p>
+    </div>
+    <div id="gt-dock"></div>
+  </header>
+
+  <section class="map" data-gt-view="mapa" data-gt-label="Mapa">
+    <div class="block core" data-gt="nucleo"><span class="tag">Núcleo</span><b>O que sustenta tudo</b><p>Uma linha.</p></div>
+    <div class="row-label">Peças</div>
+    <div class="block" data-gt="peca-1"><span class="tag">Peça 01</span><b>Primeira peça</b><p>Uma linha.</p></div>
+    <div class="block" data-gt="peca-2"><span class="tag">Peça 02</span><b>Segunda peça</b><p>Uma linha.</p></div>
+    <div class="block" data-gt="peca-3"><span class="tag">Peça 03</span><b>Terceira peça</b><p>Uma linha.</p></div>
+    <div class="row-label">Próximo passo</div>
+    <div class="block" data-gt="proximo" style="grid-column:1/-1"><span class="tag">Agora</span><b>O que decidir ou fazer</b><p>Uma linha.</p></div>
+  </section>
+</div>

@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "titulo": "Tour do Malha",
+    "modo": "replica"
+  },
+  "storageKey": "exemplo-malha",
+  "statusLabel": "Neste turno",
+  "dockMount": "#gt-dock",
+  "startView": "aovivo",
+  "areas": {
+    "_": "Malha",
+    "aovivo": "Ao vivo",
+    "excecoes": "Exceções"
+  },
+  "views": [
+    {
+      "id": "aovivo",
+      "label": "Ao vivo"
+    },
+    {
+      "id": "excecoes",
+      "label": "Exceções"
+    }
+  ],
+  "welcome": {
+    "eyebrow": "Malha · operação de entregas",
+    "title": "Seu primeiro turno <em>na mesa de operação.</em>",
+    "text": "Tudo fica apagado. Clique em qualquer parte para acender e ler o que ela mostra e quando agir.",
+    "tourSub": "8 paradas, na ordem de um turno. Cerca de 2 minutos."
+  },
+  "tips": {
+    "ws": {
+      "kind": "Base",
+      "title": "SP · Centro",
+      "body": "A base que você está operando. Troque para ver outra cidade ou outro centro de distribuição.",
+      "click": false
+    },
+    "nav-aovivo": {
+      "kind": "Menu",
+      "title": "Ao vivo",
+      "body": "Mapa, rotas e indicadores do turno, atualizados a cada 30 segundos.",
+      "go": "aovivo"
+    },
+    "nav-excecoes": {
+      "kind": "Menu",
+      "title": "Exceções",
+      "body": "Tudo o que saiu do plano e precisa de uma decisão sua. O número vermelho mostra quantas estão abertas.",
+      "go": "excecoes"
+    },
+    "modo": {
+      "kind": "Seletor",
+      "title": "Mapa, lista ou linha do tempo",
+      "body": "Três jeitos de ver as mesmas rotas. A lista é melhor para ordenar por atraso."
+    },
+    "busca": {
+      "kind": "Busca",
+      "title": "Buscar",
+      "body": "Acha uma rota, um pedido ou um motorista pelo número ou pela placa.",
+      "steps": [
+        "⌘K abre de qualquer tela.",
+        "Enter vai direto para o item."
+      ]
+    },
+    "relogio": {
+      "kind": "Indicador",
+      "title": "Ao vivo",
+      "body": "Hora da última atualização. Se o ponto ficar cinza, os dados pararam de chegar."
+    },
+    "rotas": {
+      "view": "aovivo",
+      "kind": "Lista",
+      "title": "Rotas ativas",
+      "body": "Cada linha é um motorista na rua: paradas feitas, previsão de término e se está no prazo.",
+      "notes": [
+        [
+          "tip",
+          "Ordene por “Atrasando” no começo do turno: cinco minutos de atraso às 14h viram quarenta às 17h."
+        ]
+      ]
+    },
+    "filtro-rotas": {
+      "view": "aovivo",
+      "kind": "Filtros",
+      "title": "Recortes rápidos",
+      "body": "Filtra a lista e o mapa juntos. “Sem sinal” é a primeira coisa a olhar."
+    },
+    "r14": {
+      "view": "aovivo",
+      "kind": "Rota",
+      "title": "R-14 · Bela Vista",
+      "body": "18 de 26 paradas, 12 minutos atrás da janela. Clique para abrir o detalhe ao lado."
+    },
+    "mapa": {
+      "view": "aovivo",
+      "kind": "Mapa",
+      "title": "Mapa do turno",
+      "body": "A rota selecionada aparece em destaque; as outras, em cinza. Pino vermelho é motorista sem sinal.",
+      "click": false
+    },
+    "r14-mapa": {
+      "view": "aovivo",
+      "kind": "Rota no mapa",
+      "title": "Onde o Caio está",
+      "body": "Pontos cheios são paradas feitas; vazios, as que faltam. O pino mostra a posição de agora."
+    },
+    "kpi-entregas": {
+      "view": "aovivo",
+      "kind": "Indicador",
+      "title": "Entregas hoje",
+      "body": "Entregas concluídas desde o início do dia, em todas as rotas da base."
+    },
+    "kpi-prazo": {
+      "view": "aovivo",
+      "kind": "Indicador",
+      "title": "No prazo",
+      "body": "Quantas entregas chegaram dentro da janela prometida ao cliente. Caiu 0,8 ponto desde ontem.",
+      "notes": [
+        [
+          "req",
+          "Só conta pedidos com janela de entrega definida."
+        ]
+      ]
+    },
+    "kpi-falhas": {
+      "view": "aovivo",
+      "kind": "Indicador",
+      "title": "Tentativas falhas",
+      "body": "Entregas que não aconteceram na primeira visita. Cada uma vira uma exceção."
+    },
+    "kpi-custo": {
+      "view": "aovivo",
+      "kind": "Indicador",
+      "title": "Custo por entrega",
+      "body": "Combustível, horas e tarifas divididos pelas entregas feitas.",
+      "notes": [
+        [
+          "cost",
+          "Uma segunda tentativa custa, em média, outra entrega inteira."
+        ]
+      ]
+    },
+    "detalhe": {
+      "view": "aovivo",
+      "kind": "Painel",
+      "title": "Detalhe da rota",
+      "body": "Motorista, veículo, janela e a sequência de paradas da rota escolhida."
+    },
+    "timeline": {
+      "view": "aovivo",
+      "kind": "Linha do tempo",
+      "title": "Paradas da rota",
+      "body": "Feitas em cinza, a atual em destaque, as próximas com previsão. Vermelho é tentativa falha."
+    },
+    "reatribuir": {
+      "view": "aovivo",
+      "kind": "Ação",
+      "title": "Reatribuir paradas",
+      "body": "Passa as paradas que faltam para outro motorista da mesma zona.",
+      "steps": [
+        "Marque as paradas.",
+        "Escolha quem recebe; o Malha mostra quem está mais perto.",
+        "Os dois motoristas são avisados no app."
+      ],
+      "notes": [
+        [
+          "tip",
+          "Reatribua antes das 15h: depois disso as janelas das 16h ficam difíceis de salvar."
+        ]
+      ],
+      "status": "<strong>3 motoristas livres</strong> na zona Centro agora."
+    },
+    "visoes": {
+      "view": "excecoes",
+      "kind": "Visões salvas",
+      "title": "Abertas, minhas, por tipo",
+      "body": "Recortes prontos da fila. “Minhas” mostra só o que está com você."
+    },
+    "filtros": {
+      "view": "excecoes",
+      "kind": "Filtros",
+      "title": "Turno e zona",
+      "body": "Os filtros aplicados ficam com borda cheia; os tracejados são sugestões."
+    },
+    "lote": {
+      "view": "excecoes",
+      "kind": "Ação em lote",
+      "title": "Resolver várias de uma vez",
+      "body": "Marque as linhas e escolha o que fazer com todas: reagendar, devolver ao CD ou assumir."
+    },
+    "tabela": {
+      "view": "excecoes",
+      "kind": "Lista",
+      "title": "Fila de exceções",
+      "body": "Da mais nova para a mais antiga. “Aberta há” acima de uma hora pede prioridade.",
+      "click": false
+    },
+    "col-tipo": {
+      "view": "excecoes",
+      "kind": "Coluna",
+      "title": "Tipo",
+      "body": "Ausente, endereço incompleto, avaria ou recusado. Cada tipo tem um caminho de solução."
+    },
+    "exportar": {
+      "view": "excecoes",
+      "kind": "Botão",
+      "title": "Exportar",
+      "body": "Baixa a fila filtrada em CSV.",
+      "notes": [
+        [
+          "privacy",
+          "O arquivo leva nome, telefone e endereço dos destinatários. Não mande por e-mail aberto."
+        ]
+      ]
+    }
+  },
+  "tour": [
+    "rotas",
+    "mapa",
+    "kpi-prazo",
+    "timeline",
+    "reatribuir",
+    "nav-excecoes",
+    "lote",
+    "exportar"
+  ]
+}

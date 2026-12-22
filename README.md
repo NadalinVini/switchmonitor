@@ -31,6 +31,7 @@ Ative a opção **DDC/CI** no menu do monitor. Nem todo monitor aceita troca de 
 
 ## Documentação
 
+- [docs/tutorial](docs/tutorial/README.md): tutorial guiado do app, para quem vai usar (abra o `index.html` no navegador).
 - [docs/arquitetura.md](docs/arquitetura.md): decisões e API do agente.
 - [docs/descobertas.md](docs/descobertas.md): testes no hardware real.
 - [CLAUDE.md](CLAUDE.md): contexto para sessões do Claude Code.
