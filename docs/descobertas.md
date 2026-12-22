@@ -188,9 +188,14 @@ Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e 
 - ✅ Instalado no Mac (`Viniciuss-Mac-mini.local:8081`); o iPhone abriu o app pelo QR novo. Com o PC desligado (09:38) e o Expo Go reaberto, o app abriu (print das 09:39).
 - ❌ Nesse print faltou o botão "Ligar o PC": o app só o mostrava depois de ler o cadastro do PC, que fica só na memória. Além disso, cada nova busca na rede ("Procurando…") tirava o botão e perdia a espera. Corrigido no app 0.11.2, testado na versão web com um PC e uma ponte falsos. **Falta confirmar no iPhone, com o PC desligado.**
 
+### 2026-12-22 — Tutorial no iPhone (0.12.0): passos 1 e 3 sem destaque nem cartão
+- Sintoma: tela escura e o aviso "ref.measureLayout must be called with a ref to a native component" (print das 10:44).
+- Causa: para rolar até o alvo, a `@wrack/react-native-tour-guide` 2.0.0 passa um número (`findNodeHandle`) a `measureLayout`. Na arquitetura nova o React Native só mostra o aviso e não chama a resposta. Na web a chamada funciona, por isso o teste não pegou.
+- Corrigido no app 0.12.1: a rolagem do tour é do app (`app/src/tutorial/rolagem.ts`). Testado na web em três alturas. **Falta confirmar no iPhone.**
+
 ## Próximos testes (em ordem)
 
-0. **Tutorial no iPhone** (0.12.0, testado só na versão web com um agente falso): atualizar o app no Mac, abrir **Ajustes → Como usar o app** e percorrer tudo. Conferir se o destaque cai no lugar certo com o título grande da aba Telas, se nenhum toque troca as telas durante o tour, e o VoiceOver. Depois, "Restaurar app" e parear de novo pelo QR.
+0. **Tutorial no iPhone** (0.12.1, testado só na versão web com um agente falso): atualizar o app no Mac, abrir **Ajustes → Como usar o app** e percorrer tudo. Conferir se o destaque cai no lugar certo com o título grande da aba Telas, se nenhum toque troca as telas durante o tour, e o VoiceOver. Depois, "Restaurar app" e parear de novo pelo QR.
 
 0. **"Ligar o PC" com o app aberto do zero** (0.11.2, servido pelo Mac): desligar o PC, fechar o Expo Go, abrir o app e tocar em "Ligar o PC".
 

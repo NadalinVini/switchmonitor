@@ -1,11 +1,13 @@
 import { useIsFocused } from '@react-navigation/native';
 import { TourTarget, useTourGuide, type TooltipProps, type TourGuideConfig, type TourStep } from '@wrack/react-native-tour-guide';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Pressable, StyleSheet, Text, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tapLight, useReduceMotion } from '../feedback';
 import { useStore } from '../store';
 import { RADIUS, useTheme } from '../theme';
 import { PrimaryButton, SecondaryButton } from '../ui';
+import { ABAS, rolarAte, TITULO, type TelaRolavel } from './rolagem';
 import { DICA_LIGAR, PASSOS, type AlvoId, type Passo } from './textos';
 import { gravarVisto, lerVisto, NADA_VISTO, TUDO_VISTO, type Visto } from './visto';
 
@@ -99,9 +101,14 @@ const FOLGA = 16;
 
 /**
  * Começa o tour na aba Telas: na primeira vez que o PC pareado responde, ou quando a pessoa pede em Ajustes.
- * A dica do "Ligar o PC" aparece sozinha uma vez. O tour fica num Modal: nenhum toque chega ao app por baixo.
+ * Devolve as refs que a tela entrega ao `Screen`. A dica do "Ligar o PC" aparece sozinha uma vez. O tour fica num Modal: nenhum toque chega ao app por baixo.
  */
-export function useTourDasTelas(scrollRef: RefObject<ScrollViewInstance | null>): void {
+export function useTourDasTelas(): TelaRolavel {
+  const rolagem = useRef<TelaRolavel['rolagem']['current']>(null);
+  const inicio = useRef<TelaRolavel['inicio']['current']>(null);
+  const fim = useRef<TelaRolavel['fim']['current']>(null);
+  const tela = useMemo<TelaRolavel>(() => ({ rolagem, inicio, fim }), []);
+  const { top, bottom } = useSafeAreaInsets();
   const { views, audioPrompt, applying } = useStore();
   const { pronto, visto, apresentando, tourPedido, marcar } = useTutorial();
   const { startTour, getTarget, isActive } = useTourGuide();
@@ -131,8 +138,7 @@ export function useTourDasTelas(scrollRef: RefObject<ScrollViewInstance | null>)
           spotlightPadding: p.fixo ? 10 : 8,
           spotlightBorderRadius: RADIUS.large + 4,
           accessibilityLabel: `Tutorial, passo ${i + 1} de ${passos.length}. ${p.titulo}. ${p.texto}`,
-          // Sem animação: medir no meio da rolagem deixava o destaque fora do lugar.
-          scrollToTarget: p.fixo ? undefined : { scrollRef, animated: false },
+          before: p.fixo ? undefined : () => rolarAte(getTarget(p.id)?.ref.current, tela, { top, bottom }),
         }),
       );
       const config: TourGuideConfig = {
@@ -141,22 +147,24 @@ export function useTourDasTelas(scrollRef: RefObject<ScrollViewInstance | null>)
         motion: reduce ? 'none' : 'morph',
         statusBarStyle: 'light-content',
         // O título da tela (em cima) e a barra de abas (embaixo) cobrem o conteúdo.
-        extraInsets: { top: 44, bottom: 49 },
+        extraInsets: { top: TITULO, bottom: ABAS },
         spotlightStyles: { overlayColor: 'black', overlayOpacity: 0.72, enablePulse: !reduce, pulseColor: t.colors.tint },
         onTourEnd: () => marcar(oQue),
       };
       startTour(steps, config);
     }, ESPERA_MS);
     return () => clearTimeout(timer);
-  }, [oQue, getTarget, startTour, marcar, reduce, scrollRef, t.colors.tint]);
+  }, [oQue, getTarget, startTour, marcar, reduce, tela, top, bottom, t.colors.tint]);
+
+  return tela;
 }
 
 /** Cartão do passo, com os componentes do app (o da biblioteca esconde os botões do VoiceOver). */
 function Cartao({ title, description, position, targetHeight = 0, currentStep, totalSteps, onNext, onPrev, onSkip, isLastStep, screenWidth = 0, screenHeight = 0, insets }: TooltipProps) {
   const t = useTheme();
   const [altura, setAltura] = useState(0);
-  const topo = (insets?.top ?? 0) - 44 + FOLGA / 2;
-  const fundo = screenHeight - (insets?.bottom ?? 0) + 49 - FOLGA / 2;
+  const topo = (insets?.top ?? 0) - TITULO + FOLGA / 2;
+  const fundo = screenHeight - (insets?.bottom ?? 0) + ABAS - FOLGA / 2;
   const largura = Math.min(420, screenWidth - 2 * FOLGA);
   const abaixo = position.y + targetHeight + FOLGA + 4;
   const acima = position.y - FOLGA - 4 - altura;
