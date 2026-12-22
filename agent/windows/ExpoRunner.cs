@@ -8,7 +8,7 @@ namespace SwitchMonitor.Agent;
 /// </summary>
 public sealed class ExpoRunner : IDisposable
 {
-    public enum State { Disabled, NotFound, AlreadyRunning, Starting, Running, Failed }
+    public enum State { Disabled, External, NotFound, AlreadyRunning, Starting, Running, Failed }
 
     private readonly AgentConfig _config;
     private readonly ILogger _log;
@@ -26,6 +26,7 @@ public sealed class ExpoRunner : IDisposable
 
     public void Start()
     {
+        if (PairingLinks.ExternalExpo(_config) is { } external) { Set(State.External, $"O app vem de {external}."); return; }
         if (!_config.StartExpo) { Set(State.Disabled, "Desligado na configuração (startExpo)."); return; }
         if (Network.IsListening(_config.ExpoPort)) { Set(State.AlreadyRunning, $"Servidor do Expo já está rodando na porta {_config.ExpoPort}."); return; }
 

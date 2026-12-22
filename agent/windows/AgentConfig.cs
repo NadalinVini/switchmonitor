@@ -24,6 +24,11 @@ public sealed class AgentConfig
     /// Confirmado no iPhone em 2026-12-15 (docs/descobertas.md). `false` volta ao IP, para redes em que mDNS não funciona.
     /// </summary>
     public bool ExpoUseHostname { get; set; } = true;
+    /// <summary>
+    /// Outro computador, sempre ligado, que serve o app ao Expo Go (ex.: `mac-mini.local`, ver agent/mac-expo): o app abre
+    /// com o PC desligado. Preenchido, o QR aponta para ele e o launcher não sobe o Expo aqui. Aceita `host:porta`.
+    /// </summary>
+    public string? ExpoHost { get; set; }
     /// <summary>Pasta do app Expo; vazio = procura app/ subindo a partir do executável.</summary>
     public string? AppDir { get; set; }
 

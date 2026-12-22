@@ -157,7 +157,7 @@ public sealed class PairingForm : Form
         var listening = Network.IsListening(_config.ExpoPort);
         return _expo.Status switch
         {
-            ExpoRunner.State.Running or ExpoRunner.State.AlreadyRunning => (Status.Ok, ""),
+            ExpoRunner.State.Running or ExpoRunner.State.AlreadyRunning or ExpoRunner.State.External => (Status.Ok, ""),
             ExpoRunner.State.Starting when listening => (Status.Ok, ""),
             ExpoRunner.State.Starting => (Status.Pending, "Iniciando o servidor do Expo…"),
             _ => (Status.Error, _expo.Detail),
@@ -247,6 +247,7 @@ public sealed class PairingForm : Form
             : TokenJustChanged ? (Status.Ok, "Token novo gerado · escaneie de novo")
             : expoStatus switch
             {
+                Status.Ok when PairingLinks.ExternalExpo(_config) is { } external => (Status.Ok, $"Agente na porta {_config.Port} · app servido por {external}"),
                 Status.Ok => (Status.Ok, $"Pronto · agente na porta {_config.Port} · Expo na {_config.ExpoPort}"),
                 Status.Pending => (Status.Pending, expoText),
                 _ => (Status.Error, $"Expo indisponível: {expoText}"),

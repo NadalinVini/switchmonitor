@@ -10,6 +10,7 @@ namespace SwitchMonitor.Agent;
 /// - ExpoLink (exp://<hostname>.local:8081/--/pair?...) abre o app no Expo Go e já pareia, pela câmera do iPhone.
 /// `host` leva o nome do PC na rede: se o roteador trocar o IP, o app procura `<host>.local` e depois a sub-rede.
 /// O link do Expo Go usa `<host>.local` (mDNS) para sobreviver à troca de IP; `expoUseHostname: false` volta ao IP.
+/// Com `expoHost`, o link do Expo Go aponta para outro computador (o Mac); o agente pareado continua sendo este PC.
 /// </summary>
 public sealed record PairingLinks(string Address, string AgentUrl, string AppLink, string ExpoLink)
 {
@@ -25,8 +26,17 @@ public sealed record PairingLinks(string Address, string AgentUrl, string AppLin
             $"url={Uri.EscapeDataString(agentUrl)}",
             $"token={Uri.EscapeDataString(config.Token)}",
             $"host={Uri.EscapeDataString(Network.HostName)}");
-        var expoHost = config.ExpoUseHostname ? $"{Network.HostName.ToLowerInvariant()}.local" : ip;
-        return new PairingLinks(ip, agentUrl, $"switchmonitor://pair?{query}", $"exp://{expoHost}:{config.ExpoPort}/--/pair?{query}");
+        var expoAddress = ExternalExpo(config)
+            ?? $"{(config.ExpoUseHostname ? $"{Network.HostName.ToLowerInvariant()}.local" : ip)}:{config.ExpoPort}";
+        return new PairingLinks(ip, agentUrl, $"switchmonitor://pair?{query}", $"exp://{expoAddress}/--/pair?{query}");
+    }
+
+    /// <summary>`host:porta` do computador que serve o app no lugar do PC (`expoHost`), ou null se é o próprio PC.</summary>
+    public static string? ExternalExpo(AgentConfig config)
+    {
+        var host = config.ExpoHost?.Trim();
+        if (string.IsNullOrEmpty(host)) return null;
+        return host.Contains(':') ? host : $"{host}:{config.ExpoPort}";
     }
 }
 
