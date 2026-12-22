@@ -175,6 +175,11 @@ Correção do login automático, no mesmo dia:
 
 Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e o reinício pelo menu Iniciar; o "Jogar na TV" logo depois do login; a caixa da sala.
 
+### 2026-12-21 — Mesa e modos do PC (agente 0.8.2, app 0.9.2), confirmado pelo usuário
+- Com a mesa no Mac, o PC desliga as duas Dell no Windows e perde a leitura DDC. A última entrada mandada (`desk.json`) resolve: a Mesa marca o Mac e "Trabalhando" apaga.
+- Um modo que só liga as telas da mesa no Windows **não** traz o monitor de volta: ele continua na entrada do Mac. Até a 0.8.1, "Trabalhando" depois de "Jogar na TV" deixava a mesa no Mac.
+- Desde a 0.8.2, o modo do PC também manda a entrada das telas da mesa que ele liga. "Trabalhando" trouxe a mesa para o PC.
+
 ## Próximos testes (em ordem)
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
