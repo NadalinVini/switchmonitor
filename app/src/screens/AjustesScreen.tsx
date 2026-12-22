@@ -32,7 +32,7 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
   const modes = setups.reduce((n, s) => n + s.modes.length, 0);
   const monitors = setups.reduce((n, s) => n + s.monitors.length, 0);
   const pcSetup = views.find((v) => v.agent.kind === 'windows' && v.setup)?.setup;
-  const energy = pcSetup ? (powerOf(pcSetup).deskToMacOnShutdown ? 'Mesa para o Mac' : 'Não mexer') : undefined;
+  const energy = pcSetup ? (powerOf(pcSetup).deskToMacOnShutdown ? 'Mesa no Mac' : 'Não mexer') : undefined;
 
   return (
     <Screen>
@@ -45,11 +45,16 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
           onPress={() => navigation.navigate('Monitores')}
         />
         <Row icon="layers-outline" iconColor={t.colors.tint} title="Modos" value={loaded ? String(modes) : undefined} onPress={() => navigation.navigate('Modos')} />
-      </Group>
-      <Group header="Energia">
         <Row icon="power" iconColor={t.colors.red} title="Ao desligar o PC" value={energy} onPress={() => navigation.navigate('Energia')} />
       </Group>
-      <Group header="Ligar e atalhos">
+      <Group header="Conexões">
+        <Row
+          icon="laptop-outline"
+          iconColor={t.colors.green}
+          title="Computadores"
+          value={views.length > 0 ? count(views.length, 'pareado', 'pareados') : undefined}
+          onPress={() => navigation.navigate('Computadores')}
+        />
         <Row
           icon="logo-apple"
           iconColor={t.colors.gray}
@@ -59,19 +64,8 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
         />
         <Row icon="flash" iconColor={t.colors.orange} title="Atalhos do iPhone" onPress={() => navigation.navigate('Atalhos')} />
       </Group>
-      <Group header="Computadores">
-        <Row
-          icon="laptop-outline"
-          iconColor={t.colors.green}
-          title="Computadores e pareamento"
-          value={views.length > 0 ? count(views.length, 'pareado', 'pareados') : undefined}
-          onPress={() => navigation.navigate('Computadores')}
-        />
-      </Group>
-      <Group header="Registro">
-        <Row icon="time-outline" iconColor={t.colors.tint} title="Histórico" onPress={() => navigation.navigate('Historico')} />
-      </Group>
       <Group footer={`SwitchMonitor ${appConfig.expo.version}`}>
+        <Row icon="time-outline" iconColor={t.colors.tint} title="Histórico" onPress={() => navigation.navigate('Historico')} />
         <Row icon="construct-outline" iconColor={t.colors.gray} title="Avançado" onPress={() => navigation.navigate('Avancado')} />
       </Group>
     </Screen>

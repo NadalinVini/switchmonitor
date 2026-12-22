@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { error as hapticError, success, tapLight } from '../feedback';
 import { modeSummary } from '../modes';
 import { useStore, type AgentView } from '../store';
-import { useTheme } from '../theme';
+import { RADIUS, useTheme } from '../theme';
 import type { Mode, Setup } from '../types';
 import { PressableScale } from '../ui';
 
@@ -41,13 +41,14 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
   }, [busy, result]);
 
   const failed = !!result && !result.ok && !busy;
-  const hint = busy ? 'Aplicando…' : failed ? 'Não deu tudo certo' : justDone || active ? 'Ativo agora' : modeSummary(mode, setup);
+  // "Ativo" é a borda e o ponto verdes; o texto continua dizendo o que o modo faz.
+  const hint = busy ? 'Aplicando…' : failed ? 'Não deu tudo certo' : modeSummary(mode, setup);
   const border = failed ? t.colors.red : active || justDone ? t.colors.green : 'transparent';
 
   return (
     <PressableScale
       accessibilityLabel={`Aplicar o modo ${mode.name}`}
-      accessibilityHint={hint}
+      accessibilityHint={active && !busy && !failed ? `Ativo agora. ${hint}` : hint}
       accessibilityState={{ disabled, busy, selected: active }}
       disabled={disabled}
       onPress={() => {
@@ -68,11 +69,11 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
           <View style={[styles.led, { backgroundColor: active ? t.colors.green : t.colors.fill }]} />
         )}
       </View>
-      <Text style={[t.type.caption, { color: failed ? t.colors.red : t.colors.secondary }]} numberOfLines={large ? undefined : 2}>
+      <Text style={[t.type.caption, { color: failed ? t.colors.redText : t.colors.secondary }]} numberOfLines={large ? undefined : 2}>
         {hint}
       </Text>
       {!!mode.hotkey && (
-        <Text style={[t.type.caption, { color: t.colors.tertiary, marginTop: 4 }]} numberOfLines={large ? undefined : 1}>
+        <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 4 }]} numberOfLines={large ? undefined : 1}>
           {mode.hotkey}
         </Text>
       )}
@@ -81,7 +82,7 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minHeight: 96, borderRadius: 16, borderWidth: 2, padding: 14 },
+  tile: { flex: 1, minHeight: 96, borderRadius: RADIUS.large, borderCurve: 'continuous', borderWidth: 2, padding: 14 },
   top: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
   name: { flex: 1, marginRight: 8 },
   led: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },

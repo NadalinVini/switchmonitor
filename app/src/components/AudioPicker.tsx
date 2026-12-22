@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useStore } from '../store';
 import type { AgentAudioDevice } from '../types';
 import { useTheme } from '../theme';
-import { ButtonRow, Chip, ChipRow, Note, SecondaryButton, StatusDot } from '../ui';
+import { Cell, Group, Note, OptionRow, StatusDot } from '../ui';
 
 /** Com a janela aberta, relê as saídas do PC a cada tanto (a saída HDMI de uma tela aparece segundos depois de ela ligar). */
 const REFRESH_MS = 3000;
 
 /**
- * Janela que abre quando um modo não conseguiu definir o áudio (a saída salva sumiu ou está desconectada):
+ * Folha do iPhone (fecha arrastando para baixo ou em "Fechar") que abre quando um modo não conseguiu definir o áudio (a saída salva sumiu ou está desconectada):
  * lista as saídas que o PC tem agora, atualizando sozinha, e define a escolhida como padrão. Por padrão a
  * escolha também vira a primeira saída do modo no cadastro do PC, para não precisar escolher de novo.
  */
@@ -21,7 +21,6 @@ export function AudioPicker() {
   const mode = view?.setup?.modes.find((m) => m.id === audioPrompt?.modeId);
   const [devices, setDevices] = useState<AgentAudioDevice[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [remember, setRemember] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,14 +28,11 @@ export function AudioPicker() {
 
   const load = useCallback(async () => {
     if (!agentLocalId) return;
-    setLoading(true);
     try {
       setDevices(await listAudio(agentLocalId));
       setLoadError(null);
     } catch (e) {
       setLoadError((e as Error).message);
-    } finally {
-      setLoading(false);
     }
   }, [listAudio, agentLocalId]);
 
@@ -66,65 +62,80 @@ export function AudioPicker() {
   };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={dismissAudioPrompt}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: t.colors.groupedBg }]}>
-          <Text style={[t.type.title, { color: t.colors.label, marginBottom: 6 }]}>Escolha a saída de áudio</Text>
-          <Note>{audioPrompt.error}</Note>
-          <Note>Saídas disponíveis agora em {view.agent.name}. A lista se atualiza sozinha.</Note>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={dismissAudioPrompt}>
+      <View style={[styles.sheet, { backgroundColor: t.colors.groupedBg }]}>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={[t.type.title, { color: t.colors.label, flex: 1 }]}>
+            Saída de som
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={dismissAudioPrompt}
+            style={({ pressed }) => [styles.close, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Text style={[t.type.headline, { color: t.colors.tint }]}>Fechar</Text>
+          </Pressable>
+        </View>
 
-          <ScrollView style={{ maxHeight: 360, marginTop: 12 }}>
-            {devices === null && !loadError && <ActivityIndicator color={t.colors.secondary} style={{ marginVertical: 20 }} />}
-            {devices !== null && active.length === 0 && <Note>Nenhuma saída de áudio ativa no PC agora.</Note>}
-            {active.map((d) => (
-              <Pressable
-                key={d.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Usar ${d.name}`}
-                disabled={!!busyId}
-                onPress={() => pick(d)}
-                style={({ pressed }) => [styles.item, { backgroundColor: pressed ? t.colors.fill : t.colors.cellBg }]}
-              >
-                <StatusDot color={d.isDefault ? t.colors.green : t.colors.tertiary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[t.type.body, { color: t.colors.label }]}>{d.name}</Text>
-                  {d.isDefault && <Text style={[t.type.caption, { color: t.colors.secondary }]}>Padrão agora</Text>}
-                </View>
-                {busyId === d.id && <ActivityIndicator color={t.colors.secondary} />}
-              </Pressable>
-            ))}
-            {unplugged.map((d) => (
-              <View key={d.id} style={[styles.item, { opacity: 0.45, backgroundColor: t.colors.cellBg }]}>
-                <StatusDot color={t.colors.fill} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[t.type.body, { color: t.colors.label }]}>{d.name}</Text>
-                  <Text style={[t.type.caption, { color: t.colors.secondary }]}>Desconectada</Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Note style={styles.reason}>{audioPrompt.error}</Note>
+          {(error || loadError) && (
+            <Note tone="red" style={styles.reason}>
+              {error ?? loadError}
+            </Note>
+          )}
+
+          <Group header="Escolha outra saída" footer={`Saídas de ${view.agent.name} agora. A lista se atualiza sozinha.`}>
+            {devices === null && !loadError && (
+              <Cell>
+                <ActivityIndicator color={t.colors.secondary} />
+              </Cell>
+            )}
+            {devices !== null && devices.length === 0 && (
+              <Cell>
+                <Note style={{ marginTop: 0 }}>O PC não tem nenhuma saída de som agora.</Note>
+              </Cell>
+            )}
+            {[...active, ...unplugged].map((d) => {
+              const on = d.state === 'active';
+              return (
+                <OptionRow
+                  key={d.id}
+                  title={d.name}
+                  subtitle={!on ? 'Desconectada' : d.isDefault ? 'Em uso agora' : undefined}
+                  disabled={!on || (!!busyId && busyId !== d.id)}
+                  leading={<StatusDot color={!on ? t.colors.fill : d.isDefault ? t.colors.green : t.colors.tertiary} />}
+                  trailing={busyId === d.id ? <ActivityIndicator color={t.colors.secondary} /> : undefined}
+                  onPress={() => !busyId && void pick(d)}
+                />
+              );
+            })}
+          </Group>
 
           {mode && (
-            <View style={{ marginTop: 8 }}>
-              <ChipRow>
-                <Chip label={`Usar sempre no modo "${mode.name}"`} selected={remember} onPress={() => setRemember(!remember)} />
-              </ChipRow>
-            </View>
+            <Group footer="A saída escolhida vira a primeira opção deste modo.">
+              <View style={styles.switchRow}>
+                <Text style={[t.type.body, { color: t.colors.label, flex: 1, marginRight: 12 }]}>{`Usar sempre em "${mode.name}"`}</Text>
+                <Switch
+                  accessibilityLabel={`Usar sempre no modo ${mode.name}`}
+                  value={remember}
+                  trackColor={{ true: t.colors.green }}
+                  onValueChange={setRemember}
+                />
+              </View>
+            </Group>
           )}
-          {(error || loadError) && <Note tone="red">{error ?? loadError}</Note>}
-
-          <ButtonRow>
-            <SecondaryButton title="Atualizar lista" onPress={load} loading={loading && devices !== null} style={{ flex: 1 }} />
-            <SecondaryButton title="Agora não" onPress={dismissAudioPrompt} style={{ flex: 1 }} />
-          </ButtonRow>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 36 },
-  item: { minHeight: 44, flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 14, marginBottom: 8 },
+  sheet: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, paddingTop: 16 },
+  close: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 },
+  reason: { marginHorizontal: 16, marginTop: 0, marginBottom: 16 },
+  switchRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
 });

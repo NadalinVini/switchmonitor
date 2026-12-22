@@ -9,9 +9,9 @@ import { error as hapticError, success, tapLight, useReduceMotion } from '../fee
 import { isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
 import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
-import { useTheme } from '../theme';
+import { RADIUS, useTheme } from '../theme';
 import type { ComputerKind, Mode, ModeRunResult, Setup, SetupComputer, SetupMonitor } from '../types';
-import { animateLayout, Cell, EmptyState, Group, Screen, SegmentedControl, StatusPill, type PillState } from '../ui';
+import { animateLayout, Cell, EmptyState, Group, Note, Screen, SegmentedControl, StatusPill, type PillState } from '../ui';
 
 const kindLabel = (kind: ComputerKind) => (kind === 'mac' ? 'macOS' : 'Windows');
 
@@ -60,8 +60,7 @@ function ModeGrid({ view, setup, modes }: { view: AgentView; setup: Setup; modes
 }
 
 function Message({ text, tone }: { text: string; tone?: 'red' | 'secondary' | 'label' }) {
-  const t = useTheme();
-  return <Text style={[t.type.footnote, { color: t.colors[tone ?? 'secondary'], marginTop: 4 }]}>{text}</Text>;
+  return <Note tone={tone}>{text}</Note>;
 }
 
 function FailureGroup({ result }: { result: ModeRunResult }) {
@@ -174,7 +173,7 @@ function AgentSection({ view }: { view: AgentView }) {
         <Group header={`${agentName(view)} respondeu com erro`} footer="Puxe a tela para baixo para atualizar.">
           <Cell>
             {!!view.error && <Message text={view.error} tone="label" />}
-            {view.errorStatus === 401 && <Message text="O token mudou. Escaneie o QR code de novo em Ajustes → Computadores e pareamento." />}
+            {view.errorStatus === 401 && <Message text="O token mudou. Escaneie o QR code de novo em Ajustes → Computadores." />}
           </Cell>
         </Group>
       )}
@@ -261,7 +260,7 @@ function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; se
           <Text numberOfLines={1} style={[t.type.body, { color: t.colors.label }]}>
             {shortModel(monitor.model)}
           </Text>
-          {remembered && !busy && <Text style={[t.type.caption, { color: t.colors.tertiary }]}>(última troca)</Text>}
+          {remembered && !busy && <Text style={[t.type.caption, { color: t.colors.secondary }]}>(última troca)</Text>}
         </View>
         <View style={{ flex: 1 }}>
           <SegmentedControl
@@ -403,7 +402,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12, paddingHorizontal: 4, flexWrap: 'wrap' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   cell: { padding: 6 },
-  card: { borderRadius: 16, padding: 16 },
+  card: { borderRadius: RADIUS.large, borderCurve: 'continuous', padding: 16 },
   mesaLine: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: 8 },
   monitorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
 });

@@ -155,7 +155,7 @@ export function AtalhosScreen() {
       {windows.map((v) => (
         <AgentShortcuts key={v.agent.id} view={v} showName={windows.length > 1} />
       ))}
-      <Note style={{ marginHorizontal: 16 }}>Receitas passo a passo: docs/atalhos-iphone.md, no repositório do projeto.</Note>
+      <Note style={{ marginHorizontal: 16 }}>O passo a passo para montar cada atalho está na documentação do projeto, no PC.</Note>
     </Screen>
   );
 }
