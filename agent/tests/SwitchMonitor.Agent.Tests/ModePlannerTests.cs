@@ -98,4 +98,36 @@ public class ModePlannerTests
     [Fact]
     public void PrimaryNotConnected_FallsBackToFirstConnectedScreen() =>
         Assert.Equal(Aw, Plan(Mesa with { Screens = new([new(P24, "P2419H"), new(Aw, "AW2518HF")], P24) }, TvDisplays()).AfterPrimary);
+
+    // "Trabalhando" do usuário: liga as duas telas da mesa e não diz nada sobre as entradas.
+    static readonly Mode Trabalhando = new("trabalhando", "Trabalhando", Pc, new(),
+        new([new(Aw, "AW2518HF"), new(P24, "P2419H")], null), null, null);
+    static List<DisplayDto> BothDesk(bool active) => [Display(Aw, active, primary: active), Display(P24, active), Display(Tv, !active, primary: !active)];
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DeskScreensTurnedOnByAPcMode_AreSentToThePc(bool deskOn)
+    {
+        var p = Plan(Trabalhando, BothDesk(deskOn));
+        Assert.Equal(new[] { "AW=15", "P24=15" }, p.Inputs.Select(Describe));
+        Assert.Equal(new[] { Aw, P24 }, Set(p.After));
+    }
+
+    [Fact]
+    public void DeskMonitorLeftOutOfTheScreens_IsNotTouched() =>
+        Assert.Equal(new[] { "AW=15" }, Plan(Trabalhando with { Screens = new([new(Aw, "AW2518HF")], null) }, BothDesk(true)).Inputs.Select(Describe));
+
+    [Fact]
+    public void ExplicitDeskChoice_WinsOverTheScreens() =>
+        Assert.Equal(new[] { "AW=17", "P24=15" }, Plan(Trabalhando with { Desk = new() { [Aw] = Mac } }, BothDesk(true)).Inputs.Select(Describe));
+
+    [Fact]
+    public void ImpliedInput_IsLeftOutWhenNotConnectedOrWithoutCode()
+    {
+        Assert.Equal(new[] { "AW=15" }, Plan(Trabalhando, MesaDisplays()).Inputs.Select(Describe));
+        var s = UserSetup();
+        s = s with { Monitors = [s.Monitors[0] with { Inputs = new() { [Mac] = 17 } }, s.Monitors[1]] };
+        Assert.Equal(new[] { "P24=15" }, Plan(Trabalhando, BothDesk(true), s).Inputs.Select(Describe));
+    }
 }
