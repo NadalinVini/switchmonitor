@@ -10,6 +10,8 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 4. Na primeira vez, o iOS pergunta sobre **acesso à rede local**: permita.
 5. Aba **Telas** → toque no modo que quer aplicar. Na primeira conexão com o agente v0.5.0, o app migra sozinho para o PC o que o celular tinha (veja "Onde fica o cadastro").
 
+**Com o PC desligado**, o app só abre se for servido pelo Mac: ver [agent/mac-expo](../agent/mac-expo/README.md).
+
 Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **Ajustes → Computadores e pareamento** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
 ## Abas (v0.11.0)
@@ -84,7 +86,7 @@ Se a resposta não chega (60 s sem resposta, iPhone bloqueado ou app em segundo 
 
 ## Build standalone (sem Expo Go)
 
-Exige o Mac mini M4 com Xcode (`npx expo run:ios --device`) ou EAS Build com conta Apple Developer. Com Apple ID gratuito, o app instalado expira em 7 dias.
+Exige o Mac mini M4 com Xcode (`npx expo run:ios --device`) ou EAS Build com conta Apple Developer. Com Apple ID gratuito, o app instalado expira em 7 dias. Descartado em 2026-12-22 por causa da conta paga (US$ 99/ano): o app passa a ser servido pelo Mac.
 
 ## v0.7.1
 

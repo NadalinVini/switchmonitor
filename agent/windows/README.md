@@ -77,6 +77,8 @@ O launcher procura a pasta `app/` subindo a partir do executável (ou usa `appDi
 
 O QR code leva `exp://<hostname>.local:8081` (mDNS) em vez do IP, para o Expo Go reabrir o app mesmo depois de o roteador trocar o IP do PC (confirmado no iPhone, docs/descobertas.md). Numa rede em que `.local` não funcione, `"expoUseHostname": false` no `agent.json` volta ao IP.
 
+Com `"expoHost": "<nome-do-mac>.local"` no `agent.json`, o app vem do Mac e abre com o PC desligado: o QR aponta para lá e o launcher não sobe o Expo aqui. Ver [agent/mac-expo](../mac-expo/README.md).
+
 ### IP do PC mudou
 
 O agente continua no ar (escuta em todas as interfaces). O launcher atualiza a dica do ícone e avisa num balão; o app no iPhone reencontra o PC sozinho (`<hostname>.local` ou varredura da sub-rede, docs/arquitetura.md). Para evitar a troca, reserve o IP do PC no DHCP do roteador.

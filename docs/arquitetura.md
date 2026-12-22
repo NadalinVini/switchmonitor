@@ -61,6 +61,7 @@ Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) 
 - Leituras (`loadAgent` e `readStatus` em `store.tsx`: `/health`, cadastro e estado; e o histórico): a busca roda em segundo plano; o computador aparece como "procurando…" e é relido inteiro quando for achado, sem segurar os outros computadores.
 - Aplicar um modo e gravar o cadastro: esperam a busca e mandam o pedido para o endereço novo.
 - Busca sem sucesso: espera 60 s antes de varrer de novo o mesmo computador. Voltar ao app (AppState `active`) relê os agentes.
+- **App servido pelo Mac** (`expoHost`): com o servidor do Expo no PC, o Expo Go fechado não abre o app com o PC desligado. Com `"expoHost": "<nome-do-mac>.local"` no `agent.json`, o QR leva `exp://<nome-do-mac>.local:8081/--/pair?...` (o agente pareado continua sendo o PC) e o launcher não sobe o Expo. O servidor roda no Mac ([agent/mac-expo](../agent/mac-expo/README.md)). O Expo Go separa os dados do app por servidor: na mudança, é preciso parear e configurar a ponte uma vez.
 - **Expo Go**: o próprio app (JavaScript) vem do servidor do Expo pelo endereço do QR. Com o link por `<hostname>.local` (padrão), o Expo Go reabre o app depois de uma troca de IP. Quem pareou com um QR antigo (por IP) precisa escanear o QR novo **uma vez**. Com `expoUseHostname: false`, um Expo Go fechado tenta o IP antigo e pede novo QR.
 - O launcher detecta a troca de IP (`NetworkChange.NetworkAddressChanged`): atualiza a dica do ícone (`SwitchMonitor — PC · <ip>`), registra no `agent.log` e avisa num balão. A janela de pareamento já refaz o QR code a cada segundo. O agente escuta em todas as interfaces (`0.0.0.0`), então continua no ar sem reiniciar.
 
@@ -361,5 +362,5 @@ Quando o Windows avisa o fim da sessão por desligamento (`SessionEnding`, motiv
 - Agente do Mac (m1ddc) — depende do teste no Mac mini M4.
 - Firewall do Windows: o Windows pergunta na primeira execução; regra manual no README do agente.
 - Launcher no Mac (mesmo fluxo de QR code) e instalador do launcher do Windows (hoje roda do build do repositório).
-- O link do Expo Go depende do servidor do Expo rodando no PC; com build próprio do app, o QR passa a levar sempre `switchmonitor://pair?...` (a câmera do iPhone abre o app instalado).
+- O link do Expo Go depende do servidor do Expo rodando no PC ou, com `expoHost`, no Mac; com build próprio do app, o QR passa a levar sempre `switchmonitor://pair?...` (a câmera do iPhone abre o app instalado).
 - Build standalone do app (sem Expo Go) exige Xcode no Mac mini e conta Apple; com conta gratuita o app expira em 7 dias.

@@ -180,7 +180,15 @@ Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e 
 - Um modo que só liga as telas da mesa no Windows **não** traz o monitor de volta: ele continua na entrada do Mac. Até a 0.8.1, "Trabalhando" depois de "Jogar na TV" deixava a mesa no Mac.
 - Desde a 0.8.2, o modo do PC também manda a entrada das telas da mesa que ele liga. "Trabalhando" trouxe a mesa para o PC.
 
+### 2026-12-22 — O app não abria com o PC desligado
+- Sintoma: PC desligado e Expo Go fechado. Ao abrir de novo: "Opening project…" (09:03) e "The request timed out" (09:05).
+- Causa: o app vem do servidor do Expo, que rodava no PC. O PC ligou às 09:03:02, o Expo só ficou pronto às 09:04:03, e às 09:05:17 o app já aplicou um modo.
+- App instalado pelo Xcode: descartado pelo custo da conta paga (US$ 99/ano); com a gratuita, expira em 7 dias.
+- Solução: servir o app pelo Mac ([agent/mac-expo](../agent/mac-expo/README.md)) e `expoHost` no PC. **Ainda não testado no Mac nem no iPhone.**
+
 ## Próximos testes (em ordem)
+
+0. **App servido pelo Mac**: instalar no Mac, pôr o `expoHost` no PC, escanear o QR e preencher a ponte. Depois, desligar o PC, fechar o Expo Go, abrir o app e tocar em "Ligar o PC".
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
 0. **Troca de IP de ponta a ponta no iPhone**: com o launcher novo, escanear o QR novo (link `.local`) uma vez. Depois, numa troca de IP (ou forçando: renovar o DHCP do PC), fechar e reabrir o Expo Go e conferir que ele abre o app e que o app reencontra o PC sem novo QR.
