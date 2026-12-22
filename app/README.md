@@ -19,7 +19,7 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **A
 Quem abre o app pela primeira vez vê uma **apresentação** de três páginas (o que o app faz, o que é um modo, como parear) e, quando o PC pareado responde, um **tour** que destaca as partes reais da aba Telas: Mesa, estado do PC, modos, desligar e Ajustes. Na primeira vez que o PC não responde, uma dica aponta o "Ligar o PC". Cada parte aparece uma vez; **Ajustes → Como usar o app** mostra tudo de novo. Quem já tinha um PC pareado não é interrompido.
 
 - Para mudar textos ou a ordem: `src/tutorial/textos.ts`. Para o tour apontar outro elemento, ponha `<Alvo id="...">` em volta dele e um passo em `PASSOS`; passo sem o alvo na tela é pulado.
-- O destaque é da biblioteca `@wrack/react-native-tour-guide` (só JS, com `react-native-svg`). Ele fica num Modal: durante o tour, nenhum toque chega ao app.
+- O destaque é da biblioteca `@wrack/react-native-tour-guide` (só JS, com `react-native-svg`). Ele fica num Modal: durante o tour, nenhum toque chega ao app. A rolagem é nossa (`rolagem.ts`): não passe `scrollRef` nem `scrollToTarget` à biblioteca, porque ela chama `measureLayout` com um número, que o React Native novo recusa sem responder.
 - O que já foi visto fica no celular (AsyncStorage, `switchmonitor/tutorial/v1`). Para testar a primeira abertura na web: `localStorage.clear()` e recarregue (isso também apaga o pareamento daquele navegador).
 - Desenho: [docs/superpowers/specs/2026-12-22-tutorial-no-app-design.md](../docs/superpowers/specs/2026-12-22-tutorial-no-app-design.md).
 

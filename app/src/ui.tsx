@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { Children, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { Children, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -14,7 +14,6 @@ import {
   TextInput,
   View,
   type PressableProps,
-  type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -23,6 +22,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from './feedback';
 import { RADIUS, useTheme, type ThemeColors } from './theme';
+import type { TelaRolavel } from './tutorial/rolagem';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -38,14 +38,14 @@ export function Screen({
   refreshing,
   onRefresh,
   contentStyle,
-  scrollRef,
+  tour,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
   /** Para o tutorial rolar até o que está explicando. */
-  scrollRef?: RefObject<ScrollViewInstance | null>;
+  tour?: TelaRolavel;
 }) {
   const t = useTheme();
   // No iOS a barra de abas (desenhada pelo JS) é translúcida e fica por cima do conteúdo. O ajuste automático já
@@ -61,7 +61,7 @@ export function Screen({
   }, [refreshing]);
   return (
     <ScrollView
-      ref={scrollRef}
+      ref={tour?.rolagem}
       style={{ flex: 1, backgroundColor: t.colors.groupedBg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
@@ -80,7 +80,9 @@ export function Screen({
         ) : undefined
       }
     >
+      {tour && <View ref={tour.inicio} collapsable={false} />}
       {children}
+      {tour && <View ref={tour.fim} collapsable={false} />}
     </ScrollView>
   );
 }

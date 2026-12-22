@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AudioPicker } from '../components/AudioPicker';
 import { ModeTile } from '../components/ModeTile';
 import { RestartPc } from '../components/RestartPc';
@@ -391,13 +391,12 @@ export function TelasScreen() {
   const screensStuck = !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
   // O tutorial aponta para o primeiro PC Windows da tela.
   const primeiro = views.find((v) => v.agent.kind === 'windows')?.agent.id;
-  const rolagem = useRef<ScrollViewInstance>(null);
-  useTourDasTelas(rolagem);
+  const tour = useTourDasTelas();
   // "Desligar o PC" no fim, para cada PC Windows que responde (sem resposta, o lugar é do "Ligar o PC").
   const shutdowns = views.filter((v) => v.agent.kind === 'windows' && v.setup && !isAsleep(v));
 
   return (
-    <Screen scrollRef={rolagem} refreshing={refreshing} onRefresh={refresh}>
+    <Screen tour={tour} refreshing={refreshing} onRefresh={refresh}>
       {views.map((view) => view.setup && view.setup.monitors.length > 0 && <MesaCard key={`mesa:${view.agent.id}`} view={view} setup={view.setup} primeiro={view.agent.id === primeiro} />)}
 
       <AudioPicker />
