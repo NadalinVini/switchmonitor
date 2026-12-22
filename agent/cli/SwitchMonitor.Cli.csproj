@@ -8,7 +8,7 @@
     <RootNamespace>SwitchMonitor.Cli</RootNamespace>
     <AssemblyName>switchmonitor</AssemblyName>
     <Product>SwitchMonitor</Product>
-    <Version>0.8.1</Version>
+    <Version>0.8.2</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Repositório SHA-256: o SourceLink só aceita SHA-1 (ver agent/windows/SwitchMonitor.Agent.csproj). -->
     <EnableSourceLink>false</EnableSourceLink>

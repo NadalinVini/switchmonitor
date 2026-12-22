@@ -298,16 +298,19 @@ function ModeEditor({
         {setup.monitors.map((mon) => {
           const options = setup.computers.filter((c) => mon.inputs[c.id] != null);
           const to = mode.desk[mon.id];
+          // Mesma regra do agente: tela da mesa ligada por um modo do PC mostra o PC, mesmo sem escolha aqui.
+          const implied = mode.computerId === selfId && mon.inputs[selfId] != null && !!screens?.on.some((s) => s.id === mon.id);
+          const unset = implied ? `Automático (${computerName(selfId)})` : 'Não mexer';
           return (
             <Disclosure
               key={mon.id}
               title={mon.model}
-              value={to === undefined ? 'Não mexer' : computerName(to)}
+              value={to === undefined ? unset : computerName(to)}
               open={open === `desk:${mon.id}`}
               onToggle={() => toggle(`desk:${mon.id}`)}
             >
               <OptionRow
-                title="Não mexer"
+                title={unset}
                 selected={to === undefined}
                 onPress={() =>
                   commit((m) => {

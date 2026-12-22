@@ -122,7 +122,7 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
 - `monitors[].inputs`: id do computador → código MCCS da entrada, em decimal (tabela no fim). Chave ausente = ainda sem sugestão (o PC sugere a entrada atual para ele mesmo, HDMI para o Mac e DP para o Windows); `null` = o usuário escolheu "nenhuma".
 - Cada modo:
   - `computerId`: de quem é o modo (em que grupo ele aparece);
-  - `desk`: monitor → computador que ele deve mostrar; monitor ausente = não mexer;
+  - `desk`: monitor → computador que ele deve mostrar; monitor ausente = não mexer, a não ser que um modo deste PC ligue a tela dele (em `screens.on`): aí o PC também manda a entrada para si mesmo (v0.8.2);
   - `screens`: telas que ficam ligadas no Windows e a principal (`primary`); as demais desligam. `null` = não mexer;
   - `audio`: saídas em ordem de preferência; o PC usa a primeira disponível. Se o id de uma saída mudou, o PC a acha pelo nome e grava o id novo. `null` = não mexer;
   - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer). Só essas ações fixas: nenhuma rota recebe caminho ou comando de programa;

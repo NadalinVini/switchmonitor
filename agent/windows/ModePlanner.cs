@@ -25,7 +25,15 @@ public static class ModePlanner
         foreach (var monitor in setup.Monitors)
         {
             var computerId = mode.Desk.FirstOrDefault(kv => Cmp.Equals(kv.Key, monitor.Id)).Value;
-            if (computerId is null) continue;
+            if (computerId is null)
+            {
+                // O modo do PC liga esta tela da mesa e não diz a entrada: ela tem de mostrar o PC, senão a tela
+                // fica ligada no Windows com o monitor virado para o outro computador.
+                if (!Cmp.Equals(mode.ComputerId, selfId) || mode.Screens?.On.Any(s => Cmp.Equals(s.Id, monitor.Id)) != true) continue;
+                if (monitor.Inputs.FirstOrDefault(kv => Cmp.Equals(kv.Key, selfId)).Value is null) continue;
+                if (connected is not null && !connected.Contains(monitor.Id)) continue;
+                computerId = selfId;
+            }
             var computer = setup.Computers.FirstOrDefault(c => Cmp.Equals(c.Id, computerId));
             var name = computer?.Name ?? computerId;
             int? code = monitor.Inputs.FirstOrDefault(kv => Cmp.Equals(kv.Key, computerId)).Value;
