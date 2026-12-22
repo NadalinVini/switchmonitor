@@ -1,7 +1,12 @@
 import type { Mode, NamedRef, Setup, SetupMonitor, StepResult } from './types';
 
-/** Nome curto da saída de áudio: "ACME TV (NVIDIA High Definition Audio)" -> "ACME TV". */
+/**
+ * Nome curto da saída de áudio: "ACME TV (NVIDIA High Definition Audio)" -> "ACME TV" e
+ * "Speakers (Headset)" -> "Headset" (o Windows põe o aparelho entre parênteses).
+ */
 export function audioShort(name: string): string {
+  const device = /^(?:speakers?|headphones?|headset|alto-falantes?|fones? de ouvido)\s*\((.+)\)\s*$/i.exec(name)?.[1];
+  if (device && !/^(NVIDIA|Realtek|Intel|AMD)\b/i.test(device)) return device.trim();
   return name.replace(/\s*\((NVIDIA|Realtek|Intel|AMD)[^)]*\)\s*$/i, '').trim() || name;
 }
 

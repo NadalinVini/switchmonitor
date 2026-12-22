@@ -56,8 +56,9 @@ export function removeMonitor(s: Setup, monitorId: string): Setup {
   };
 }
 
-export function addComputer(s: Setup, kind: ComputerKind): Setup {
-  const base = kind === 'mac' ? 'Mac' : 'Windows';
+/** Nome vazio vira "Mac" ou "Windows"; nome repetido ganha um número. */
+export function addComputer(s: Setup, kind: ComputerKind, wanted = ''): Setup {
+  const base = wanted.trim() || (kind === 'mac' ? 'Mac' : 'Windows');
   const taken = new Set(s.computers.map((c) => c.name));
   let name = base;
   for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;

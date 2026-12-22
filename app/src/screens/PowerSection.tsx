@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { HOTKEY_OPTIONS, powerOf, setPower } from '../setupEdits';
+import { KeyPicker } from '../pickers';
+import { powerOf, setPower } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
-import { Cell, Disclosure, Group, Note, OptionRow, SaveStatus, Screen, useAccordion } from '../ui';
+import { Cell, Disclosure, Group, Note, SaveStatus, Screen, useAccordion } from '../ui';
 
 function AgentPower({ view, showName }: { view: AgentView; showName: boolean }) {
   const t = useTheme();
@@ -52,20 +53,12 @@ function AgentPower({ view, showName }: { view: AgentView; showName: boolean }) 
       </Group>
       <Group footer={'Aperte duas vezes em até 3 s: o primeiro toque só mostra um aviso no PC.'}>
         <Disclosure title="Tecla de desligar" value={power.shutdownHotkey ?? 'Nenhuma'} open={open === 'hotkey'} onToggle={() => toggle('hotkey')}>
-          <OptionRow title="Nenhuma" selected={power.shutdownHotkey === null} disabled={saving} onPress={() => save({ shutdownHotkey: null })} />
-          {HOTKEY_OPTIONS.map((key) => {
-            const owner = setup.modes.find((m) => m.hotkey?.toLowerCase() === key.toLowerCase());
-            return (
-              <OptionRow
-                key={key}
-                title={key}
-                subtitle={owner ? `Usada por ${owner.name}` : undefined}
-                selected={power.shutdownHotkey?.toLowerCase() === key.toLowerCase()}
-                disabled={!!owner || saving}
-                onPress={() => save({ shutdownHotkey: key })}
-              />
-            );
-          })}
+          <KeyPicker
+            value={power.shutdownHotkey}
+            disabled={saving}
+            ownerOf={(key) => setup.modes.find((m) => m.hotkey?.toLowerCase() === key.toLowerCase())?.name ?? null}
+            onChange={(key) => void save({ shutdownHotkey: key })}
+          />
         </Disclosure>
       </Group>
       {error && <SaveStatus state={{ kind: 'error', message: error }} />}

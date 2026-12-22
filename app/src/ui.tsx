@@ -111,6 +111,7 @@ export function useAccordion(): { open: string | null; toggle: (key: string) => 
 /** Linha recolhida que mostra o valor atual ("Tecla de atalho — Nenhuma") e abre o conteúdo embaixo dela ao tocar. Vai dentro de um `Group`. */
 export function Disclosure({
   title,
+  subtitle,
   value,
   valueTone,
   icon,
@@ -120,6 +121,7 @@ export function Disclosure({
   children,
 }: {
   title: string;
+  subtitle?: string;
   value?: string;
   valueTone?: 'secondary' | 'red' | 'orange' | 'green';
   icon?: IconName;
@@ -133,7 +135,7 @@ export function Disclosure({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={value ? `${title}, ${value}` : title}
+        accessibilityLabel={[title, value ?? subtitle].filter(Boolean).join(', ')}
         accessibilityState={{ expanded: open }}
         onPress={onToggle}
         style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.colors.fill : 'transparent' }]}
@@ -143,7 +145,10 @@ export function Disclosure({
             <Ionicons name={icon} size={18} color={t.colors.onTint} />
           </View>
         )}
-        <Text style={[t.type.body, styles.rowText, { color: t.colors.label }]}>{title}</Text>
+        <View style={styles.rowText}>
+          <Text style={[t.type.body, { color: t.colors.label }]}>{title}</Text>
+          {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 2 }]}>{subtitle}</Text>}
+        </View>
         {!!value && (
           <Text style={[t.type.body, styles.disclosureValue, { color: t.colors[TEXT_COLOR[valueTone ?? 'secondary']] }]} numberOfLines={1}>
             {value}
@@ -166,9 +171,12 @@ export function OptionRow({
   leading,
   trailing,
   destructive,
+  hideCheck,
 }: {
   title: string;
   subtitle?: string;
+  /** O próprio `trailing` mostra a escolha. */
+  hideCheck?: boolean;
   destructive?: boolean;
   selected?: boolean;
   disabled?: boolean;
@@ -185,7 +193,7 @@ export function OptionRow({
         {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary }]}>{subtitle}</Text>}
       </View>
       {trailing}
-      {selected && <Ionicons name="checkmark" size={20} color={t.colors.tint} style={{ marginLeft: 8 }} />}
+      {selected && !hideCheck && <Ionicons name="checkmark" size={20} color={t.colors.tint} style={{ marginLeft: 8 }} />}
     </>
   );
   if (!onPress) return <View style={[styles.option, disabled && { opacity: 0.4 }]}>{body}</View>;
@@ -199,34 +207,6 @@ export function OptionRow({
       style={({ pressed }) => [styles.option, { backgroundColor: pressed ? t.colors.fill : 'transparent', opacity: disabled ? 0.4 : 1 }]}
     >
       {body}
-    </Pressable>
-  );
-}
-
-/** Botão de ícone pequeno (44 pt de alvo) para ações dentro de uma linha: subir, remover. */
-export function IconButton({
-  icon,
-  color,
-  label,
-  onPress,
-  disabled,
-}: {
-  icon: IconName;
-  color?: string;
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.25 : pressed ? 0.5 : 1 }]}
-    >
-      <Ionicons name={icon} size={22} color={color ?? t.colors.tint} />
     </Pressable>
   );
 }
@@ -279,6 +259,7 @@ export function Row({
   title,
   subtitle,
   value,
+  valueTone,
   onPress,
   destructive,
   accessory,
@@ -289,6 +270,7 @@ export function Row({
   title: string;
   subtitle?: string;
   value?: string;
+  valueTone?: 'secondary' | 'red' | 'orange' | 'green';
   onPress?: () => void;
   destructive?: boolean;
   accessory?: 'chevron' | 'none';
@@ -308,7 +290,7 @@ export function Row({
         {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 2 }]}>{subtitle}</Text>}
       </View>
       {!!value && (
-        <Text style={[t.type.body, styles.rowValue, { color: t.colors.secondary }]} numberOfLines={1}>
+        <Text style={[t.type.body, styles.rowValue, { color: t.colors[TEXT_COLOR[valueTone ?? 'secondary']] }]} numberOfLines={1}>
           {value}
         </Text>
       )}
@@ -570,14 +552,14 @@ const styles = StyleSheet.create({
   // O indicador acompanha a curva do trilho: raio do trilho menos a folga.
   segTrack: { flexDirection: 'row', borderRadius: RADIUS.medium, borderCurve: 'continuous', padding: 2 },
   segThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: RADIUS.medium - 2, borderCurve: 'continuous', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   screenContent: { paddingHorizontal: 16, paddingTop: 8 },
   group: { marginBottom: 24 },
   disclosureValue: { marginLeft: 8, maxWidth: '55%', flexShrink: 1 },
   disclosureBody: { paddingBottom: 6 },
-  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingLeft: 28, paddingRight: 16, paddingVertical: 8 },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  saveStatus: { marginHorizontal: 16, marginTop: -16, marginBottom: 20 },
+  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  // Cabe no espaço entre os grupos (24): aparecer e sumir não empurra a tela.
+  saveStatus: { marginHorizontal: 16, marginTop: -21, marginBottom: 3 },
   groupHeader: { marginHorizontal: 16, marginBottom: 6 },
   groupFooter: { marginHorizontal: 16, marginTop: 6 },
   groupBody: { borderRadius: RADIUS.large, borderCurve: 'continuous', overflow: 'hidden' },
@@ -688,7 +670,7 @@ export function SegmentedControl({
             {busy === s.key ? (
               <ActivityIndicator size="small" color={t.colors.secondary} />
             ) : (
-              <Text numberOfLines={1} style={[compact ? t.type.footnote : t.type.callout, { color: t.colors.label, fontWeight: on ? '600' : '500' }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[compact ? t.type.footnote : t.type.callout, { color: t.colors.label, fontWeight: on ? '600' : '500' }]}>
                 {s.label}
               </Text>
             )}

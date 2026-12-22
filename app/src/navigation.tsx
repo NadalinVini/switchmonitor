@@ -7,6 +7,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { AjustesScreen } from './screens/AjustesScreen';
 import { AtalhosScreen } from './screens/AtalhosScreen';
 import { AvancadoScreen } from './screens/AvancadoScreen';
+import { ComputerScreen } from './screens/ComputerScreen';
 import { ComputersScreen } from './screens/ComputersScreen';
 import { HistoricoScreen } from './screens/HistoricoScreen';
 import { ModeEditorScreen, ModesScreen } from './screens/ModesScreen';
@@ -27,6 +28,8 @@ export type AjustesStack = {
   PonteMac: undefined;
   Atalhos: undefined;
   Computadores: undefined;
+  /** computerId null = o próprio PC pareado; senão, um destino do cadastro dele. */
+  Computador: { agentId: string; computerId: string | null };
   Historico: undefined;
   Avancado: undefined;
 };
@@ -73,15 +76,17 @@ function TelasStackScreen() {
 function AjustesStackScreen() {
   const options = useStackOptions();
   return (
-    <AjustesNav.Navigator screenOptions={options}>
-      <AjustesNav.Screen name="Ajustes" component={AjustesScreen} options={{ title: 'Ajustes' }} />
+    // Título grande só na raiz da aba; nas telas empilhadas ele deixava uma faixa vazia no topo.
+    <AjustesNav.Navigator screenOptions={{ ...options, headerLargeTitleEnabled: false }}>
+      <AjustesNav.Screen name="Ajustes" component={AjustesScreen} options={{ title: 'Ajustes', headerLargeTitleEnabled: true }} />
       <AjustesNav.Screen name="Monitores" component={MonitorsScreen} options={{ title: 'Monitores' }} />
       <AjustesNav.Screen name="Modos" component={ModesScreen} options={{ title: 'Modos' }} />
-      <AjustesNav.Screen name="Modo" component={ModeEditorScreen} options={{ title: 'Modo', headerLargeTitleEnabled: false }} />
+      <AjustesNav.Screen name="Modo" component={ModeEditorScreen} options={{ title: 'Modo' }} />
       <AjustesNav.Screen name="Energia" component={EnergiaScreen} options={{ title: 'Ao desligar o PC' }} />
       <AjustesNav.Screen name="PonteMac" component={PonteMacScreen} options={{ title: 'Ponte no Mac' }} />
       <AjustesNav.Screen name="Atalhos" component={AtalhosScreen} options={{ title: 'Atalhos do iPhone' }} />
       <AjustesNav.Screen name="Computadores" component={ComputersScreen} options={{ title: 'Computadores' }} />
+      <AjustesNav.Screen name="Computador" component={ComputerScreen} options={{ title: '' }} />
       <AjustesNav.Screen name="Historico" component={HistoricoScreen} options={{ title: 'Histórico' }} />
       <AjustesNav.Screen name="Avancado" component={AvancadoScreen} options={{ title: 'Avançado' }} />
     </AjustesNav.Navigator>
