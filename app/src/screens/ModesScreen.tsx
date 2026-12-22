@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { ModeFacts, modeIcon } from '../components/ModeFacts';
 import { confirmDestructive } from '../confirm';
 import { tapLight } from '../feedback';
 import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel } from '../modes';
@@ -530,19 +531,41 @@ function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showNa
   }
 
   const active = view.status?.activeModes ?? [];
+  const own = setup.modes.filter((m) => !isDeskPosition(m, setup));
+  const positions = setup.modes.filter((m) => isDeskPosition(m, setup));
+  // Ativo: ícone verde e a palavra "Ativo".
+  const state = (m: Mode, color: string) =>
+    active.includes(m.id) ? { iconColor: t.colors.green, value: 'Ativo', valueTone: 'green' as const } : { iconColor: color };
   return (
-    <Group header={header}>
-      {setup.modes.map((m) => (
-        <Row
-          key={m.id}
-          title={m.name}
-          subtitle={isDeskPosition(m, setup) ? 'Posição da Mesa' : undefined}
-          value={active.includes(m.id) ? 'Ativo' : (m.hotkey ?? undefined)}
-          onPress={() => onOpen(m.id)}
-        />
-      ))}
-      <Row icon="add" iconColor={t.colors.tint} title="Novo modo" onPress={onNew} accessory="none" />
-    </Group>
+    <>
+      {own.length > 0 && (
+        <Group header={header}>
+          {own.map((m) => (
+            <Row key={m.id} icon={modeIcon(m)} title={m.name} detail={<ModeFacts mode={m} setup={setup} />} onPress={() => onOpen(m.id)} {...state(m, t.colors.tint)} />
+          ))}
+        </Group>
+      )}
+      <Group footer="Um modo deixa tudo pronto num toque: monitores, telas, som e Steam.">
+        <Row icon="add" title="Novo modo" onPress={onNew} accessory="none" />
+      </Group>
+      {positions.length > 0 && (
+        <Group header="Posições da Mesa" footer="São os botões da Mesa, na aba Telas. Ficam aqui para você dar uma tecla a eles ou usá-los nos Atalhos.">
+          {positions.map((m) => {
+            const to = setup.computers.find((c) => c.id === Object.values(m.desk)[0]);
+            return (
+              <Row
+                key={m.id}
+                icon={kindIcon(to?.kind ?? 'windows')}
+                title={m.name}
+                subtitle={m.hotkey ?? undefined}
+                onPress={() => onOpen(m.id)}
+                {...state(m, t.colors.gray)}
+              />
+            );
+          })}
+        </Group>
+      )}
+    </>
   );
 }
 
@@ -561,7 +584,6 @@ export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
           onNew={() => navigation.navigate('Modo', { agentId: v.agent.id, modeId: null })}
         />
       ))}
-      <Note style={{ marginHorizontal: 16, marginTop: -16 }}>Um modo deixa tudo pronto num toque: monitores da mesa, telas do PC, som e Steam.</Note>
     </Screen>
   );
 }

@@ -258,6 +258,7 @@ export function Row({
   iconColor,
   title,
   subtitle,
+  detail,
   value,
   valueTone,
   onPress,
@@ -269,6 +270,8 @@ export function Row({
   iconColor?: string;
   title: string;
   subtitle?: string;
+  /** Conteúdo livre embaixo do título. */
+  detail?: ReactNode;
   value?: string;
   valueTone?: 'secondary' | 'red' | 'orange' | 'green';
   onPress?: () => void;
@@ -288,6 +291,7 @@ export function Row({
       <View style={styles.rowText}>
         <Text style={[t.type.body, { color: destructive ? t.colors.redText : t.colors.label }]}>{title}</Text>
         {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 2 }]}>{subtitle}</Text>}
+        {detail}
       </View>
       {!!value && (
         <Text style={[t.type.body, styles.rowValue, { color: t.colors[TEXT_COLOR[valueTone ?? 'secondary']] }]} numberOfLines={1}>
