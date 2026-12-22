@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { Children, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
   type PressableProps,
+  type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type TextStyle,
@@ -37,11 +38,14 @@ export function Screen({
   refreshing,
   onRefresh,
   contentStyle,
+  scrollRef,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Para o tutorial rolar até o que está explicando. */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const t = useTheme();
   // No iOS a barra de abas (desenhada pelo JS) é translúcida e fica por cima do conteúdo. O ajuste automático já
@@ -57,6 +61,7 @@ export function Screen({
   }, [refreshing]);
   return (
     <ScrollView
+      ref={scrollRef}
       style={{ flex: 1, backgroundColor: t.colors.groupedBg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"

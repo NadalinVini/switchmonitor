@@ -14,6 +14,15 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 
 Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **Ajustes → Computadores e pareamento** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
+## Tutorial (v0.12.0)
+
+Quem abre o app pela primeira vez vê uma **apresentação** de três páginas (o que o app faz, o que é um modo, como parear) e, quando o PC pareado responde, um **tour** que destaca as partes reais da aba Telas: Mesa, estado do PC, modos, desligar e Ajustes. Na primeira vez que o PC não responde, uma dica aponta o "Ligar o PC". Cada parte aparece uma vez; **Ajustes → Como usar o app** mostra tudo de novo. Quem já tinha um PC pareado não é interrompido.
+
+- Para mudar textos ou a ordem: `src/tutorial/textos.ts`. Para o tour apontar outro elemento, ponha `<Alvo id="...">` em volta dele e um passo em `PASSOS`; passo sem o alvo na tela é pulado.
+- O destaque é da biblioteca `@wrack/react-native-tour-guide` (só JS, com `react-native-svg`). Ele fica num Modal: durante o tour, nenhum toque chega ao app.
+- O que já foi visto fica no celular (AsyncStorage, `switchmonitor/tutorial/v1`). Para testar a primeira abertura na web: `localStorage.clear()` e recarregue (isso também apaga o pareamento daquele navegador).
+- Desenho: [docs/superpowers/specs/2026-12-22-tutorial-no-app-design.md](../docs/superpowers/specs/2026-12-22-tutorial-no-app-design.md).
+
 ## Abas (v0.11.0)
 
 Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilhadas com "voltar"), cores que acompanham o claro e o escuro do iPhone, toque com mola e vibração (expo-haptics).
@@ -73,6 +82,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/storage.ts` | AsyncStorage; cadastro inicial vazio |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |
 | `src/screens/*` | Telas |
+| `src/tutorial/*` | Tutorial: textos, apresentação, tour e o que já foi visto |
 
 ## Teclas de atalho (v0.4.0)
 
