@@ -23,6 +23,12 @@ const PILL: Record<AgentLink, { state: PillState; text?: string }> = {
   searching: { state: 'checking', text: 'Procurando…' },
 };
 
+/**
+ * O PC não responde (desligado ou fora da rede), sem ter respondido com erro. A busca na rede ("Procurando…") também conta:
+ * ela recomeça de tempos em tempos e, se escondesse o "Ligar o PC", perderia a espera em andamento.
+ */
+const isAsleep = (view: AgentView) => (view.link === 'offline' || view.link === 'searching') && view.errorStatus == null;
+
 /** Nome deste PC no cadastro dele (pode ter sido renomeado lá); antes de ler o cadastro, o do pareamento. */
 function agentName(view: AgentView): string {
   return view.setup?.computers.find((c) => c.id === view.agent.agentId)?.name ?? view.agent.name;
@@ -102,7 +108,7 @@ function ComputerGroup({
   const { lastResult, noAnswer } = useStore();
   const self = computer.id === view.agent.agentId;
   const isPc = self && computer.kind === 'windows';
-  const asleep = view.link === 'offline' && view.errorStatus == null;
+  const asleep = isAsleep(view);
   const ids = new Set(modes.map((m) => m.id));
   const failure =
     lastResult && !lastResult.result.ok && lastResult.agentLocalId === view.agent.id && ids.has(lastResult.result.modeId) ? lastResult.result : null;
@@ -146,6 +152,7 @@ function ComputerGroup({
 }
 
 function AgentSection({ view }: { view: AgentView }) {
+  const t = useTheme();
   const { setup, link } = view;
   const groups = setup
     ? setup.computers
@@ -178,13 +185,19 @@ function AgentSection({ view }: { view: AgentView }) {
         </Group>
       )}
 
-      {/* Antes do primeiro cadastro lido: só o nome e o estado da conexão. */}
+      {/* Antes do primeiro cadastro lido (ex.: app aberto com o PC já desligado): o estado da conexão e o "Ligar o PC". */}
       {!setup && link !== 'outdated' && (
         <View style={styles.section}>
           <ComputerHeader name={view.agent.name} kind={view.agent.kind} link={link} />
-          {link === 'offline' && view.errorStatus == null && (
-            <Message text="Ele pode estar desligado ou fora da rede. Puxe a tela para baixo para atualizar." />
-          )}
+          {isAsleep(view) &&
+            (view.agent.kind === 'windows' ? (
+              <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
+                <WakePc computer={view.agent} />
+                <Message text="Os modos aparecem quando o PC ligar." />
+              </View>
+            ) : (
+              <Message text="Ele pode estar desligado ou fora da rede. Puxe a tela para baixo para atualizar." />
+            ))}
         </View>
       )}
 
@@ -291,7 +304,7 @@ function MesaCard({ view, setup }: { view: AgentView; setup: Setup }) {
 
   const monitors = deskMonitors(setup);
   const owners = monitors.map((m) => ownerOf(m, view));
-  const asleep = view.link === 'offline' && view.errorStatus == null;
+  const asleep = isAsleep(view);
   const disabled = view.link !== 'online';
   const noReading = owners.some((o) => o === null);
   const current = !noReading && owners.length > 0 && owners.every((o) => o !== undefined && o === owners[0]) ? (owners[0] as string) : null;
@@ -356,7 +369,7 @@ export function TelasScreen() {
   // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia (incidente de 2026-12-15).
   const screensStuck = !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
   // "Desligar o PC" no fim, para cada PC Windows que responde (sem resposta, o lugar é do "Ligar o PC").
-  const shutdowns = views.filter((v) => v.agent.kind === 'windows' && v.setup && !(v.link === 'offline' && v.errorStatus == null));
+  const shutdowns = views.filter((v) => v.agent.kind === 'windows' && v.setup && !isAsleep(v));
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>

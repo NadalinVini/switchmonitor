@@ -184,11 +184,13 @@ Ainda não testado: as teclas, a bandeja e o comando (fase 2); o desligamento e 
 - Sintoma: PC desligado e Expo Go fechado. Ao abrir de novo: "Opening project…" (09:03) e "The request timed out" (09:05).
 - Causa: o app vem do servidor do Expo, que rodava no PC. O PC ligou às 09:03:02, o Expo só ficou pronto às 09:04:03, e às 09:05:17 o app já aplicou um modo.
 - App instalado pelo Xcode: descartado pelo custo da conta paga (US$ 99/ano); com a gratuita, expira em 7 dias.
-- Solução: servir o app pelo Mac ([agent/mac-expo](../agent/mac-expo/README.md)) e `expoHost` no PC. **Ainda não testado no Mac nem no iPhone.**
+- Solução: servir o app pelo Mac ([agent/mac-expo](../agent/mac-expo/README.md)) e `expoHost` no PC.
+- ✅ Instalado no Mac (`Viniciuss-Mac-mini.local:8081`); o iPhone abriu o app pelo QR novo. Com o PC desligado (09:38) e o Expo Go reaberto, o app abriu (print das 09:39).
+- ❌ Nesse print faltou o botão "Ligar o PC": o app só o mostrava depois de ler o cadastro do PC, que fica só na memória. Além disso, cada nova busca na rede ("Procurando…") tirava o botão e perdia a espera. Corrigido no app 0.11.2, testado na versão web com um PC e uma ponte falsos. **Falta confirmar no iPhone, com o PC desligado.**
 
 ## Próximos testes (em ordem)
 
-0. **App servido pelo Mac**: instalar no Mac, pôr o `expoHost` no PC, escanear o QR e preencher a ponte. Depois, desligar o PC, fechar o Expo Go, abrir o app e tocar em "Ligar o PC".
+0. **"Ligar o PC" com o app aberto do zero** (0.11.2, servido pelo Mac): desligar o PC, fechar o Expo Go, abrir o app e tocar em "Ligar o PC".
 
 0. **Modos pelo iPhone** depois de recompilar e reabrir o launcher: criar "Só a TV" e "Normal" no app, aplicar os dois e confirmar de ouvido que o som sai na TV.
 0. **Troca de IP de ponta a ponta no iPhone**: com o launcher novo, escanear o QR novo (link `.local`) uma vez. Depois, numa troca de IP (ou forçando: renovar o DHCP do PC), fechar e reabrir o Expo Go e conferir que ele abre o app e que o app reencontra o PC sem novo QR.
