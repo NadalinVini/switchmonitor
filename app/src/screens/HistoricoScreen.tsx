@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { originLabel, parseAt, stepLine } from '../modes';
 import { useStore, type AgentView } from '../store';
@@ -17,39 +17,27 @@ function formatWhen(at: number): string {
   return sameDay ? `Hoje, ${time}` : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}, ${time}`;
 }
 
-function AgentHistory({ view, showName }: { view: AgentView; showName: boolean }) {
+type Loaded = { entries: ModeRunResult[] | null; error: string | null };
+
+function AgentHistory({ view, data, showName }: { view: AgentView; data: Loaded | undefined; showName: boolean }) {
   const t = useTheme();
-  const { loadHistory } = useStore();
-  const [entries, setEntries] = useState<ModeRunResult[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const agentId = view.agent.id;
-
-  useEffect(() => {
-    let alive = true;
-    loadHistory(agentId).then(
-      (list) => alive && setEntries(list),
-      (e) => alive && setError(e instanceof Error ? e.message : 'Não foi possível ler o histórico.'),
-    );
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agentId]);
-
+  const entries = data?.entries ?? null;
+  const error = data?.error ?? null;
   const header = showName ? view.agent.name : undefined;
-  const message = error ?? (!entries ? 'Carregando…' : entries.length === 0 ? 'Nenhum modo aplicado ainda.' : null);
-  if (message) {
+  if (!entries || entries.length === 0) {
     return (
       <Group header={header}>
         <Cell>
-          <Note style={{ marginTop: 0 }}>{message}</Note>
+          <Note tone={error ? 'red' : undefined} style={{ marginTop: 0 }}>
+            {error ?? (entries ? 'Nenhum modo aplicado ainda.' : 'Carregando…')}
+          </Note>
         </Cell>
       </Group>
     );
   }
   return (
-    <Group header={header}>
-      {entries!.map((e, i) => {
+    <Group header={header} footer={error ? `Não deu para atualizar. ${error}` : undefined}>
+      {entries.map((e, i) => {
         const problems = e.steps.filter((s) => s.status === 'fail' || s.status === 'skip');
         return (
           <Cell key={`${e.at}-${i}`}>
@@ -76,9 +64,37 @@ function AgentHistory({ view, showName }: { view: AgentView; showName: boolean }
 
 /** Ajustes → Histórico: as aplicações de modo mais recentes de cada PC. */
 export function HistoricoScreen() {
-  const { views } = useStore();
+  const { views, loadHistory } = useStore();
+  const [data, setData] = useState<Record<string, Loaded>>({});
+  const [refreshing, setRefreshing] = useState(false);
+  const ids = views.map((v) => v.agent.id).join('|');
+
+  // Uma falha mantém na tela o que já tinha sido lido.
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all(
+      ids.split('|').filter(Boolean).map(async (id) => {
+        try {
+          const entries = await loadHistory(id);
+          setData((d) => ({ ...d, [id]: { entries, error: null } }));
+        } catch (e) {
+          const error = e instanceof Error ? e.message : 'Não foi possível ler o histórico.';
+          setData((d) => ({ ...d, [id]: { entries: d[id]?.entries ?? null, error } }));
+        }
+      }),
+    );
+    setRefreshing(false);
+  }, [ids, loadHistory]);
+
+  // loadHistory pode mudar a cada leitura do estado; a lista só é lida ao abrir e ao puxar.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    void loadRef.current();
+  }, [ids]);
+
   return (
-    <Screen>
+    <Screen refreshing={refreshing} onRefresh={() => void load()}>
       {views.length === 0 && (
         <Group>
           <Cell>
@@ -87,7 +103,7 @@ export function HistoricoScreen() {
         </Group>
       )}
       {views.map((v) => (
-        <AgentHistory key={v.agent.id} view={v} showName={views.length > 1} />
+        <AgentHistory key={v.agent.id} view={v} data={data[v.agent.id]} showName={views.length > 1} />
       ))}
     </Screen>
   );

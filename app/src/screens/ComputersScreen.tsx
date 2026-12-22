@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { RestartPc } from '../components/RestartPc';
 import { useOpenScanner } from '../scanner';
+import { confirmDestructive } from '../confirm';
 import { addComputer, removeComputer, renameComputer } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme, type ThemeColors } from '../theme';
@@ -39,6 +40,14 @@ function AgentCell({ view, fold }: { view: AgentView; fold: Fold }) {
   const computer = view.agent;
   const status = linkStatus(view, t.colors);
   const key = `agent:${computer.id}`;
+  const forget = async () => {
+    const yes = await confirmDestructive({
+      title: `Esquecer ${computer.name}?`,
+      message: 'Este celular deixa de controlar o computador até você escanear o QR code de novo. Os modos continuam no PC.',
+      action: 'Esquecer',
+    });
+    if (yes) forgetAgent(computer.id);
+  };
   const short = view.link === 'online' ? 'Conectado' : view.link === 'checking' || view.link === 'searching' ? 'Procurando…' : 'Sem resposta';
   return (
     <Disclosure
@@ -52,9 +61,9 @@ function AgentCell({ view, fold }: { view: AgentView; fold: Fold }) {
         <Kind>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Kind>
         <View style={styles.statusRow}>
           <StatusDot color={status.color} />
-          <Text style={[t.type.footnote, { color: status.color, flexShrink: 1 }]}>{status.text}</Text>
+          <Text style={[t.type.footnote, { color: t.colors.label, flexShrink: 1 }]}>{status.text}</Text>
         </View>
-        <DestructiveButton title="Esquecer" onPress={() => forgetAgent(computer.id)} />
+        <DestructiveButton title="Esquecer" onPress={() => void forget()} />
         {computer.kind === 'windows' && <RestartPc computer={computer} />}
       </Cell>
     </Disclosure>
@@ -66,7 +75,6 @@ function RegistryComputerCell({ view, computer, fold }: { view: AgentView; compu
   const { editSetup } = useStore();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(computer.name);
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isSelf = computer.id === view.agent.agentId;
 
@@ -83,6 +91,11 @@ function RegistryComputerCell({ view, computer, fold }: { view: AgentView; compu
     else setName(computer.name);
   };
 
+  const remove = async () => {
+    if (await confirmDestructive({ title: `Remover ${computer.name}?`, message: 'Os modos dele também saem.', action: 'Remover' }))
+      await run((s) => removeComputer(s, computer.id));
+  };
+
   const key = `registry:${view.agent.id}:${computer.id}`;
   return (
     <Disclosure
@@ -96,7 +109,7 @@ function RegistryComputerCell({ view, computer, fold }: { view: AgentView; compu
           <View style={{ flex: 1 }}>
             <Kind>{computer.kind === 'mac' ? 'macOS' : 'Windows'}</Kind>
           </View>
-          {isSelf && <Text style={[t.type.caption, { color: t.colors.green, fontWeight: '600' }]}>Este PC</Text>}
+          {isSelf && <Text style={[t.type.caption, { color: t.colors.greenText, fontWeight: '600' }]}>Este PC</Text>}
         </View>
         {renaming ? (
           <TextInput
@@ -113,33 +126,17 @@ function RegistryComputerCell({ view, computer, fold }: { view: AgentView; compu
           <Text style={[t.type.title, { color: t.colors.label, marginTop: 2 }]}>{computer.name}</Text>
         )}
         {error && <Note tone="red">{error}</Note>}
-        {confirm ? (
-          <>
-            <Note tone="label" style={{ marginTop: 8 }}>{`Remover ${computer.name}? Os modos dele também saem.`}</Note>
-            <ButtonRow>
-              <SecondaryButton title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
-              <DestructiveButton
-                title="Remover"
-                onPress={async () => {
-                  if (await run((s) => removeComputer(s, computer.id))) setConfirm(false);
-                }}
-                style={{ flex: 1 }}
-              />
-            </ButtonRow>
-          </>
-        ) : (
-          <ButtonRow>
-            <SecondaryButton
-              title="Renomear"
-              onPress={() => {
-                setName(computer.name);
-                setRenaming(true);
-              }}
-              style={{ flex: 1 }}
-            />
-            {!isSelf && <DestructiveButton title="Remover" onPress={() => setConfirm(true)} style={{ flex: 1 }} />}
-          </ButtonRow>
-        )}
+        <ButtonRow>
+          <SecondaryButton
+            title="Renomear"
+            onPress={() => {
+              setName(computer.name);
+              setRenaming(true);
+            }}
+            style={{ flex: 1 }}
+          />
+          {!isSelf && <DestructiveButton title="Remover" onPress={() => void remove()} style={{ flex: 1 }} />}
+        </ButtonRow>
       </Cell>
     </Disclosure>
   );
@@ -176,7 +173,7 @@ function RegistryComputers({ view, header, fold }: { view: AgentView; header: st
   );
 }
 
-/** Ajustes → Computadores e pareamento. */
+/** Ajustes → Computadores. */
 export function ComputersScreen() {
   const openScanner = useOpenScanner();
   const { views } = useStore();

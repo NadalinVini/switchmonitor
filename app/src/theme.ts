@@ -16,7 +16,14 @@ export type ThemeColors = {
   gray: string;
   /** Texto sobre `tint`, `green` ou `red` cheios (botão principal, chip escolhido). */
   onTint: string;
+  /** Versões para texto: as cores cheias do sistema não têm contraste para letras no tema claro. */
+  greenText: string;
+  orangeText: string;
+  redText: string;
 };
+
+/** Cantos do app: `small` ícones; `medium` botões e campos; `large` cartões, listas e avisos. Sempre com curva contínua. */
+export const RADIUS = { small: 8, medium: 12, large: 16, pill: 999 } as const;
 
 export type ThemeType = {
   largeTitle: TextStyle;
@@ -45,6 +52,9 @@ const light: ThemeColors = {
   fill: 'rgba(120,120,128,0.12)',
   gray: '#8E8E93',
   onTint: '#FFFFFF',
+  greenText: '#1F7A35',
+  orangeText: '#C93400',
+  redText: '#D70015',
 };
 
 const dark: ThemeColors = {
@@ -61,6 +71,9 @@ const dark: ThemeColors = {
   fill: 'rgba(120,120,128,0.24)',
   gray: '#8E8E93',
   onTint: '#FFFFFF',
+  greenText: '#30D158',
+  orangeText: '#FF9F0A',
+  redText: '#FF6961',
 };
 
 /** Escala de texto do iOS (Dynamic Type no tamanho padrão); títulos com tracking levemente negativo. */

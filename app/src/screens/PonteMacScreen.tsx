@@ -36,7 +36,7 @@ export function PonteMacScreen() {
     <Screen>
       <Group
         footer={
-          'Com endereço e token preenchidos, o botão "Ligar o PC" pede ao Mac para mandar o Wake-on-LAN, sem precisar do app Atalhos. Fica guardado só neste celular. Instalação: agent/mac-bridge/README.md.'
+          'Com endereço e token preenchidos, o botão "Ligar o PC" pede ao Mac para mandar o Wake-on-LAN, sem precisar do app Atalhos. Fica guardado só neste celular. As instruções para instalar a ponte estão na documentação do projeto.'
         }
       >
         <Cell>

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { confirmDestructive } from '../confirm';
 import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings } from '../modes';
 import type { AjustesProps } from '../navigation';
 import { HOTKEY_OPTIONS, nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
@@ -8,9 +9,7 @@ import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
 import type { Mode, NamedRef, Setup } from '../types';
 import {
-  ButtonRow,
   Cell,
-  DestructiveButton,
   Disclosure,
   Group,
   IconButton,
@@ -183,7 +182,6 @@ function ModeEditor({
   const { mode, save, commit, flush } = useModeAutosave(view.agent.id, initial, stored, setup.modes, onCreated);
   const { open, toggle } = useAccordion();
   const [addingAudio, setAddingAudio] = useState(false);
-  const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const empty = modeChangesNothing(mode);
 
@@ -222,11 +220,14 @@ function ModeEditor({
       [list[to], list[i]] = [list[i], list[to]];
       return { ...m, audio: list };
     });
-  const removeAudio = (i: number) =>
+  const removeAudio = async (i: number) => {
+    const name = audioShort(audio[i].name);
+    if (!(await confirmDestructive({ title: `Tirar "${name}" deste modo?`, action: 'Tirar' }))) return;
     commit((m) => {
       const list = (m.audio ?? []).filter((_, k) => k !== i);
       return { ...m, audio: list.length > 0 ? list : null };
     });
+  };
   const addAudio = (a: NamedRef) => commit((m) => ({ ...m, audio: [...(m.audio ?? []), { id: a.id, name: a.name }] }));
   const audioValue = audio.length === 0 ? 'Não mexer' : audio.length === 1 ? audioShort(audio[0].name) : `${audioShort(audio[0].name)} +${audio.length - 1}`;
 
@@ -244,6 +245,13 @@ function ModeEditor({
   const problem = modeProblem(mode);
 
   const confirmRemove = async () => {
+    if (!stored) return;
+    const yes = await confirmDestructive({
+      title: `Remover o modo "${stored.name}"?`,
+      message: 'Os Atalhos do iPhone e os botões da caixa da sala que usam este modo param de funcionar.',
+      action: 'Remover',
+    });
+    if (!yes) return;
     setRemoveError(null);
     const result = await editSetup(view.agent.id, (s) => removeMode(s, mode.id));
     if (result.ok) onRemoved();
@@ -384,7 +392,7 @@ function ModeEditor({
                       />
                     </>
                   )}
-                  <IconButton icon="remove-circle" color={t.colors.red} label={`Remover ${audioShort(a.name)}`} onPress={() => removeAudio(i)} />
+                  <IconButton icon="remove-circle" color={t.colors.red} label={`Remover ${audioShort(a.name)}`} onPress={() => void removeAudio(i)} />
                 </View>
               }
             />
@@ -474,20 +482,7 @@ function ModeEditor({
 
       {stored && (
         <Group footer={removeError ?? undefined}>
-          {removing ? (
-            <Cell>
-              <Note
-                tone="label"
-                style={{ marginTop: 0 }}
-              >{`Remover o modo "${stored.name}"? Atalhos e botões que usam o id "${stored.id}" param de funcionar.`}</Note>
-              <ButtonRow>
-                <SecondaryButton title="Cancelar" onPress={() => setRemoving(false)} style={{ flex: 1 }} />
-                <DestructiveButton title="Remover" onPress={confirmRemove} style={{ flex: 1 }} />
-              </ButtonRow>
-            </Cell>
-          ) : (
-            <Row title="Remover modo" destructive onPress={() => setRemoving(true)} accessory="none" />
-          )}
+          <Row title="Remover modo" destructive onPress={() => void confirmRemove()} accessory="none" />
         </Group>
       )}
     </>

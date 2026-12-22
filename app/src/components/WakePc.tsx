@@ -122,19 +122,19 @@ export function WakePc({ computer }: { computer: Computer }) {
   const progress = phase === 'on' ? 1 : Math.min(0.95, elapsedMs / estimateMs);
   const remainingS = Math.max(1, Math.ceil((estimateMs - elapsedMs) / 1000));
   const note = [t.type.footnote, styles.result, { color: t.colors.secondary }];
-  const bad = [t.type.footnote, styles.result, { color: t.colors.red }];
+  const bad = [t.type.footnote, styles.result, { color: t.colors.redText }];
   return (
     <View>
       <PrimaryButton title="Ligar o PC" icon="power" loading={phase === 'sending'} disabled={busy} onPress={start} />
       {phase === 'sending' && <Text style={note}>Pedindo à ponte no Mac para ligar o PC…</Text>}
       {(phase === 'waiting' || phase === 'on') && <ProgressBar value={progress} tone={phase === 'on' ? 'green' : 'tint'} />}
       {phase === 'waiting' && <Text style={note}>{overdue ? 'Está demorando mais que o normal…' : `Ligando o PC… cerca de ${remainingS} s`}</Text>}
-      {phase === 'on' && <Text style={[t.type.footnote, styles.result, { color: t.colors.green }]}>{`O PC ligou em ${Math.round(tookMs / 1000)} s.`}</Text>}
+      {phase === 'on' && <Text style={[t.type.footnote, styles.result, { color: t.colors.greenText }]}>{`O PC ligou em ${Math.round(tookMs / 1000)} s.`}</Text>}
       {phase === 'timeout' && <Text style={bad}>O PC não respondeu a tempo. Confira se ele ligou e puxe a tela para atualizar.</Text>}
       {phase === 'bridgeError' && <Text style={bad}>{error}</Text>}
       {phase === 'noshortcuts' && (
         <Text style={bad}>
-          Não consegui abrir o app Atalhos. Configure a ponte no Mac (Ajustes &gt; Ponte no Mac) ou crie o atalho "Ligar o PC" (veja docs/atalhos-iphone.md).
+          Não consegui abrir o app Atalhos. Configure a ponte em Ajustes → Ponte no Mac, ou confira o nome do atalho em Ajustes → Atalhos do iPhone.
         </Text>
       )}
     </View>

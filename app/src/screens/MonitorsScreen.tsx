@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { DEFAULT_INPUTS, inputLabel, inputShort } from '../inputs';
+import { confirmDestructive } from '../confirm';
 import { removeMonitor, setMonitorInput } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
 import type { SetupMonitor } from '../types';
-import { ButtonRow, Cell, DestructiveButton, Disclosure, Group, Note, OptionRow, Row, Screen, SecondaryButton, useAccordion } from '../ui';
+import { Cell, Disclosure, Group, Note, OptionRow, Row, Screen, useAccordion } from '../ui';
 
 /** Um monitor recolhido numa linha ("AW2518HF — PC DP1 · Mac HDMI1"); aberto, as entradas de cada computador. */
 function MonitorItem({ view, monitor, open, onToggle }: { view: AgentView; monitor: SetupMonitor; open: boolean; onToggle: () => void }) {
   const t = useTheme();
   const { editSetup } = useStore();
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const setup = view.setup;
   if (!setup) return null;
@@ -30,6 +30,11 @@ function MonitorItem({ view, monitor, open, onToggle }: { view: AgentView; monit
     const result = await editSetup(view.agent.id, change);
     if (!result.ok) setError(result.message ?? 'Não foi possível salvar.');
     return result.ok;
+  };
+
+  const forget = async () => {
+    if (await confirmDestructive({ title: `Esquecer ${monitor.model}?`, message: 'Os modos deixam de trocar a entrada dele.', action: 'Esquecer' }))
+      await run((s) => removeMonitor(s, monitor.id));
   };
 
   return (
@@ -56,23 +61,7 @@ function MonitorItem({ view, monitor, open, onToggle }: { view: AgentView; monit
           {error}
         </Note>
       )}
-      {confirm ? (
-        <Cell>
-          <Note tone="label" style={{ marginTop: 0 }}>{`Esquecer ${monitor.model}? Os modos deixam de trocar a entrada dele.`}</Note>
-          <ButtonRow>
-            <SecondaryButton title="Cancelar" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
-            <DestructiveButton
-              title="Esquecer"
-              onPress={async () => {
-                if (await run((s) => removeMonitor(s, monitor.id))) setConfirm(false);
-              }}
-              style={{ flex: 1 }}
-            />
-          </ButtonRow>
-        </Cell>
-      ) : (
-        <OptionRow title="Esquecer monitor" destructive onPress={() => setConfirm(true)} />
-      )}
+      <OptionRow title="Esquecer monitor" destructive onPress={() => void forget()} />
     </Disclosure>
   );
 }

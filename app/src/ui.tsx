@@ -21,11 +21,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from './feedback';
-import { useTheme, type ThemeColors } from './theme';
+import { RADIUS, useTheme, type ThemeColors } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
 const HAIRLINE = StyleSheet.hairlineWidth;
+
+/** Cor de texto de cada tom (verde, laranja e vermelho têm versões mais escuras no tema claro). */
+const TEXT_COLOR = { label: 'label', secondary: 'secondary', green: 'greenText', orange: 'orangeText', red: 'redText' } as const;
+export type Tone = keyof typeof TEXT_COLOR;
 
 /** Tela rolável de lista agrupada: fundo do sistema, conteúdo por baixo do cabeçalho translúcido, puxar para atualizar. */
 export function Screen({
@@ -141,7 +145,7 @@ export function Disclosure({
         )}
         <Text style={[t.type.body, styles.rowText, { color: t.colors.label }]}>{title}</Text>
         {!!value && (
-          <Text style={[t.type.body, styles.disclosureValue, { color: t.colors[valueTone ?? 'secondary'] }]} numberOfLines={1}>
+          <Text style={[t.type.body, styles.disclosureValue, { color: t.colors[TEXT_COLOR[valueTone ?? 'secondary']] }]} numberOfLines={1}>
             {value}
           </Text>
         )}
@@ -177,7 +181,7 @@ export function OptionRow({
     <>
       {leading}
       <View style={styles.rowText}>
-        <Text style={[t.type.body, { color: destructive ? t.colors.red : t.colors.label }]}>{title}</Text>
+        <Text style={[t.type.body, { color: destructive ? t.colors.redText : t.colors.label }]}>{title}</Text>
         {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary }]}>{subtitle}</Text>}
       </View>
       {trailing}
@@ -220,7 +224,6 @@ export function IconButton({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={6}
       style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.25 : pressed ? 0.5 : 1 }]}
     >
       <Ionicons name={icon} size={22} color={color ?? t.colors.tint} />
@@ -236,7 +239,7 @@ export function SaveStatus({ state }: { state: SaveState }) {
   if (state.kind === 'idle') return null;
   const text = state.kind === 'saving' ? 'Salvando…' : state.kind === 'saved' ? 'Salvo' : state.message;
   return (
-    <Text accessibilityLiveRegion="polite" style={[t.type.caption, styles.saveStatus, { color: state.kind === 'error' ? t.colors.red : t.colors.secondary }]}>
+    <Text accessibilityLiveRegion="polite" style={[t.type.caption, styles.saveStatus, { color: state.kind === 'error' ? t.colors.redText : t.colors.secondary }]}>
       {text}
     </Text>
   );
@@ -301,7 +304,7 @@ export function Row({
         </View>
       )}
       <View style={styles.rowText}>
-        <Text style={[t.type.body, { color: destructive ? t.colors.red : t.colors.label }]}>{title}</Text>
+        <Text style={[t.type.body, { color: destructive ? t.colors.redText : t.colors.label }]}>{title}</Text>
         {!!subtitle && <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 2 }]}>{subtitle}</Text>}
       </View>
       {!!value && (
@@ -407,7 +410,7 @@ export function SecondaryButton(props: ButtonProps) {
 /** Ação destrutiva discreta: texto vermelho sobre fundo cinza. */
 export function DestructiveButton(props: ButtonProps) {
   const t = useTheme();
-  return <BaseButton {...props} bg={t.colors.fill} fg={t.colors.red} />;
+  return <BaseButton {...props} bg={t.colors.fill} fg={t.colors.redText} />;
 }
 
 export type PillState = 'online' | 'offline' | 'outdated' | 'checking' | 'desk' | 'partDesk' | 'offDesk';
@@ -523,22 +526,6 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
-export function Chip({ label, selected, disabled, onPress }: { label: string; selected?: boolean; disabled?: boolean; onPress?: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => [styles.chip, { backgroundColor: selected ? t.colors.tint : t.colors.fill, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
-    >
-      <Text style={[t.type.footnote, { color: selected ? t.colors.onTint : t.colors.label, fontWeight: '500' }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 /** Tela sem conteúdo: ícone, título, explicação e uma ação. */
 export function EmptyState({
   icon,
@@ -562,18 +549,10 @@ export function EmptyState({
   );
 }
 
-type Tone = 'secondary' | 'label' | 'red' | 'green' | 'orange' | 'tertiary';
-
 /** Texto de apoio (nota de rodapé), na cor do tom. */
 export function Note({ children, tone = 'secondary', style }: { children: ReactNode; tone?: Tone; style?: StyleProp<TextStyle> }) {
   const t = useTheme();
-  return <Text style={[t.type.footnote, { color: t.colors[tone], marginTop: 4 }, style]}>{children}</Text>;
-}
-
-/** Rótulo pequeno acima de um grupo de chips. */
-export function Label({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  return <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 14, marginBottom: 8 }]}>{children}</Text>;
+  return <Text style={[t.type.footnote, { color: t.colors[TEXT_COLOR[tone]], marginTop: 4 }, style]}>{children}</Text>;
 }
 
 /** Título de um bloco dentro de uma célula. */
@@ -582,39 +561,35 @@ export function CellTitle({ children }: { children: ReactNode }) {
   return <Text style={[t.type.headline, { color: t.colors.label }]}>{children}</Text>;
 }
 
-/** Chips em linhas que quebram. */
-export function ChipRow({ children }: { children: ReactNode }) {
-  return <View style={styles.chipRow}>{children}</View>;
-}
-
 /** Botões lado a lado, com a mesma largura. */
 export function ButtonRow({ children }: { children: ReactNode }) {
   return <View style={styles.buttonRow}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
-  segTrack: { flexDirection: 'row', borderRadius: 9, padding: 2 },
-  segThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: 7, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  // O indicador acompanha a curva do trilho: raio do trilho menos a folga.
+  segTrack: { flexDirection: 'row', borderRadius: RADIUS.medium, borderCurve: 'continuous', padding: 2 },
+  segThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: RADIUS.medium - 2, borderCurve: 'continuous', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   screenContent: { paddingHorizontal: 16, paddingTop: 8 },
   group: { marginBottom: 24 },
   disclosureValue: { marginLeft: 8, maxWidth: '55%', flexShrink: 1 },
   disclosureBody: { paddingBottom: 6 },
   option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingLeft: 28, paddingRight: 16, paddingVertical: 8 },
-  iconButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   saveStatus: { marginHorizontal: 16, marginTop: -16, marginBottom: 20 },
   groupHeader: { marginHorizontal: 16, marginBottom: 6 },
   groupFooter: { marginHorizontal: 16, marginTop: 6 },
-  groupBody: { borderRadius: 12, overflow: 'hidden' },
+  groupBody: { borderRadius: RADIUS.large, borderCurve: 'continuous', overflow: 'hidden' },
   separator: { height: HAIRLINE, marginLeft: 16 },
   cell: { paddingHorizontal: 16, paddingVertical: 12 },
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 },
-  rowIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  rowIcon: { width: 30, height: 30, borderRadius: RADIUS.small, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   rowText: { flex: 1 },
   rowValue: { marginLeft: 8, maxWidth: '50%' },
-  button: { minHeight: 50, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 50, borderRadius: RADIUS.medium, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  pill: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden', marginVertical: 8 },
   trackFill: { height: 6, borderRadius: 3 },
@@ -622,7 +597,8 @@ const styles = StyleSheet.create({
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: RADIUS.large,
+    borderCurve: 'continuous',
     borderWidth: HAIRLINE,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -631,9 +607,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
-  input: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
-  chip: { minHeight: 36, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, marginBottom: 8, justifyContent: 'center' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  input: { borderRadius: RADIUS.medium, borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
   buttonRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
   empty: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 48, paddingBottom: 24 },
 });
@@ -687,7 +661,7 @@ export function SegmentedControl({
     <View
       accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={[styles.segTrack, { backgroundColor: t.colors.fill, opacity: disabled ? 0.4 : 1, minHeight: compact ? 36 : 44 }]}
+      style={[styles.segTrack, { backgroundColor: t.colors.fill, opacity: disabled ? 0.4 : 1, minHeight: 44 }]}
     >
       {segWidth > 0 && (
         <Animated.View
@@ -708,6 +682,7 @@ export function SegmentedControl({
             accessibilityState={{ selected: on, disabled: !!disabled, busy: busy === s.key }}
             disabled={disabled || !!busy}
             onPress={() => onSelect(s.key)}
+            hitSlop={{ top: 2, bottom: 2 }}
             style={({ pressed }) => [styles.segItem, { opacity: pressed && !on ? 0.6 : 1 }]}
           >
             {busy === s.key ? (

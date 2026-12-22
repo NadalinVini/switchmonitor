@@ -12,14 +12,16 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 
 Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **Ajustes → Computadores e pareamento** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
-## Abas (v0.8.0)
+## Abas (v0.10.0)
 
 Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilhadas com "voltar"), cores que acompanham o claro e o escuro do iPhone, toque com mola e vibração (expo-haptics).
 
 | Aba | O que tem |
 |---|---|
 | Telas | começa pela **Mesa** (v0.9.0): um controle segmentado com um botão por computador ("PC" | "Mac mini M4") vira todos os monitores da mesa para ele, com códigos explícitos por monitor; a linha embaixo diz o que cada monitor mostra e, ao tocar, abre um controle por monitor. Desde a v0.9.1 (agente 0.8.0), quando o PC não lê um monitor pelo DDC (ele desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou, com "(última troca)" na linha do monitor; durante a troca, o botão tocado já aparece marcado, e cada computador sem agente próprio (o Mac) mostra "Na mesa", "Parte da mesa" ou "Fora da mesa". Modos que só posicionam a mesa saem da grade (seguem valendo em teclas, comando, Atalhos e caixa; em Ajustes → Modos aparecem como "Posição da Mesa"). Depois, estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
-| Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores e pareamento** (QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
+| Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores** (pareamento por QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
+
+**Revisão da v0.10.0:** confirmações no menu nativo do iPhone (`src/confirm.ts`; na web, `window.confirm`), inclusive em "Esquecer", que antes agia num toque; cores de texto com contraste no tema claro (`greenText`, `orangeText`, `redText` em `theme.ts`: use-as em letras, e as cores cheias só em pontos, bordas e fundos); uma escala de cantos (`RADIUS`: 8 ícones, 12 botões e campos, 16 cartões e listas), sempre com curva contínua; alvos de toque de 44 pt; a escolha da saída de som é uma folha que fecha arrastando; o Histórico atualiza ao puxar.
 
 **Ajustes da v0.8.1:** sem faixa vazia no topo (o título grande aparece) nem sobra no fim da rolagem; nos editores, cada seção é uma linha com o valor atual ("Tecla de atalho — Nenhuma") que abre as opções ao tocar, uma por vez; em Telas, "Monitores" fica recolhido num resumo. O modo salva sozinho a cada mudança (o nome espera 600 ms parado), sem Salvar/Cancelar: "Salvo" ou o erro do PC aparece embaixo do nome e, se o PC recusar, o campo volta ao que estava guardado. "Novo modo" já cria o modo ("Novo modo", "Novo modo 2"…) e abre o editor. O som do modo é uma lista em ordem de preferência, com subir/descer, remover e "Adicionar saída…". O botão redondo de engrenagem que aparece por cima das telas no iPhone é do Expo Go (ferramentas de desenvolvimento), não do app.
 
