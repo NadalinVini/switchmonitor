@@ -16,6 +16,8 @@ export type ThemeColors = {
   gray: string;
   /** Texto sobre `tint`, `green` ou `red` cheios (botão principal, chip escolhido). */
   onTint: string;
+  /** Fundo do que está escolhido (blocos de escolha). */
+  tintFill: string;
   /** Versões para texto: as cores cheias do sistema não têm contraste para letras no tema claro. */
   greenText: string;
   orangeText: string;
@@ -52,6 +54,7 @@ const light: ThemeColors = {
   fill: 'rgba(120,120,128,0.12)',
   gray: '#8E8E93',
   onTint: '#FFFFFF',
+  tintFill: 'rgba(0,122,255,0.12)',
   greenText: '#1F7A35',
   orangeText: '#C93400',
   redText: '#D70015',
@@ -71,6 +74,7 @@ const dark: ThemeColors = {
   fill: 'rgba(120,120,128,0.24)',
   gray: '#8E8E93',
   onTint: '#FFFFFF',
+  tintFill: 'rgba(10,132,255,0.24)',
   greenText: '#30D158',
   orangeText: '#FF9F0A',
   redText: '#FF6961',

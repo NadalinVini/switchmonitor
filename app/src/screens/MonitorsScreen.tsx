@@ -1,35 +1,39 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { DEFAULT_INPUTS, inputLabel, inputShort } from '../inputs';
+import { StyleSheet, Text, View } from 'react-native';
 import { confirmDestructive } from '../confirm';
+import { tapLight } from '../feedback';
+import { DEFAULT_INPUTS, inputShort } from '../inputs';
+import { shortModel } from '../modes';
+import { ChoiceTiles, kindIcon, PickerBody } from '../pickers';
 import { removeMonitor, setMonitorInput } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
 import type { SetupMonitor } from '../types';
-import { Cell, Disclosure, Group, Note, OptionRow, Row, Screen, useAccordion } from '../ui';
+import { Cell, Disclosure, Group, Note, Row, Screen, SegmentedControl, StatusDot, useAccordion } from '../ui';
 
-/** Um monitor recolhido numa linha ("AW2518HF — PC DP1 · Mac HDMI1"); aberto, as entradas de cada computador. */
-function MonitorItem({ view, monitor, open, onToggle }: { view: AgentView; monitor: SetupMonitor; open: boolean; onToggle: () => void }) {
+const NONE = 'none';
+
+/** Um cartão por monitor. Fechado: em que entrada está cada computador; aberto: uma linha por computador, com a entrada dele. */
+function MonitorCard({ view, monitor, open, onToggle }: { view: AgentView; monitor: SetupMonitor; open: boolean; onToggle: () => void }) {
   const t = useTheme();
   const { editSetup } = useStore();
   const [error, setError] = useState<string | null>(null);
   const setup = view.setup;
   if (!setup) return null;
 
-  const live = view.status?.monitors.find((m) => m.id === monitor.id);
-  const liveLine = live ? `${live.connection} · entrada atual ${inputLabel(live.currentInput)}` : 'Desligado no PC ou sem leitura agora';
-  const choices = monitor.supportedInputs.length > 0 ? monitor.supportedInputs : DEFAULT_INPUTS;
+  const live = view.status?.monitors.find((m) => m.id === monitor.id)?.currentInput ?? null;
+  const codes = monitor.supportedInputs.length > 0 ? monitor.supportedInputs : DEFAULT_INPUTS;
   const summary = setup.computers
     .filter((c) => monitor.inputs[c.id] != null)
-    .map((c) => `${c.name} ${inputShort(monitor.inputs[c.id]!)}`)
-    .join(' · ');
+    .map((c) => `${c.name} em ${inputShort(monitor.inputs[c.id]!)}`)
+    .join('\n');
 
   // Salva na hora; o que aparece vem sempre do cadastro salvo, então um erro não deixa nada pela metade.
   const run = async (change: Parameters<typeof editSetup>[1]) => {
     setError(null);
     const result = await editSetup(view.agent.id, change);
     if (!result.ok) setError(result.message ?? 'Não foi possível salvar.');
-    return result.ok;
   };
 
   const forget = async () => {
@@ -37,74 +41,92 @@ function MonitorItem({ view, monitor, open, onToggle }: { view: AgentView; monit
       await run((s) => removeMonitor(s, monitor.id));
   };
 
+  const options = [{ key: NONE, label: 'Nenhuma' }, ...codes.map((code) => ({ key: String(code), label: inputShort(code) }))];
+
   return (
-    <Disclosure title={monitor.model} value={summary || 'Sem entradas'} open={open} onToggle={onToggle}>
-      <Note style={styles.inset}>{liveLine}</Note>
-      {setup.computers.map((c) => {
-        const current = monitor.inputs[c.id] ?? null;
-        return [
-          <Text key={`h:${c.id}`} style={[t.type.caption, styles.subHeader, { color: t.colors.secondary }]}>
-            {`ENTRADA DO ${c.name.toUpperCase()}`}
-          </Text>,
-          ...choices.map((code) => (
-            <OptionRow
-              key={`${c.id}:${code}`}
-              title={inputShort(code)}
-              selected={current === code}
-              onPress={() => void run((s) => setMonitorInput(s, monitor.id, c.id, current === code ? null : code))}
-            />
-          )),
-        ];
-      })}
-      {error && (
-        <Note tone="red" style={styles.inset}>
-          {error}
-        </Note>
-      )}
-      <OptionRow title="Esquecer monitor" destructive onPress={() => void forget()} />
-    </Disclosure>
+    <Group>
+      <Disclosure
+        icon="desktop-outline"
+        title={shortModel(monitor.model)}
+        subtitle={open ? undefined : summary || 'Nenhuma entrada escolhida'}
+        open={open}
+        onToggle={onToggle}
+      >
+        <PickerBody>
+          <View style={styles.live}>
+            <StatusDot color={live === null ? t.colors.tertiary : t.colors.green} />
+            <Text style={[t.type.footnote, { color: t.colors.secondary, flexShrink: 1 }]}>
+              {live === null ? 'O PC não consegue ler a entrada agora' : `Agora em ${inputShort(live & 0xff)}`}
+            </Text>
+          </View>
+          {setup.computers.map((c) => {
+            const current = monitor.inputs[c.id] ?? null;
+            const selected = current === null ? NONE : String(current);
+            const choose = (key: string) => {
+              if (key === selected) return;
+              void run((s) => setMonitorInput(s, monitor.id, c.id, key === NONE ? null : Number(key)));
+            };
+            return (
+              <View key={c.id} style={styles.computer}>
+                <View style={styles.computerName}>
+                  <Ionicons name={kindIcon(c.kind)} size={18} color={t.colors.label} style={{ marginRight: 8 }} />
+                  <Text style={[t.type.headline, { color: t.colors.label, flexShrink: 1 }]}>{c.name}</Text>
+                </View>
+                {options.length <= 4 ? (
+                  <SegmentedControl
+                    compact
+                    segments={options}
+                    selected={selected}
+                    onSelect={(key) => {
+                      tapLight();
+                      choose(key);
+                    }}
+                  />
+                ) : (
+                  <ChoiceTiles tiles={options} selected={[selected]} onPress={choose} />
+                )}
+              </View>
+            );
+          })}
+          {error && <Note tone="red">{error}</Note>}
+        </PickerBody>
+      </Disclosure>
+      {open && <Row title="Esquecer monitor" destructive accessory="none" onPress={() => void forget()} />}
+    </Group>
   );
 }
 
+/** Ajustes → Monitores: em que entrada de cada monitor está ligado cada computador. */
 export function MonitorsScreen() {
-  const t = useTheme();
   const { views, refresh, refreshing } = useStore();
   const { open, toggle } = useAccordion();
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      {views.map((v) => (
-        <Group key={v.agent.id} header={views.length > 1 ? v.agent.name : undefined}>
-          {!v.setup ? (
+      <Note style={styles.intro}>Em que entrada de cada monitor está o cabo de cada computador. O PC descobre sozinho; mude só se um monitor for para a entrada errada.</Note>
+      {views.map((v) =>
+        !v.setup || v.setup.monitors.length === 0 ? (
+          <Group key={v.agent.id} header={views.length > 1 ? v.agent.name : undefined}>
             <Cell>
-              <Note style={{ marginTop: 0 }}>{v.error ?? 'Lendo o cadastro do PC…'}</Note>
+              <Note style={{ marginTop: 0 }}>{v.setup ? 'Nenhum monitor no cadastro ainda.' : (v.error ?? 'Lendo o cadastro do PC…')}</Note>
             </Cell>
-          ) : v.setup.monitors.length === 0 ? (
-            <Cell>
-              <Note style={{ marginTop: 0 }}>Nenhum monitor no cadastro ainda.</Note>
-            </Cell>
-          ) : (
-            v.setup.monitors.map((m) => {
-              const key = `${v.agent.id}:${m.id}`;
-              return <MonitorItem key={key} view={v} monitor={m} open={open === key} onToggle={() => toggle(key)} />;
-            })
-          )}
-        </Group>
-      ))}
-      <Group footer="O PC descobre os monitores sozinho. Só mexa aqui se um monitor for para a entrada errada.">
-        <Row
-          icon="refresh"
-          iconColor={t.colors.tint}
-          title={refreshing ? 'Buscando…' : 'Buscar monitores de novo'}
-          disabled={refreshing}
-          onPress={() => void refresh()}
-          accessory="none"
-        />
+          </Group>
+        ) : (
+          v.setup.monitors.map((m) => {
+            const key = `${v.agent.id}:${m.id}`;
+            return <MonitorCard key={key} view={v} monitor={m} open={open === key} onToggle={() => toggle(key)} />;
+          })
+        ),
+      )}
+      <Group>
+        <Row icon="refresh" title={refreshing ? 'Buscando…' : 'Buscar monitores de novo'} disabled={refreshing} onPress={() => void refresh()} accessory="none" />
       </Group>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  inset: { marginLeft: 28, marginRight: 16, marginTop: 0, marginBottom: 4 },
-  subHeader: { marginLeft: 28, marginRight: 16, marginTop: 10, marginBottom: 2 },
+  intro: { marginHorizontal: 16, marginTop: 0, marginBottom: 16 },
+  live: { flexDirection: 'row', alignItems: 'center' },
+  computer: { marginTop: 18 },
+  computerName: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
 });

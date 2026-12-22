@@ -12,7 +12,7 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 
 Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **Ajustes → Computadores e pareamento** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
-## Abas (v0.10.0)
+## Abas (v0.11.0)
 
 Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilhadas com "voltar"), cores que acompanham o claro e o escuro do iPhone, toque com mola e vibração (expo-haptics).
 
@@ -20,6 +20,8 @@ Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilha
 |---|---|
 | Telas | começa pela **Mesa** (v0.9.0): um controle segmentado com um botão por computador ("PC" | "Mac mini M4") vira todos os monitores da mesa para ele, com códigos explícitos por monitor; a linha embaixo diz o que cada monitor mostra e, ao tocar, abre um controle por monitor. Desde a v0.9.1 (agente 0.8.0), quando o PC não lê um monitor pelo DDC (ele desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou, com "(última troca)" na linha do monitor; durante a troca, o botão tocado já aparece marcado, e cada computador sem agente próprio (o Mac) mostra "Na mesa", "Parte da mesa" ou "Fora da mesa". Modos que só posicionam a mesa saem da grade (seguem valendo em teclas, comando, Atalhos e caixa; em Ajustes → Modos aparecem como "Posição da Mesa"). Depois, estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
 | Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores** (pareamento por QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
+
+**Redesenho da v0.11.0** (componentes em `src/pickers.tsx`): escolhas em **blocos com ícone** (`ChoiceTiles`: logotipo do Windows ou da Apple, monitor, TV) no lugar de listas de texto; o **som do modo** é uma lista só, em que tocar numera as saídas na ordem de preferência (1, 2, 3…) e tocar de novo tira, sem setas; a **tecla de atalho** é uma grade de teclas (`KeyPicker`); **Monitores** tem um cartão por monitor e uma linha por computador com a entrada dele; em **Computadores**, cada computador aparece uma vez e abre a própria tela (nome, entradas, reiniciar, esquecer ou remover), e adicionar um pede o nome antes. Só as abas têm título grande.
 
 **Revisão da v0.10.0:** confirmações no menu nativo do iPhone (`src/confirm.ts`; na web, `window.confirm`), inclusive em "Esquecer", que antes agia num toque; cores de texto com contraste no tema claro (`greenText`, `orangeText`, `redText` em `theme.ts`: use-as em letras, e as cores cheias só em pontos, bordas e fundos); uma escala de cantos (`RADIUS`: 8 ícones, 12 botões e campos, 16 cartões e listas), sempre com curva contínua; alvos de toque de 44 pt; a escolha da saída de som é uma folha que fecha arrastando; o Histórico atualiza ao puxar.
 

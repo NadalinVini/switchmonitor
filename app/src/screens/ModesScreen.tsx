@@ -2,9 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { confirmDestructive } from '../confirm';
-import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings } from '../modes';
+import { tapLight } from '../feedback';
+import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel } from '../modes';
 import type { AjustesProps } from '../navigation';
-import { HOTKEY_OPTIONS, nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
+import { audioIcon, ChoiceTiles, kindIcon, KeyPicker, PickerBody, PickerLabel, RankBadge, screenIcon } from '../pickers';
+import { nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
 import type { Mode, NamedRef, Setup } from '../types';
@@ -12,18 +14,20 @@ import {
   Cell,
   Disclosure,
   Group,
-  IconButton,
   Note,
   OptionRow,
   Row,
   SaveStatus,
   Screen,
   SecondaryButton,
+  SegmentedControl,
   useAccordion,
   type SaveState,
 } from '../ui';
 
 const STEAM_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
+/** Chave do bloco "Não mexer". */
+const KEEP = 'keep';
 
 /** "Novo modo", "Novo modo 2"… o primeiro nome livre. */
 function newModeName(modes: Mode[]): string {
@@ -31,21 +35,6 @@ function newModeName(modes: Mode[]): string {
   let name = 'Novo modo';
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `Novo modo ${n}`;
   return name;
-}
-
-/** Título pequeno dentro de uma seção aberta. */
-function SubHeader({ children }: { children: string }) {
-  const t = useTheme();
-  return <Text style={[t.type.caption, styles.subHeader, { color: t.colors.secondary }]}>{children.toUpperCase()}</Text>;
-}
-
-/** Texto de apoio dentro de uma seção aberta. */
-function SectionNote({ children, tone }: { children: string; tone?: 'secondary' | 'red' }) {
-  return (
-    <Note tone={tone} style={styles.sectionNote}>
-      {children}
-    </Note>
-  );
 }
 
 /**
@@ -181,7 +170,6 @@ function ModeEditor({
   const { editSetup } = useStore();
   const { mode, save, commit, flush } = useModeAutosave(view.agent.id, initial, stored, setup.modes, onCreated);
   const { open, toggle } = useAccordion();
-  const [addingAudio, setAddingAudio] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const empty = modeChangesNothing(mode);
 
@@ -211,24 +199,20 @@ function ModeEditor({
     ? `${screens.on.length} de ${Math.max(displays.length, screens.on.length)} ligada${screens.on.length === 1 ? '' : 's'}`
     : 'Não mexer';
 
-  // Som
+  // Som: tocar numa saída põe no fim da ordem; tocar de novo tira. Sem nenhuma, o modo não mexe no som.
   const audio = mode.audio ?? [];
-  const audioChoices = liveAudio.filter((a) => !audio.some((x) => x.id === a.id));
-  const moveAudio = (i: number, to: number) =>
+  const outputs: { id: string; name: string; connected: boolean }[] = [
+    ...audio.map((a) => ({ id: a.id, name: a.name, connected: liveAudio.some((x) => x.id === a.id && x.state === 'active') })),
+    ...liveAudio.filter((a) => !audio.some((x) => x.id === a.id)).map((a) => ({ id: a.id, name: a.name, connected: a.state === 'active' })),
+  ];
+  const toggleAudio = (a: NamedRef) => {
+    tapLight();
     commit((m) => {
-      const list = [...(m.audio ?? [])];
-      [list[to], list[i]] = [list[i], list[to]];
-      return { ...m, audio: list };
-    });
-  const removeAudio = async (i: number) => {
-    const name = audioShort(audio[i].name);
-    if (!(await confirmDestructive({ title: `Tirar "${name}" deste modo?`, action: 'Tirar' }))) return;
-    commit((m) => {
-      const list = (m.audio ?? []).filter((_, k) => k !== i);
-      return { ...m, audio: list.length > 0 ? list : null };
+      const list = m.audio ?? [];
+      const next = list.some((x) => x.id === a.id) ? list.filter((x) => x.id !== a.id) : [...list, { id: a.id, name: a.name }];
+      return { ...m, audio: next.length > 0 ? next : null };
     });
   };
-  const addAudio = (a: NamedRef) => commit((m) => ({ ...m, audio: [...(m.audio ?? []), { id: a.id, name: a.name }] }));
   const audioValue = audio.length === 0 ? 'Não mexer' : audio.length === 1 ? audioShort(audio[0].name) : `${audioShort(audio[0].name)} +${audio.length - 1}`;
 
   // Tecla
@@ -269,16 +253,8 @@ function ModeEditor({
           </Cell>
         </Group>
       )}
-      {empty && (
-        <Group>
-          <Cell>
-            <Note tone="label" style={{ marginTop: 0 }}>
-              Escolha o que este modo muda (monitores, telas, som ou Steam). Ele é salvo sozinho a partir daí.
-            </Note>
-          </Cell>
-        </Group>
-      )}
-      <Group header="Nome">
+      {empty && <Note style={styles.intro}>Escolha pelo menos uma coisa para o modo mudar. Ele é salvo sozinho a partir daí.</Note>}
+      <Group>
         <Cell style={styles.nameCell}>
           <TextInput
             value={mode.name}
@@ -286,175 +262,172 @@ function ModeEditor({
             onBlur={flush}
             onSubmitEditing={flush}
             returnKeyType="done"
-            placeholder="Ex.: Jogar na TV"
+            clearButtonMode="while-editing"
+            placeholder="Nome do modo"
             placeholderTextColor={t.colors.tertiary}
             autoCapitalize="sentences"
             accessibilityLabel="Nome do modo"
-            style={[t.type.body, styles.nameInput, { color: t.colors.label }]}
+            style={[t.type.title, styles.nameInput, { color: t.colors.label }]}
           />
         </Cell>
+        <Disclosure title="Aparece em" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
+          <PickerBody>
+            <ChoiceTiles
+              tiles={setup.computers.map((c) => ({ key: c.id, label: c.name, icon: kindIcon(c.kind) }))}
+              selected={[mode.computerId]}
+              onPress={(id) => commit((m) => ({ ...m, computerId: id }))}
+            />
+          </PickerBody>
+        </Disclosure>
       </Group>
       <SaveStatus state={save.kind === 'error' ? { kind: 'idle' } : save} />
 
-      <Group header="O que o modo faz" footer={problem && !empty && mode.name.trim() ? problem : undefined}>
-        <Disclosure title="Computador" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
-          {setup.computers.map((c) => (
-            <OptionRow key={c.id} title={c.name} selected={mode.computerId === c.id} onPress={() => commit((m) => ({ ...m, computerId: c.id }))} />
-          ))}
-        </Disclosure>
-
+      <Group header="Cada monitor mostra">
         {setup.monitors.map((mon) => {
-          const options = setup.computers.filter((c) => mon.inputs[c.id] != null);
           const to = mode.desk[mon.id];
           // Mesma regra do agente: tela da mesa ligada por um modo do PC mostra o PC, mesmo sem escolha aqui.
           const implied = mode.computerId === selfId && mon.inputs[selfId] != null && !!screens?.on.some((s) => s.id === mon.id);
-          const unset = implied ? `Automático (${computerName(selfId)})` : 'Não mexer';
+          const unset = implied ? `${computerName(selfId)} (automático)` : 'Não mexer';
           return (
             <Disclosure
               key={mon.id}
-              title={mon.model}
+              icon="desktop-outline"
+              title={shortModel(mon.model)}
               value={to === undefined ? unset : computerName(to)}
               open={open === `desk:${mon.id}`}
               onToggle={() => toggle(`desk:${mon.id}`)}
             >
-              <OptionRow
-                title={unset}
-                selected={to === undefined}
-                onPress={() =>
-                  commit((m) => {
-                    const desk = { ...m.desk };
-                    delete desk[mon.id];
-                    return { ...m, desk };
-                  })
-                }
-              />
-              {options.map((c) => (
-                <OptionRow key={c.id} title={c.name} selected={to === c.id} onPress={() => commit((m) => ({ ...m, desk: { ...m.desk, [mon.id]: c.id } }))} />
-              ))}
+              <PickerBody>
+                <ChoiceTiles
+                  tiles={[
+                    implied
+                      ? { key: KEEP, label: 'Automático', detail: computerName(selfId), icon: 'flash-outline' as const }
+                      : { key: KEEP, label: 'Não mexer', icon: 'remove-outline' as const },
+                    ...setup.computers.filter((c) => mon.inputs[c.id] != null).map((c) => ({ key: c.id, label: c.name, icon: kindIcon(c.kind) })),
+                  ]}
+                  selected={[to ?? KEEP]}
+                  onPress={(key) =>
+                    commit((m) => {
+                      const desk = { ...m.desk };
+                      if (key === KEEP) delete desk[mon.id];
+                      else desk[mon.id] = key;
+                      return { ...m, desk };
+                    })
+                  }
+                />
+              </PickerBody>
             </Disclosure>
           );
         })}
+      </Group>
 
-        <Disclosure title="Telas do PC" value={screensValue} open={open === 'screens'} onToggle={() => toggle('screens')}>
-          <OptionRow title="Não mexer" selected={!screens} onPress={() => commit((m) => ({ ...m, screens: null }))} />
-          <SubHeader>Ficam ligadas</SubHeader>
-          {displays.map((d) => (
-            <OptionRow
-              key={d.id}
-              title={d.name}
-              subtitle={d.connected ? undefined : 'Não conectada'}
-              selected={!!screens?.on.some((s) => s.id === d.id)}
-              onPress={() => toggleScreen(d)}
-            />
-          ))}
-          {displays.length === 0 && <SectionNote>O PC não informou as telas agora.</SectionNote>}
-          {screens && screens.on.length >= 2 && (
-            <>
-              <SubHeader>Tela principal</SubHeader>
-              {screens.on.map((s) => (
-                <OptionRow
-                  key={s.id}
-                  title={s.name}
-                  selected={(screens.primary ?? screens.on[0].id) === s.id}
-                  onPress={() => commit((m) => (m.screens ? { ...m, screens: { ...m.screens, primary: s.id } } : m))}
-                />
-              ))}
-            </>
-          )}
-          <SectionNote>As telas marcadas ficam ligadas no Windows; as outras desligam.</SectionNote>
-        </Disclosure>
-
-        <Disclosure
-          title="Som do PC"
-          value={audioValue}
-          open={open === 'audio'}
-          onToggle={() => {
-            setAddingAudio(false);
-            toggle('audio');
-          }}
-        >
-          <SubHeader>Saídas de som (em ordem de preferência)</SubHeader>
-          {audio.length === 0 && <OptionRow title="Não mexer no som" disabled />}
-          {audio.map((a, i) => (
-            <OptionRow
-              key={a.id}
-              title={`${i + 1}. ${audioShort(a.name)}`}
-              trailing={
-                <View style={styles.actions}>
-                  {audio.length > 1 && (
-                    <>
-                      <IconButton icon="chevron-up" label={`Subir ${audioShort(a.name)}`} disabled={i === 0} onPress={() => moveAudio(i, i - 1)} />
-                      <IconButton
-                        icon="chevron-down"
-                        label={`Descer ${audioShort(a.name)}`}
-                        disabled={i === audio.length - 1}
-                        onPress={() => moveAudio(i, i + 1)}
-                      />
-                    </>
-                  )}
-                  <IconButton icon="remove-circle" color={t.colors.red} label={`Remover ${audioShort(a.name)}`} onPress={() => void removeAudio(i)} />
-                </View>
-              }
-            />
-          ))}
-          <OptionRow
-            title="Adicionar saída…"
-            leading={<Ionicons name="add-circle" size={22} color={t.colors.green} style={styles.leading} />}
-            onPress={() => setAddingAudio((v) => !v)}
-          />
-          {addingAudio && (
-            <>
-              {audioChoices.length === 0 && <SectionNote>Nenhuma outra saída no PC agora.</SectionNote>}
-              {audioChoices.map((a) => (
-                <OptionRow
-                  key={a.id}
-                  title={audioShort(a.name)}
-                  subtitle={a.state === 'active' ? undefined : 'Desconectada'}
-                  onPress={() => {
-                    addAudio(a);
-                    setAddingAudio(false);
+      <Group header="No PC" footer={problem && !empty && mode.name.trim() ? problem : undefined}>
+        <Disclosure icon="tv-outline" title="Telas" value={screensValue} open={open === 'screens'} onToggle={() => toggle('screens')}>
+          <PickerBody>
+            {displays.length === 0 ? (
+              <Note style={{ marginTop: 0 }}>O PC não informou as telas agora.</Note>
+            ) : (
+              <ChoiceTiles
+                multiple
+                tiles={displays.map((d) => ({
+                  key: d.id,
+                  label: shortModel(d.name),
+                  icon: screenIcon(d.name),
+                  detail: !d.connected ? 'Não conectada' : !screens ? undefined : screens.on.some((s) => s.id === d.id) ? 'Liga' : 'Desliga',
+                }))}
+                selected={(screens?.on ?? []).map((s) => s.id)}
+                onPress={(id) => toggleScreen(displays.find((d) => d.id === id)!)}
+              />
+            )}
+            {!screens && displays.length > 0 && <Note style={styles.hint}>Toque nas telas que devem ficar ligadas. Sem escolha, o modo não mexe nelas.</Note>}
+            {screens && screens.on.length >= 2 && (
+              <>
+                <PickerLabel>Tela principal</PickerLabel>
+                <SegmentedControl
+                  compact
+                  segments={screens.on.map((s) => ({ key: s.id, label: shortModel(s.name) }))}
+                  selected={screens.primary ?? screens.on[0].id}
+                  onSelect={(id) => {
+                    tapLight();
+                    commit((m) => (m.screens ? { ...m, screens: { ...m.screens, primary: id } } : m));
                   }}
                 />
-              ))}
-            </>
-          )}
-          <SectionNote>O PC usa a primeira saída da lista que estiver disponível.</SectionNote>
+              </>
+            )}
+          </PickerBody>
+        </Disclosure>
+
+        <Disclosure icon="volume-high" iconColor={t.colors.orange} title="Som" value={audioValue} open={open === 'audio'} onToggle={() => toggle('audio')}>
+          {outputs.map((a) => {
+            const rank = audio.findIndex((x) => x.id === a.id);
+            return (
+              <OptionRow
+                key={a.id}
+                title={audioShort(a.name)}
+                subtitle={[rank === 0 ? 'Preferida' : rank > 0 ? 'Reserva' : null, a.connected ? null : 'desconectada agora'].filter(Boolean).join(' · ') || undefined}
+                selected={rank >= 0}
+                leading={<Ionicons name={audioIcon(a.name)} size={22} color={rank >= 0 ? t.colors.tint : t.colors.secondary} style={styles.leading} />}
+                trailing={<RankBadge rank={rank >= 0 ? rank + 1 : null} />}
+                hideCheck
+                onPress={() => toggleAudio(a)}
+              />
+            );
+          })}
+          <Note style={styles.audioNote}>
+            {outputs.length === 0
+              ? 'O PC não informou as saídas de som agora.'
+              : audio.length === 0
+                ? 'Toque nas saídas na ordem que prefere. Sem escolha, o modo não mexe no som.'
+                : 'O PC usa a 1 e, se ela não estiver disponível, a próxima. Toque de novo para tirar.'}
+          </Note>
         </Disclosure>
 
         <Disclosure
+          icon="logo-steam"
+          iconColor={t.colors.gray}
           title="Steam Big Picture"
           value={mode.steam ? STEAM_LABEL[mode.steam] : 'Não mexer'}
           open={open === 'steam'}
           onToggle={() => toggle('steam')}
         >
-          <OptionRow title="Não mexer" selected={mode.steam === null} onPress={() => commit((m) => ({ ...m, steam: null }))} />
-          <OptionRow title="Abrir" selected={mode.steam === 'open'} onPress={() => commit((m) => ({ ...m, steam: 'open' }))} />
-          <OptionRow title="Fechar" selected={mode.steam === 'close'} onPress={() => commit((m) => ({ ...m, steam: 'close' }))} />
+          <PickerBody>
+            <ChoiceTiles
+              tiles={[
+                { key: KEEP, label: 'Não mexer', icon: 'remove-outline' },
+                { key: 'open', label: 'Abrir', icon: 'game-controller-outline' },
+                { key: 'close', label: 'Fechar', icon: 'close-outline' },
+              ]}
+              selected={[mode.steam ?? KEEP]}
+              onPress={(key) => commit((m) => ({ ...m, steam: key === KEEP ? null : (key as Mode['steam']) }))}
+            />
+          </PickerBody>
         </Disclosure>
+      </Group>
 
+      <Group>
         <Disclosure
+          icon="keypad"
+          iconColor={t.colors.gray}
           title="Tecla de atalho"
           value={mode.hotkey ?? 'Nenhuma'}
           valueTone={hotkeyError ? 'red' : undefined}
           open={open === 'hotkey'}
           onToggle={() => toggle('hotkey')}
         >
-          {hotkeyError && <SectionNote tone="red">{hotkeyError}</SectionNote>}
-          <OptionRow title="Nenhuma" selected={mode.hotkey === null} onPress={() => commit((m) => ({ ...m, hotkey: null }))} />
-          {HOTKEY_OPTIONS.map((key) => {
-            const owner = setup.modes.find((o) => o.id !== mode.id && o.hotkey?.toLowerCase() === key.toLowerCase());
-            return (
-              <OptionRow
-                key={key}
-                title={key}
-                subtitle={owner ? `Usada por ${owner.name}` : undefined}
-                selected={mode.hotkey?.toLowerCase() === key.toLowerCase()}
-                disabled={!!owner}
-                onPress={() => commit((m) => ({ ...m, hotkey: key }))}
-              />
-            );
-          })}
-          <SectionNote>Funciona com o PC ligado, também dentro de jogos. Programe o teclado de macro ou o mouse para mandar esta combinação.</SectionNote>
+          {hotkeyError && (
+            <Note tone="red" style={styles.audioNote}>
+              {hotkeyError}
+            </Note>
+          )}
+          <KeyPicker
+            value={mode.hotkey}
+            ownerOf={(key) =>
+              setup.modes.find((o) => o.id !== mode.id && o.hotkey?.toLowerCase() === key.toLowerCase())?.name ??
+              (setup.power?.shutdownHotkey?.toLowerCase() === key.toLowerCase() ? 'Desligar o PC' : null)
+            }
+            onChange={(key) => commit((m) => ({ ...m, hotkey: key }))}
+          />
+          <Note style={styles.audioNote}>Funciona com o PC ligado, também dentro de jogos.</Note>
         </Disclosure>
       </Group>
 
@@ -595,9 +568,9 @@ export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
 
 const styles = StyleSheet.create({
   nameCell: { paddingVertical: 0 },
-  nameInput: { minHeight: 44, paddingVertical: 10 },
-  subHeader: { marginLeft: 28, marginRight: 16, marginTop: 10, marginBottom: 2 },
-  sectionNote: { marginLeft: 28, marginRight: 16, marginBottom: 6 },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  leading: { marginRight: 10 },
+  nameInput: { minHeight: 52, paddingVertical: 10 },
+  intro: { marginHorizontal: 16, marginTop: 0, marginBottom: 16 },
+  hint: { marginTop: 10 },
+  audioNote: { marginHorizontal: 16, marginTop: 6, marginBottom: 8 },
+  leading: { width: 24, marginRight: 12 },
 });

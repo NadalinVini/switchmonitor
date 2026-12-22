@@ -32,3 +32,21 @@ export function confirmDestructive({ title, message, action }: { title: string; 
     );
   });
 }
+
+/** Pede um texto curto no diálogo do sistema. null = cancelou. O Android não tem esse diálogo: usa o texto sugerido. */
+export function askText({ title, message, action, initial }: { title: string; message?: string; action: string; initial: string }): Promise<string | null> {
+  if (Platform.OS === 'web') return Promise.resolve(window.prompt(message ? `${title}\n\n${message}` : title, initial));
+  if (Platform.OS !== 'ios') return Promise.resolve(initial);
+  return new Promise((resolve) => {
+    Alert.prompt(
+      title,
+      message,
+      [
+        { text: 'Cancelar', style: 'cancel', onPress: () => resolve(null) },
+        { text: action, onPress: (text?: string) => resolve(text ?? '') },
+      ],
+      'plain-text',
+      initial,
+    );
+  });
+}

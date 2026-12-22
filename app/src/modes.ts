@@ -1,7 +1,12 @@
 import type { Mode, NamedRef, Setup, SetupMonitor, StepResult } from './types';
 
-/** Nome curto da saída de áudio: "LG TV SSCR2 (NVIDIA High Definition Audio)" -> "LG TV SSCR2". */
+/**
+ * Nome curto da saída de áudio: "LG TV SSCR2 (NVIDIA High Definition Audio)" -> "LG TV SSCR2" e
+ * "Speakers (G935 Gaming Headset)" -> "G935 Gaming Headset" (o Windows põe o aparelho entre parênteses).
+ */
 export function audioShort(name: string): string {
+  const device = /^(?:speakers?|headphones?|headset|alto-falantes?|fones? de ouvido)\s*\((.+)\)\s*$/i.exec(name)?.[1];
+  if (device && !/^(NVIDIA|Realtek|Intel|AMD)\b/i.test(device)) return device.trim();
   return name.replace(/\s*\((NVIDIA|Realtek|Intel|AMD)[^)]*\)\s*$/i, '').trim() || name;
 }
 
