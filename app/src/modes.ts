@@ -144,6 +144,20 @@ export function isDeskPosition(mode: Mode, setup: Setup): boolean {
   return setup.monitors.filter((m) => m.inputs[to] != null).every((m) => mode.desk[m.id] === to);
 }
 
+/**
+ * Computador dono ("Aparece em") do modo ativo: é ele que a Mesa marca, mesmo que o modo mande os monitores para outro
+ * (ex.: "Jogar na TV", do PC, com os monitores no Mac). Só contam modos da grade que mexem em telas ou monitores: um modo
+ * só de som não diz quem está em uso. null = nenhum modo ativo, ou ativos de computadores diferentes.
+ */
+export function activeModeOwner(setup: Setup, activeModes: string[]): string | null {
+  const owners = new Set(
+    setup.modes
+      .filter((m) => activeModes.includes(m.id) && !isDeskPosition(m, setup) && (m.screens !== null || Object.keys(m.desk).length > 0))
+      .map((m) => m.computerId),
+  );
+  return owners.size === 1 ? [...owners][0] : null;
+}
+
 /** Computador que o monitor mostra agora, pela entrada lida no PC (byte baixo). null = sem leitura; undefined = entrada sem dono. */
 export function monitorOwner(monitor: SetupMonitor, currentInput: number | null): string | null | undefined {
   if (currentInput === null) return null;

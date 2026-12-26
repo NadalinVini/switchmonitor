@@ -68,11 +68,11 @@
     },
     "mesa": {
       "view": "telas", "kind": "Área", "title": "Mesa", "click": false,
-      "body": "Os monitores da mesa e qual computador eles mostram agora. É o que você mais vai usar."
+      "body": "Qual computador está em uso e o que os monitores da mesa mostram agora. É o que você mais vai usar."
     },
     "mesa-troca": {
       "view": "telas", "kind": "Seletor", "title": "Trocar a mesa inteira",
-      "body": "Um botão por computador. Um toque passa todos os monitores da mesa para ele.",
+      "body": "Um botão por computador. Um toque passa todos os monitores da mesa para ele. Com um modo ativo, fica marcado o computador dono do modo.",
       "steps": ["Toque em <b>Mac</b> para trabalhar ou em <b>PC</b> para voltar ao Windows.", "Espere os monitores trocarem de entrada."],
       "notes": [["req", "O PC precisa estar ligado, mesmo para ir para o Mac: é ele que manda a troca."]]
     },

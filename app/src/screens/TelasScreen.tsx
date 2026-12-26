@@ -6,7 +6,7 @@ import { RestartPc } from '../components/RestartPc';
 import { ShutdownPc } from '../components/ShutdownPc';
 import { WakePc } from '../components/WakePc';
 import { error as hapticError, success, tapLight, useReduceMotion } from '../feedback';
-import { isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
+import { activeModeOwner, isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
 import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
 import { RADIUS, useTheme } from '../theme';
@@ -310,7 +310,10 @@ function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; se
   );
 }
 
-/** Card "Mesa": para qual computador as telas da mesa estão viradas, e trocar com um toque (códigos explícitos por monitor). */
+/**
+ * Card "Mesa": marca o computador dono do modo ativo ou, sem modo ativo, aquele para o qual os monitores estão virados (a linha
+ * embaixo sempre diz o que eles mostram). Um toque vira todos os monitores (códigos explícitos por monitor).
+ */
 function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; primeiro: boolean }) {
   const t = useTheme();
   const reduce = useReduceMotion();
@@ -328,6 +331,8 @@ function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; pr
   const noReading = owners.some((o) => o === null);
   const current = !noReading && owners.length > 0 && owners.every((o) => o !== undefined && o === owners[0]) ? (owners[0] as string) : null;
   const currentName = current ? setup.computers.find((c) => c.id === current)?.name : undefined;
+  const modeOwner = asleep ? null : activeModeOwner(setup, view.status?.activeModes ?? []);
+  const marked = modeOwner && computers.some((c) => c.id === modeOwner) ? modeOwner : current;
   const line = currentName ? `${joinModels(monitors)} mostrando o ${currentName}` : noReading ? 'Sem leitura' : 'Misto';
 
   const choose = async (computerId: string) => {
@@ -357,7 +362,7 @@ function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; pr
         <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
           <SegmentedControl
             segments={computers.map((c) => ({ key: c.id, label: c.name }))}
-            selected={busy ?? current}
+            selected={busy ?? marked}
             busy={busy}
             disabled={disabled}
             onSelect={choose}
