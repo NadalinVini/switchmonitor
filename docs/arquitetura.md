@@ -44,6 +44,8 @@ A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com o
 
 O link do Expo Go usa `<hostname>.local` (mDNS), não o IP. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (pedir o manifesto como `meu-pc.local:8081` devolve o bundle em `http://meu-pc.local:8081/...`), então o Expo Go guarda o projeto pelo nome e reabre o app mesmo depois de o IP mudar. `"expoUseHostname": false` no `agent.json` volta ao IP, para redes em que mDNS não funcione. O parâmetro `url` (endereço do agente) continua com o IP; o app usa `.local` só na busca.
 
+O Expo Go repete o link do QR code a cada abertura do app, com o IP daquele dia. Por isso, quando o PC do link já está pareado com o mesmo token, o app (v0.13.2) não pareia de novo nem avisa: só tenta o endereço do link em silêncio e, se ele não responder, continua no que já usa.
+
 O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
 1. testa `GET /audio` com o token (uma rota v1 rápida; se falhar, não salva nada);
 2. reaproveita o computador com o mesmo `id` de agente ou a mesma URL (parear de novo só atualiza endereço e token);

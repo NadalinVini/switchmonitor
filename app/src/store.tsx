@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { agent, AgentError, probeHealth } from './api';
 import { findAgent } from './discovery';
 import { rememberPcMac } from './macBridge';
-import { audioShort, parseAt } from './modes';
+import { audioShort, parseAt, statusAfterMode } from './modes';
 import type { PairingInfo } from './pairing';
 import { putAudioFirst } from './setupEdits';
 import { defaultState, loadState, newId, saveState, type PersistedState } from './storage';
@@ -526,8 +526,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       let pending: NoAnswer | null = null;
       if (paired()) {
-        if (result) showResult(result);
-        else {
+        if (result) {
+          showResult(result);
+          // O modo novo acende e o anterior apaga juntos; a leitura logo abaixo confirma.
+          const { setup, status } = runtimeRef.current[agentLocalId] ?? EMPTY_RUNTIME;
+          if (setup && status) patchRuntime(agentLocalId, { status: statusAfterMode(status, setup, result, c.agentId) });
+        } else {
           pending = { agentLocalId, modeId, modeName: modeName() };
           showNoAnswer(pending);
         }
@@ -550,7 +554,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [callAgent, findRun, later, loadAgent, readStatus, showNoAnswer],
+    [callAgent, findRun, later, loadAgent, patchRuntime, readStatus, showNoAnswer],
   );
 
   const editSetup = useCallback<Store['editSetup']>(

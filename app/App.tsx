@@ -15,7 +15,7 @@ import { Toast, type ToastMessage } from './src/ui';
 
 function Main() {
   const t = useTheme();
-  const { ready, pairComputer } = useStore();
+  const { ready, views, pairComputer } = useStore();
   const { pronto, apresentando } = useTutorial();
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<ToastMessage | null>(null);
@@ -34,13 +34,18 @@ function Main() {
   );
 
   // QR code do launcher lido pela câmera do iPhone: o Expo Go abre o app com o link .../--/pair?... e já pareia.
+  // O Expo Go guarda esse link e o repete a cada abertura, com o IP que o PC tinha no dia do QR. Para um PC já pareado
+  // com o mesmo token não há o que parear: o endereço do link só é tentado em silêncio (o QR pode ser novo, depois de
+  // o PC mudar de rede) e, se não responder, fica o que o app já usa.
   useEffect(() => {
     if (!ready || !url || handledUrl.current === url) return;
     const info = parsePairingLink(url);
     if (!info) return;
     handledUrl.current = url;
-    pair(info);
-  }, [ready, url, pair]);
+    const known = views.find((v) => !!info.agentId && v.agent.agentId === info.agentId && v.agent.token === info.token);
+    if (!known) void pair(info);
+    else if (known.agent.agentUrl !== info.agentUrl) void pairComputer(info);
+  }, [ready, url, views, pair, pairComputer]);
 
   const openScanner = useCallback(() => setScanning(true), []);
   const hideNotice = useCallback(() => setNotice(null), []);

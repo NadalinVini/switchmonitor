@@ -1,4 +1,4 @@
-import type { Mode, NamedRef, Setup, SetupMonitor, StepResult } from './types';
+import type { AgentStatus, Mode, ModeRunResult, NamedRef, Setup, SetupMonitor, StepResult } from './types';
 
 /**
  * Nome curto da saída de áudio: "ACME TV (NVIDIA High Definition Audio)" -> "ACME TV" e
@@ -156,6 +156,44 @@ export function activeModeOwner(setup: Setup, activeModes: string[]): string | n
       .map((m) => m.computerId),
   );
   return owners.size === 1 ? [...owners][0] : null;
+}
+
+/** Os dois modos mexem no mesmo assunto (telas ou monitores, ou som): aplicar um tira o outro do ar. */
+function sameSubject(a: Mode, b: Mode): boolean {
+  const screens = (m: Mode) => m.screens !== null || Object.keys(m.desk).length > 0;
+  const audio = (m: Mode) => m.audio !== null && m.audio.length > 0;
+  return (screens(a) && screens(b)) || (audio(a) && audio(b));
+}
+
+/**
+ * Estado do PC logo depois de um modo dar certo, sem esperar o /status (a leitura DDC leva uns 2 s, e até lá o modo
+ * anterior continuaria aceso ao lado do novo). Vale até a próxima leitura, que traz o estado de verdade.
+ */
+export function statusAfterMode(status: AgentStatus, setup: Setup, result: ModeRunResult, selfId: string | undefined): AgentStatus {
+  const mode = setup.modes.find((m) => m.id === result.modeId);
+  if (!mode || !result.ok) return status;
+
+  const kept = status.activeModes.filter((id) => {
+    const other = setup.modes.find((m) => m.id === id);
+    return id !== mode.id && !!other && !sameSubject(mode, other);
+  });
+  const next = { ...status, activeModes: [...kept, mode.id] };
+  // Monitor pulado (sem cabo no PC): não dá para saber daqui qual trocou.
+  if (result.steps.some((s) => s.kind === 'input' && s.status !== 'ok')) return next;
+
+  const sent = new Map<string, number>();
+  for (const monitor of setup.monitors) {
+    // Mesma regra do agente: tela da mesa ligada por um modo do PC mostra o PC, mesmo sem escolha no modo.
+    const implied = mode.computerId === selfId && mode.screens?.on.some((s) => s.id === monitor.id) ? selfId : undefined;
+    const to = mode.desk[monitor.id] ?? implied;
+    const input = to === undefined ? null : monitor.inputs[to];
+    if (input != null) sent.set(monitor.id, input);
+  }
+  return {
+    ...next,
+    monitors: status.monitors.map((m) => (sent.has(m.id) ? { ...m, currentInput: sent.get(m.id)! } : m)),
+    desk: [...(status.desk ?? []).filter((d) => !sent.has(d.monitorId)), ...[...sent].map(([monitorId, input]) => ({ monitorId, input, at: result.at }))],
+  };
 }
 
 /** Computador que o monitor mostra agora, pela entrada lida no PC (byte baixo). null = sem leitura; undefined = entrada sem dono. */
