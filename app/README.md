@@ -89,7 +89,7 @@ No editor de modo, "Tecla de atalho" escolhe entre chips fixos (Ctrl+Alt+Shift+1
 
 ## Lógica da troca
 
-Quem aplica o modo é o agente do PC: ele liga as telas necessárias, envia a cada monitor o código de entrada explícito do cadastro (nunca lê a entrada atual para alternar), ajusta o som e abre ou fecha o Steam, e devolve o resultado de cada passo. Cada aplicação vai para Configurações → Histórico.
+Quem aplica o modo é o agente do PC: ele liga as telas necessárias, envia a cada monitor o código de entrada explícito do cadastro (nunca lê a entrada atual para alternar), ajusta o som e abre ou fecha o Big Picture do Steam e do Hydra, e devolve o resultado de cada passo. Cada aplicação vai para Configurações → Histórico.
 
 Se a resposta não chega (60 s sem resposta, iPhone bloqueado ou app em segundo plano no meio do pedido), o PC termina o modo mesmo assim. O app então procura o resultado no histórico do PC (`GET /history`) e o mostra como se tivesse vindo na resposta; sem ele, mostra um aviso neutro, não uma falha. Se o PC responde com erro (modo que não existe mais, token trocado…), aparece a falha com a mensagem.
 

@@ -22,5 +22,7 @@ public sealed class WindowsModeHardware(DisplayService displays, InputSwitcher s
 
     public (bool Ok, string? Message) Steam(string action) => SteamControl.Run(action);
 
+    public (bool Ok, string? Message) Hydra(string action) => HydraControl.Run(action);
+
     public Task DelayAsync(TimeSpan delay) => Task.Delay(delay);
 }

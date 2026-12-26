@@ -18,7 +18,7 @@
 | Quem aplica o modo é o **agente do PC**: o app só pede o modo (`POST /modes/{chave}/apply`), e o PC manda a cada monitor o código explícito do cadastro | O mesmo caminho serve às teclas, ao comando e à caixa da sala. Sem o agente do Mac (fora do escopo por ora), só o PC troca entradas, e os modos do Mac ("Trabalho") precisam do PC ligado. |
 | Agente do PC roda **na sessão do usuário** (inicia no logon), não como serviço do Windows | A API Dxva2 precisa dos monitores da área de trabalho; um serviço na sessão 0 não os enxerga. |
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante + produto + UID da porta, ex.: `ACM-0001-UID4352`) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. O UID não muda quando a tela é desligada no Windows (o `\\.\DISPLAYn` muda). |
-| **Modos** (monitores da mesa, telas do PC, som e Steam) ficam no cadastro do PC, que os aplica num pedido só com `POST /modes/{id}/apply` (até a v0.4, ficavam no app e usavam `POST /mode`) | Telas e som não são DDC: são a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV, que não tem DDC. |
+| **Modos** (monitores da mesa, telas do PC, som, Steam e Hydra) ficam no cadastro do PC, que os aplica num pedido só com `POST /modes/{id}/apply` (até a v0.4, ficavam no app e usavam `POST /mode`) | Telas e som não são DDC: são a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV, que não tem DDC. |
 | Ao aplicar um modo, o agente liga as telas **antes** de trocar o áudio | A saída de áudio HDMI de uma tela só fica ativa com a tela ligada; o agente espera até 8 s ela aparecer. |
 | Para religar telas, o agente tenta primeiro `SDC_TOPOLOGY_SUPPLIED` | O Windows lembra resolução, posição e tela principal de cada conjunto de telas que já viu e reaplica. Conjunto inédito: monta a configuração na mão e o Windows escolhe o modo das telas que ligaram. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
@@ -67,7 +67,7 @@ Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) 
 
 ## API do agente (v2, desde a v0.5.0)
 
-Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica um modo inteiro num pedido só: telas, entradas, som e Steam. **As rotas v1 (seção seguinte) continuam no ar, sem mudança de contrato.** Mesma base e mesmo token: toda rota exige `X-Switch-Token`, menos `/health`. JSON em camelCase.
+Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica um modo inteiro num pedido só: telas, entradas, som, Steam e Hydra. **As rotas v1 (seção seguinte) continuam no ar, sem mudança de contrato.** Mesma base e mesmo token: toda rota exige `X-Switch-Token`, menos `/health`. JSON em camelCase.
 
 | Rota | O que faz |
 |---|---|
@@ -126,9 +126,11 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
   - `desk`: monitor → computador que ele deve mostrar; monitor ausente = não mexer, a não ser que um modo deste PC ligue a tela dele (em `screens.on`): aí o PC também manda a entrada para si mesmo (v0.8.2);
   - `screens`: telas que ficam ligadas no Windows e a principal (`primary`); as demais desligam. `null` = não mexer;
   - `audio`: saídas em ordem de preferência; o PC usa a primeira disponível. Se o id de uma saída mudou, o PC a acha pelo nome e grava o id novo. `null` = não mexer;
-  - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer). Só essas ações fixas: nenhuma rota recebe caminho ou comando de programa;
+  - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer);
+  - `hydra` (desde a v0.9.0): o mesmo que `steam`, para o Big Picture do Hydra Launcher. O agente abre com `--big-picture` o executável que o Hydra registrou no Windows para os links `hydralauncher://`, e fecha só a janela "Hydra Big Picture" (o Hydra volta para a janela normal). Um agente mais antigo ignora o campo, e o app avisa para atualizar.
+  - Em `steam` e `hydra`, só essas ações fixas: nenhuma rota recebe caminho ou comando de programa;
   - `hotkey`: tecla de atalho global que aplica o modo (v0.6.0), ou `null`/ausente. Formato canônico `Ctrl+Alt+Shift+1`: Ctrl/Alt/Shift/Win mais 0–9, A–Z ou F1–F24; sem modificador, só F13 a F24; Ctrl+Alt sem Shift é recusado (no teclado ABNT2 é o AltGr). O `PUT` normaliza o texto e recusa com 400 tecla inválida ou repetida em dois modos. O PC registra as teclas (`RegisterHotKey`) na bandeja e as registra de novo a cada gravação do cadastro; no `--console` não há bandeja, então não há teclas.
-- O `PUT` recusa com 400, e a mensagem em `error`: cadastro sem o computador deste PC; computador sem nome ou de tipo desconhecido; dois computadores, ou dois monitores, com o mesmo id; código de entrada fora de 0 a 65535; modo sem nome, com nome repetido, de um computador fora do cadastro ou que não muda nada; `screens` sem nenhuma tela; `steam` fora da lista.
+- O `PUT` recusa com 400, e a mensagem em `error`: cadastro sem o computador deste PC; computador sem nome ou de tipo desconhecido; dois computadores, ou dois monitores, com o mesmo id; código de entrada fora de 0 a 65535; modo sem nome, com nome repetido, de um computador fora do cadastro ou que não muda nada; `screens` sem nenhuma tela; `steam` ou `hydra` fora da lista.
 
 ### Id legível do modo
 
@@ -161,9 +163,9 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 - `origin`: de onde veio o pedido: `app`, `hotkey` (tecla de atalho), `cli` (comando), `box` (caixa da sala), `iphone` (Atalhos do iPhone) ou `tray` (bandeja). Outro valor, ou nenhum, vira `other`.
 - `ok`: nenhum passo falhou e o PC não estava bloqueado. `error`: motivo geral (PC bloqueado ou falha inesperada); senão `null`.
 - `locked: true`: o Windows estava na tela de bloqueio. Nada mudou, e `error` sugere entrar no Windows ou reiniciar o PC pelo app.
-- `steps`, nesta ordem: `screens` (Telas), um `input` por monitor da mesa (`<monitor> → <computador>`), `audio` (Som) e `steam` (Steam Big Picture). Só aparecem os passos que o modo usa, e um passo que falha não impede os outros.
+- `steps`, nesta ordem: `screens` (Telas), um `input` por monitor da mesa (`<monitor> → <computador>`), `audio` (Som), `steam` (Steam Big Picture) e `hydra` (Hydra Big Picture). Só aparecem os passos que o modo usa, e um passo que falha não impede os outros.
 - `status`: `ok`, `fail` ou `skip` (pulado: monitor que não está ligado a este PC, ou sem código de entrada para aquele computador; `message` diz o motivo).
-- `message`: explicação em pt-BR. No Som que deu certo, o nome da saída usada; no Steam, `abrindo`, `fechado` ou `já estava fechado`; nas Telas que deram certo, as telas do modo que não estão ligadas a este PC.
+- `message`: explicação em pt-BR. No Som que deu certo, o nome da saída usada; no Steam e no Hydra, `abrindo`, `fechado` ou `já estava fechado`; nas Telas que deram certo, as telas do modo que não estão ligadas a este PC.
 - `reason`: nas Telas, `locked` ou `video-driver` (como em `/displays`); no Som, `not-found` (a saída não existe mais) ou `unavailable` (existe, mas está desconectada); senão `null`.
 
 ### Como o PC aplica um modo
@@ -171,7 +173,7 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 - Um pedido de modo de cada vez: os que chegam no meio esperam a vez, em ordem, e os passos não se misturam. Aplicar o mesmo modo duas vezes não estraga nada. A fila é só de `POST /modes/{chave}/apply`: as rotas v1 que mexem em telas, entradas e som (`POST /switch`, `POST /monitors/{id}/input` e `POST /mode`) não passam por ela.
 - A resposta vem no fim: alguns segundos; no pior caso, uns 40 s (dois monitores lentos para responder DDC, uns 12 s cada, duas rodadas de `SetDisplayConfig` e até 8 s de espera pelo som), mais a espera na fila. Se o celular desistir no meio (bloqueou, app em segundo plano, ou passaram os 60 s que o app espera), o PC termina o modo inteiro mesmo assim e o grava no histórico. O app então procura o resultado em `GET /history`: a aplicação mais recente do mesmo modo, terminada a partir de 30 s antes do toque. Sem ela, mostra um aviso neutro (não uma falha) e procura de novo uma vez, depois de reler o estado.
 - Se o PC responde com erro (400, 401, 404, 409, 500), o app mostra a falha com a mensagem e relê o PC inteiro (cadastro e estado).
-- Ordem: liga as telas que o modo usa (e as dos monitores que vão trocar de entrada), troca as entradas, desliga as telas que sobram, muda o som e, por último, o Steam. No som, espera até 8 s por uma saída mais preferida que ainda está desconectada, como a HDMI de uma tela que acabou de ligar.
+- Ordem: liga as telas que o modo usa (e as dos monitores que vão trocar de entrada), troca as entradas, desliga as telas que sobram, muda o som e, por último, o Steam e o Hydra. No som, espera até 8 s por uma saída mais preferida que ainda está desconectada, como a HDMI de uma tela que acabou de ligar.
 - Cada monitor recebe o código explícito do cadastro; o PC nunca lê a entrada atual para alternar.
 - O PC nunca aplica um modo sozinho, nem ao iniciar: só um pedido aplica.
 

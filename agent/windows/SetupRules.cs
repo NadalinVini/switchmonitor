@@ -83,11 +83,13 @@ public static partial class SetupRules
                     if (!audio.Any(x => string.Equals(x.Id, r.Id, StringComparison.OrdinalIgnoreCase))) audio.Add(r);
             }
 
-            if (m.Steam != null && m.Steam != SteamAction.Open && m.Steam != SteamAction.Close)
+            if (m.Steam is not (null or BigPictureAction.Open or BigPictureAction.Close))
                 return Fail($"O modo \"{name}\": ação do Steam inválida.");
+            if (m.Hydra is not (null or BigPictureAction.Open or BigPictureAction.Close))
+                return Fail($"O modo \"{name}\": ação do Hydra inválida.");
 
-            if (desk.Count == 0 && screens == null && audio == null && m.Steam == null)
-                return Fail($"O modo \"{name}\" não muda nada: escolha monitores, telas, som ou Steam.");
+            if (desk.Count == 0 && screens == null && audio == null && m.Steam == null && m.Hydra == null)
+                return Fail($"O modo \"{name}\" não muda nada: escolha monitores, telas, som, Steam ou Hydra.");
 
             string? hotkey = null;
             if (!string.IsNullOrWhiteSpace(m.Hotkey))
@@ -105,7 +107,7 @@ public static partial class SetupRules
             var id = m.Id != null && ValidId().IsMatch(m.Id) && !used.Contains(m.Id, StringComparer.OrdinalIgnoreCase)
                 ? m.Id
                 : ModeKeys.NewId(name, used);
-            modes.Add(new Mode(id, name, m.ComputerId, desk, screens, audio, m.Steam, hotkey));
+            modes.Add(new Mode(id, name, m.ComputerId, desk, screens, audio, m.Steam, hotkey, m.Hydra));
         }
 
         // Desligar

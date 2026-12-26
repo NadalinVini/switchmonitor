@@ -12,6 +12,7 @@ public interface IModeHardware
     IReadOnlyList<AudioDeviceDto> ListAudio();
     AudioApplyResult SetDefaultAudio(AudioDeviceDto device);
     (bool Ok, string? Message) Steam(string action);
+    (bool Ok, string? Message) Hydra(string action);
     Task DelayAsync(TimeSpan delay);
 }
 
@@ -24,7 +25,7 @@ public static class ModeOrigins
         Known.FirstOrDefault(k => string.Equals(k, origin, StringComparison.OrdinalIgnoreCase)) ?? "other";
 }
 
-/// Aplica um modo inteiro: telas, entradas, som e Steam. Um pedido de cada vez; um modo começado
+/// Aplica um modo inteiro: telas, entradas, som, Steam e Hydra. Um pedido de cada vez; um modo começado
 /// vai até o fim (não há CancellationToken), mesmo que quem pediu tenha ido embora.
 public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHardware hw, string selfId, ILogger<ModeRunner> log)
 {
@@ -139,14 +140,17 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         else if (listError is not null) log.LogWarning("Lista de telas indisponível: {Error}", listError);
 
         if (mode.Audio is { Count: > 0 } prefs) steps.Add(await RunStepAsync(StepKind.Audio, "Som", () => ApplyAudioAsync(mode, prefs, screensTurnedOn)));
-        if (mode.Steam is { } steam) steps.Add(await RunStepAsync(StepKind.Steam, "Steam Big Picture", () =>
-        {
-            var (ok, message) = hw.Steam(steam);
-            return Task.FromResult(new StepResult(StepKind.Steam, "Steam Big Picture", ok ? StepStatus.Ok : StepStatus.Fail, message));
-        }));
+        if (mode.Steam is { } steam) steps.Add(await BigPictureAsync(StepKind.Steam, "Steam Big Picture", () => hw.Steam(steam)));
+        if (mode.Hydra is { } hydra) steps.Add(await BigPictureAsync(StepKind.Hydra, "Hydra Big Picture", () => hw.Hydra(hydra)));
 
         return Result(mode, origin, steps, locked: false);
     }
+
+    Task<StepResult> BigPictureAsync(string kind, string label, Func<(bool Ok, string? Message)> run) => RunStepAsync(kind, label, () =>
+    {
+        var (ok, message) = run();
+        return Task.FromResult(new StepResult(kind, label, ok ? StepStatus.Ok : StepStatus.Fail, message));
+    });
 
     async Task<DisplayApplyResult> ApplyDisplaysAsync(List<string> ids, string? primary)
     {

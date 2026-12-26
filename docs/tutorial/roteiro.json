@@ -93,7 +93,7 @@
     },
     "modos-grade": {
       "view": "telas", "kind": "Área", "title": "Modos", "click": false,
-      "body": "Cada botão prepara várias coisas de uma vez: monitores, telas ligadas, som e Steam. Um toque aplica, sem pedir confirmação."
+      "body": "Cada botão prepara várias coisas de uma vez: monitores, telas ligadas, som, Steam e Hydra. Um toque aplica, sem pedir confirmação."
     },
     "modo-ativo": {
       "view": "telas", "kind": "Modo", "title": "Modo ativo",
@@ -187,7 +187,7 @@
     "modo-novo": {
       "view": "modos", "kind": "Botão", "title": "Criar um modo",
       "body": "Começa um modo vazio. Ele só é criado quando você escolhe a primeira coisa que ele deve mudar.",
-      "steps": ["Toque em <b>Novo modo</b> e dê um nome.", "Escolha os monitores, as telas, o som ou o Steam.", "Volte: já está salvo e aparece na aba Telas."],
+      "steps": ["Toque em <b>Novo modo</b> e dê um nome.", "Escolha os monitores, as telas, o som, o Steam ou o Hydra.", "Volte: já está salvo e aparece na aba Telas."],
       "notes": [["tip", "O que ficar em “Não mexer” continua como estava quando você aplicar o modo."]]
     },
     "modos-posicoes": {
@@ -221,6 +221,10 @@
     "ed-steam": {
       "view": "modo", "kind": "Seletor", "title": "Steam Big Picture",
       "body": "Abre ou fecha a tela cheia do Steam, feita para jogar com controle."
+    },
+    "ed-hydra": {
+      "view": "modo", "kind": "Seletor", "title": "Hydra Big Picture",
+      "body": "O mesmo para o Hydra Launcher: abre ou fecha a tela cheia dele, sem fechar o Hydra."
     },
     "ed-tecla": {
       "view": "modo", "kind": "Seletor", "title": "Tecla de atalho",

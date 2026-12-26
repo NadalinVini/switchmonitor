@@ -26,7 +26,7 @@ export const PASSOS: Passo[] = [
   {
     id: 'modos',
     titulo: 'Prepare tudo com um modo',
-    texto: 'Monitores, telas, som e Steam mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde.',
+    texto: 'Monitores, telas, som, Steam e Hydra mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde.',
   },
   {
     id: 'desligar',
@@ -66,7 +66,7 @@ export const APRESENTACAO = {
   },
   modos: {
     titulo: 'Um modo prepara tudo',
-    texto: 'Monitores, telas ligadas, som e Steam mudam juntos. Um exemplo:',
+    texto: 'Monitores, telas ligadas, som, Steam e Hydra mudam juntos. Um exemplo:',
   },
   parear: {
     titulo: 'Agora, conecte o PC',

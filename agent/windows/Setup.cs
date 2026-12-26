@@ -4,11 +4,11 @@ public sealed record NamedRef(string Id, string Name);
 
 public sealed record ScreensSpec(List<NamedRef> On, string? Primary);
 
-/// Desk: monitorId -> computerId (monitor ausente = não mexer). Screens, Audio e Steam null = não mexer.
-/// Audio: saídas em ordem de preferência. Steam: SteamAction.Open, SteamAction.Close ou null.
+/// Desk: monitorId -> computerId (monitor ausente = não mexer). Screens, Audio, Steam e Hydra null = não mexer.
+/// Audio: saídas em ordem de preferência. Steam e Hydra (o Big Picture de cada um): BigPictureAction.Open, BigPictureAction.Close ou null.
 /// Hotkey: tecla de atalho global no formato canônico (Hotkeys.Format) ou null = sem tecla.
 public sealed record Mode(string Id, string Name, string ComputerId, Dictionary<string, string> Desk,
-    ScreensSpec? Screens, List<NamedRef>? Audio, string? Steam, string? Hotkey = null);
+    ScreensSpec? Screens, List<NamedRef>? Audio, string? Steam, string? Hotkey = null, string? Hydra = null);
 
 public sealed record SetupComputer(string Id, string Name, string Kind);
 
@@ -24,4 +24,4 @@ public sealed record Setup(int Version, int Revision, List<SetupComputer> Comput
 
 public static class ComputerKind { public const string Windows = "windows", Mac = "mac"; }
 
-public static class SteamAction { public const string Open = "open", Close = "close"; }
+public static class BigPictureAction { public const string Open = "open", Close = "close"; }

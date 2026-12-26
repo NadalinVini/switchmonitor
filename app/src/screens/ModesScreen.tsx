@@ -26,9 +26,14 @@ import {
   type SaveState,
 } from '../ui';
 
-const STEAM_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
+const BIG_PICTURE_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
 /** Chave do bloco "Não mexer". */
 const KEEP = 'keep';
+const BIG_PICTURE_TILES = [
+  { key: KEEP, label: 'Não mexer', icon: 'remove-outline' as const },
+  { key: 'open', label: BIG_PICTURE_LABEL.open, icon: 'game-controller-outline' as const },
+  { key: 'close', label: BIG_PICTURE_LABEL.close, icon: 'close-outline' as const },
+];
 
 /** "Novo modo", "Novo modo 2"… o primeiro nome livre. */
 function newModeName(modes: Mode[]): string {
@@ -228,6 +233,8 @@ function ModeEditor({
     liveDisplays.map((d) => d.id),
   );
   const problem = modeProblem(mode);
+  // Um agente anterior à 0.9.0 devolve os modos sem o campo `hydra` e o descarta ao salvar.
+  const hydraSupported = setup.modes.every((m) => m.hydra !== undefined);
 
   const confirmRemove = async () => {
     if (!stored) return;
@@ -387,20 +394,37 @@ function ModeEditor({
           icon="logo-steam"
           iconColor={t.colors.gray}
           title="Steam Big Picture"
-          value={mode.steam ? STEAM_LABEL[mode.steam] : 'Não mexer'}
+          value={mode.steam ? BIG_PICTURE_LABEL[mode.steam] : 'Não mexer'}
           open={open === 'steam'}
           onToggle={() => toggle('steam')}
         >
           <PickerBody>
             <ChoiceTiles
-              tiles={[
-                { key: KEEP, label: 'Não mexer', icon: 'remove-outline' },
-                { key: 'open', label: 'Abrir', icon: 'game-controller-outline' },
-                { key: 'close', label: 'Fechar', icon: 'close-outline' },
-              ]}
+              tiles={BIG_PICTURE_TILES}
               selected={[mode.steam ?? KEEP]}
               onPress={(key) => commit((m) => ({ ...m, steam: key === KEEP ? null : (key as Mode['steam']) }))}
             />
+          </PickerBody>
+        </Disclosure>
+
+        <Disclosure
+          icon="game-controller"
+          iconColor={t.colors.gray}
+          title="Hydra Big Picture"
+          value={mode.hydra ? BIG_PICTURE_LABEL[mode.hydra] : 'Não mexer'}
+          open={open === 'hydra'}
+          onToggle={() => toggle('hydra')}
+        >
+          <PickerBody>
+            {hydraSupported ? (
+              <ChoiceTiles
+                tiles={BIG_PICTURE_TILES}
+                selected={[mode.hydra ?? KEEP]}
+                onPress={(key) => commit((m) => ({ ...m, hydra: key === KEEP ? null : (key as Mode['hydra']) }))}
+              />
+            ) : (
+              <Note style={{ marginTop: 0 }}>Atualize o SwitchMonitor do PC para usar o Hydra nos modos.</Note>
+            )}
           </PickerBody>
         </Disclosure>
       </Group>
@@ -545,7 +569,7 @@ function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showNa
           ))}
         </Group>
       )}
-      <Group footer="Um modo deixa tudo pronto num toque: monitores, telas, som e Steam.">
+      <Group footer="Um modo deixa tudo pronto num toque: monitores, telas, som, Steam e Hydra.">
         <Row icon="add" title="Novo modo" onPress={onNew} accessory="none" />
       </Group>
       {positions.length > 0 && (

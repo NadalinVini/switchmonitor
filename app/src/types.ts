@@ -138,7 +138,8 @@ export type LiveView = Record<string, LiveSighting[]>;
 
 // ---- API v2 (agente 0.5.0 em diante): cadastro guardado no PC ----
 
-export type SteamAction = 'open' | 'close';
+/** O que o modo faz com o Big Picture (Steam ou Hydra). */
+export type BigPictureAction = 'open' | 'close';
 
 export interface NamedRef {
   id: string;
@@ -167,7 +168,9 @@ export interface Mode {
   desk: Record<string, string>;
   screens: { on: NamedRef[]; primary: string | null } | null;
   audio: NamedRef[] | null;
-  steam: SteamAction | null;
+  steam: BigPictureAction | null;
+  /** Big Picture do Hydra (agente 0.9.0 em diante). Ausente num agente antigo, que ignora o campo. */
+  hydra?: BigPictureAction | null;
   /** Tecla de atalho global no PC, no formato canônico ("Ctrl+Alt+Shift+1", "F13"); null = sem tecla. */
   hotkey: string | null;
 }
@@ -195,7 +198,7 @@ export interface SetupResponse {
 }
 
 export interface StepResult {
-  kind: 'screens' | 'input' | 'audio' | 'steam';
+  kind: 'screens' | 'input' | 'audio' | 'steam' | 'hydra';
   label: string;
   status: 'ok' | 'fail' | 'skip';
   message: string | null;

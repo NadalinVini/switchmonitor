@@ -11,7 +11,9 @@ interface Fact {
   text: string;
 }
 
-/** O que o modo muda, um item por assunto: para onde vão os monitores, telas ligadas, som, Steam e tecla. */
+const BIG_PICTURE_VERB = { open: 'Abre', close: 'Fecha' } as const;
+
+/** O que o modo muda, um item por assunto: para onde vão os monitores, telas ligadas, som, Steam, Hydra e tecla. */
 function modeFacts(mode: Mode, setup: Setup): Fact[] {
   const facts: Fact[] = [];
   const computer = (id: string) => setup.computers.find((c) => c.id === id);
@@ -27,7 +29,8 @@ function modeFacts(mode: Mode, setup: Setup): Fact[] {
     facts.push({ icon: names.length === 1 ? screenIcon(names[0]) : 'desktop-outline', text: `Liga ${names.map(shortModel).join(' e ')}` });
   }
   if (mode.audio && mode.audio.length > 0) facts.push({ icon: audioIcon(mode.audio[0].name), text: audioShort(mode.audio[0].name) });
-  if (mode.steam) facts.push({ icon: 'logo-steam', text: mode.steam === 'open' ? 'Abre o Big Picture' : 'Fecha o Big Picture' });
+  if (mode.steam) facts.push({ icon: 'logo-steam', text: `${BIG_PICTURE_VERB[mode.steam]} o Steam Big Picture` });
+  if (mode.hydra) facts.push({ icon: 'game-controller-outline', text: `${BIG_PICTURE_VERB[mode.hydra]} o Hydra Big Picture` });
   if (mode.hotkey) facts.push({ icon: 'keypad-outline', text: mode.hotkey });
   return facts;
 }
@@ -35,7 +38,7 @@ function modeFacts(mode: Mode, setup: Setup): Fact[] {
 /** Ícone do modo, pelo que ele faz: TV, jogo, monitores, som ou, sem nada disso, camadas. */
 export function modeIcon(mode: Mode): IconName {
   if (mode.screens?.on.some((s) => screenIcon(s.name) === 'tv-outline')) return 'tv';
-  if (mode.steam === 'open') return 'game-controller';
+  if (mode.steam === 'open' || mode.hydra === 'open') return 'game-controller';
   if (mode.screens || Object.keys(mode.desk).length > 0) return 'desktop';
   if (mode.audio) return 'volume-high';
   return 'layers';

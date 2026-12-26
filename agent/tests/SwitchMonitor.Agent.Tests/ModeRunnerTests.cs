@@ -35,6 +35,8 @@ sealed class FakeHardware : IModeHardware
     }
     public AudioApplyResult SetDefaultAudio(AudioDeviceDto device) { Calls.Add($"audio:{device.Id}"); return new(true, null, device.Id, device.Name); }
     public (bool Ok, string? Message) Steam(string action) { Calls.Add($"steam:{action}"); return (true, null); }
+    public (bool Ok, string? Message) HydraResult = (true, null);
+    public (bool Ok, string? Message) Hydra(string action) { Calls.Add($"hydra:{action}"); return HydraResult; }
     public Task DelayAsync(TimeSpan delay) { Calls.Add("delay"); return Task.CompletedTask; }
 }
 
@@ -67,6 +69,18 @@ public class ModeRunnerTests : IDisposable
         Assert.Equal("Monitor2 → Mac", r.Steps[2].Label);
         Assert.Equal("não está ligado a este PC", r.Steps[2].Message);
         Assert.Equal("jogar-na-tv", Assert.Single(history.List()).ModeId);
+    }
+
+    [Fact]
+    public async Task Hydra_RunsLastAndReportsFailure()
+    {
+        var hw = new FakeHardware { HydraResult = (false, "Não encontrei o Hydra.") };
+        var (runner, _, _) = NewRunner(hw);
+        var mode = Fixtures.Trabalho with { Desk = new(), Steam = BigPictureAction.Close, Hydra = BigPictureAction.Open };
+        var r = await runner.ApplyAsync(mode, "app");
+        Assert.Equal(new[] { "steam:close", "hydra:open" }, hw.Calls);
+        Assert.False(r.Ok);
+        Assert.Equal(new StepResult(StepKind.Hydra, "Hydra Big Picture", StepStatus.Fail, "Não encontrei o Hydra."), r.Steps[^1]);
     }
 
     [Fact]

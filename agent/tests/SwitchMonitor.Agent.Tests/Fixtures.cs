@@ -10,7 +10,7 @@ public static class Fixtures
         [new("headset", "Headset"), new("mon1-audio", "ACME Monitor1 (NVIDIA High Definition Audio)")], null);
 
     public static readonly Mode JogarNaTv = new("jogar-na-tv", "Jogar na TV", Pc, new() { [Mon1] = Mac, [Mon2] = Mac },
-        new([new(Tv, "ACME TV")], Tv), [new("tv-audio", "ACME TV (NVIDIA High Definition Audio)")], SteamAction.Open);
+        new([new(Tv, "ACME TV")], Tv), [new("tv-audio", "ACME TV (NVIDIA High Definition Audio)")], BigPictureAction.Open);
 
     public static readonly Mode MesaTv = new("mesa-tv", "Mesa + TV", Pc, new() { [Mon1] = Pc, [Mon2] = Pc },
         new([new(Mon1, "Monitor1"), new(Mon2, "Monitor2"), new(Tv, "ACME TV")], Mon1), Mesa.Audio, null);

@@ -11,7 +11,7 @@ export function audioShort(name: string): string {
 }
 
 export function emptyMode(computerId: string): Mode {
-  return { id: '', name: '', computerId, desk: {}, screens: null, audio: null, steam: null, hotkey: null };
+  return { id: '', name: '', computerId, desk: {}, screens: null, audio: null, steam: null, hydra: null, hotkey: null };
 }
 
 /** Resumo de uma linha do que o modo muda. */
@@ -37,6 +37,9 @@ export function modeSummary(mode: Mode, setup: Setup): string {
 
   if (mode.steam === 'open') parts.push('Steam: abrir');
   else if (mode.steam === 'close') parts.push('Steam: fechar');
+
+  if (mode.hydra === 'open') parts.push('Hydra: abrir');
+  else if (mode.hydra === 'close') parts.push('Hydra: fechar');
 
   return parts.length > 0 ? parts.join(' · ') : 'não muda nada';
 }
@@ -74,9 +77,15 @@ export function originLabel(origin: string): string {
   }
 }
 
-/** O modo não muda nada (mesma regra do agente): sem monitores, telas, som nem Steam. */
+/** O modo não muda nada (mesma regra do agente): sem monitores, telas, som, Steam nem Hydra. */
 export function modeChangesNothing(mode: Mode): boolean {
-  return Object.keys(mode.desk).length === 0 && mode.screens === null && (mode.audio === null || mode.audio.length === 0) && mode.steam === null;
+  return (
+    Object.keys(mode.desk).length === 0 &&
+    mode.screens === null &&
+    (mode.audio === null || mode.audio.length === 0) &&
+    mode.steam === null &&
+    !mode.hydra
+  );
 }
 
 /** Primeiro motivo pelo qual o modo não pode ser salvo, ou null. */
@@ -124,11 +133,11 @@ export function modeWarnings(mode: Mode, setup: Setup, selfId: string, connected
 }
 
 /**
- * O modo é só uma posição da mesa: sem telas, som nem Steam, e manda todos os monitores que cita para o mesmo
+ * O modo é só uma posição da mesa: sem telas, som, Steam nem Hydra, e manda todos os monitores que cita para o mesmo
  * computador, citando todos os que têm entrada para ele. Esses modos saem da grade de Telas (a Mesa faz o mesmo).
  */
 export function isDeskPosition(mode: Mode, setup: Setup): boolean {
-  if (mode.screens !== null || (mode.audio !== null && mode.audio.length > 0) || mode.steam !== null) return false;
+  if (mode.screens !== null || (mode.audio !== null && mode.audio.length > 0) || mode.steam !== null || mode.hydra) return false;
   const targets = Object.values(mode.desk);
   if (targets.length === 0 || targets.some((to) => to !== targets[0])) return false;
   const to = targets[0];
