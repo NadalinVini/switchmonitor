@@ -1,6 +1,6 @@
 # Instalar a ponte do SwitchMonitor neste Mac (instruções para o Claude)
 
-Você está num **Mac mini** (Apple Silicon). O usuário quer instalar aqui a **ponte do SwitchMonitor**, um serviço pequeno que manda o pacote de Wake-on-LAN para ligar o PC Windows da mesma rede. O app do iPhone pede à ponte, pela rede local, e a ponte acorda o PC.
+Você está num **Mac com Apple Silicon**. O usuário quer instalar aqui a **ponte do SwitchMonitor**, um serviço pequeno que manda o pacote de Wake-on-LAN para ligar o PC Windows da mesma rede. O app do iPhone pede à ponte, pela rede local, e a ponte acorda o PC.
 
 ## O que o usuário traz
 

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * Ponte no Mac (agent/mac-bridge): o Expo Go não manda UDP, então o app pede ao Mac mini, sempre ligado,
+ * Ponte no Mac (agent/mac-bridge): o Expo Go não manda UDP, então o app pede ao Mac, sempre ligado,
  * que mande o Wake-on-LAN. Endereço e token ficam só neste celular, no AsyncStorage (o app não usa
  * expo-secure-store). O último MAC do PC visto no /health também fica guardado: com o PC desligado não há /health.
  */

@@ -46,8 +46,8 @@ O app no Expo Go não manda Wake-on-LAN. Por isso, quando o PC não responde, a 
 
 Para quando o PC está desligado e você quer ligar e já aplicar o modo.
 
-1. Ação de **Wake-on-LAN** de um app que funcione nos Atalhos, mandando o pacote para o MAC do PC. O app que funciona será escolhido no teste 8 da spec e anotado em [descobertas.md](descobertas.md).
-2. Ação **Esperar**, com o tempo que o PC leva para ligar e o agente responder (medido no teste 8; ainda a definir).
+1. Ação de **Wake-on-LAN** de um app que funcione nos Atalhos, mandando o pacote para o MAC do PC.
+2. Ação **Esperar**, com o tempo que o PC leva para ligar e o agente responder (meça uma vez no seu PC e some uma folga).
 3. Depois, as ações da receita 1 (Obter Conteúdo do URL com POST no modo).
 
 Se o PC já estiver ligado, a espera só atrasa: o modo é aplicado do mesmo jeito.

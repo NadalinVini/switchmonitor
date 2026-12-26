@@ -25,10 +25,10 @@ public class PowerServiceTests : IDisposable
     [Fact]
     public async Task SwitchesOnlyActiveMonitors_AndShutsDown()
     {
-        var hw = new FakeHardware();   // AW ligado; Monitor2 não aparece; TV desligada
+        var hw = new FakeHardware();   // MON1 ligado; Monitor2 não aparece; TV desligada
         var (power, _, history, shutdown) = New(hw);
         var r = await power.ShutdownAsync("app");
-        Assert.Equal(new[] { "input:AW=17" }, hw.Calls);
+        Assert.Equal(new[] { "input:MON1=17" }, hw.Calls);
         Assert.True(r.Ok);
         Assert.Equal(new[] { "app" }, shutdown.Origins);
         var h = Assert.Single(history.List());
@@ -86,12 +86,12 @@ public class PowerServiceTests : IDisposable
         var (power, runner, _, shutdown) = New(hw);
         var mode = runner.ApplyAsync(Fixtures.JogarNaTv, "app");
         var off = power.ShutdownAsync("app");
-        Assert.Equal(new[] { "displays:AW,TV|TV" }, hw.Calls);
+        Assert.Equal(new[] { "displays:MON1,TV|TV" }, hw.Calls);
         Assert.Empty(shutdown.Origins);
         hold.SetResult();
         await Task.WhenAll(mode, off);
         Assert.Single(shutdown.Origins);
-        Assert.Equal("input:AW=17", hw.Calls[^1]);
+        Assert.Equal("input:MON1=17", hw.Calls[^1]);
     }
 
     [Fact]

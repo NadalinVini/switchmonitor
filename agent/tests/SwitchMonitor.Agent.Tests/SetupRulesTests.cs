@@ -10,7 +10,7 @@ public class SetupRulesTests
         return s with { Modes = [.. s.Modes, .. extra] };
     }
 
-    static Mode NewMode(string name) => new("", name, Self, new() { [Fixtures.Aw] = Self }, null, null, null);
+    static Mode NewMode(string name) => new("", name, Self, new() { [Fixtures.Mon1] = Self }, null, null, null);
 
     [Fact]
     public void Validate_AcceptsTheUserSetup()
@@ -67,12 +67,12 @@ public class SetupRulesTests
     {
         var mode = NewMode("X") with
         {
-            Desk = new() { [Fixtures.Aw] = Self, ["sumiu"] = Self, [Fixtures.P24] = "ninguem" },
-            Screens = new([new(Fixtures.Aw, "Monitor1")], Fixtures.Tv),
+            Desk = new() { [Fixtures.Mon1] = Self, ["sumiu"] = Self, [Fixtures.Mon2] = "ninguem" },
+            Screens = new([new(Fixtures.Mon1, "Monitor1")], Fixtures.Tv),
             Audio = [new("headset", "Headset"), new("Headset", "Headset (de novo)")],
         };
         var saved = SetupRules.Validate(WithModes(mode), Self).Setup!.Modes.Single(m => m.Name == "X");
-        Assert.Equal(new Dictionary<string, string> { [Fixtures.Aw] = Self }, saved.Desk);
+        Assert.Equal(new Dictionary<string, string> { [Fixtures.Mon1] = Self }, saved.Desk);
         Assert.Null(saved.Screens!.Primary);
         Assert.Single(saved.Audio!);
     }
@@ -109,8 +109,8 @@ public class SetupRulesTests
     {
         var setup = Fixtures.UserSetup();
         var tv = new MonitorDto(Fixtures.Tv, "ACM", "ACME TV", null, "HDMI", @"\\.\DISPLAY2", false, null, []);
-        var aw = new MonitorDto(Fixtures.Aw, "ACM", "Monitor1", "x", "DisplayPort", @"\\.\DISPLAY1", true, 17, [15, 17, 18]);
-        Assert.Same(setup, SetupRules.WithDiscoveredMonitors(setup, [tv, aw], Self));
+        var mon1 = new MonitorDto(Fixtures.Mon1, "ACM", "Monitor1", "x", "DisplayPort", @"\\.\DISPLAY1", true, 17, [15, 17, 18]);
+        Assert.Same(setup, SetupRules.WithDiscoveredMonitors(setup, [tv, mon1], Self));
     }
 }
 
@@ -119,7 +119,7 @@ public class SetupRulesHotkeyTests
     const string Self = Fixtures.Pc;
 
     static Mode NewMode(string name, string? hotkey) =>
-        new("", name, Self, new() { [Fixtures.Aw] = Self }, null, null, null, hotkey);
+        new("", name, Self, new() { [Fixtures.Mon1] = Self }, null, null, null, hotkey);
 
     static SetupCheck Check(params Mode[] extra)
     {

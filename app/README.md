@@ -21,7 +21,6 @@ Quem abre o app pela primeira vez vê uma **apresentação** de três páginas (
 - Para mudar textos ou a ordem: `src/tutorial/textos.ts`. Para o tour apontar outro elemento, ponha `<Alvo id="...">` em volta dele e um passo em `PASSOS`; passo sem o alvo na tela é pulado.
 - O destaque é da biblioteca `@wrack/react-native-tour-guide` (só JS, com `react-native-svg`). Ele fica num Modal: durante o tour, nenhum toque chega ao app. A rolagem é nossa (`rolagem.ts`): não passe `scrollRef` nem `scrollToTarget` à biblioteca, porque ela chama `measureLayout` com um número, que o React Native novo recusa sem responder.
 - O que já foi visto fica no celular (AsyncStorage, `switchmonitor/tutorial/v1`). Para testar a primeira abertura na web: `localStorage.clear()` e recarregue (isso também apaga o pareamento daquele navegador).
-- Desenho: [docs/superpowers/specs/2026-12-22-tutorial-no-app-design.md](../docs/superpowers/specs/2026-12-22-tutorial-no-app-design.md).
 
 ## Abas (v0.11.0)
 
@@ -29,7 +28,7 @@ Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilha
 
 | Aba | O que tem |
 |---|---|
-| Telas | começa pela **Mesa** (v0.9.0): um controle segmentado com um botão por computador ("PC" | "Mac mini") vira todos os monitores da mesa para ele, com códigos explícitos por monitor; a linha embaixo diz o que cada monitor mostra e, ao tocar, abre um controle por monitor. Desde a v0.9.1 (agente 0.8.0), quando o PC não lê um monitor pelo DDC (ele desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou, com "(última troca)" na linha do monitor; durante a troca, o botão tocado já aparece marcado, e cada computador sem agente próprio (o Mac) mostra "Na mesa", "Parte da mesa" ou "Fora da mesa". Modos que só posicionam a mesa saem da grade (seguem valendo em teclas, comando, Atalhos e caixa; em Ajustes → Modos aparecem como "Posição da Mesa"). Depois, estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
+| Telas | começa pela **Mesa** (v0.9.0): um controle segmentado com um botão por computador ("PC" | "Mac") vira todos os monitores da mesa para ele, com códigos explícitos por monitor; a linha embaixo diz o que cada monitor mostra e, ao tocar, abre um controle por monitor. Desde a v0.9.1 (agente 0.8.0), quando o PC não lê um monitor pelo DDC (ele desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou, com "(última troca)" na linha do monitor; durante a troca, o botão tocado já aparece marcado, e cada computador sem agente próprio (o Mac) mostra "Na mesa", "Parte da mesa" ou "Fora da mesa". Modos que só posicionam a mesa saem da grade (seguem valendo em teclas, comando, Atalhos e caixa; em Ajustes → Modos aparecem como "Posição da Mesa"). Depois, estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
 | Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores** (pareamento por QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
 
 **Redesenho da v0.11.0** (componentes em `src/pickers.tsx`): escolhas em **blocos com ícone** (`ChoiceTiles`: logotipo do Windows ou da Apple, monitor, TV) no lugar de listas de texto; o **som do modo** é uma lista só, em que tocar numera as saídas na ordem de preferência (1, 2, 3…) e tocar de novo tira, sem setas; a **tecla de atalho** é uma grade de teclas (`KeyPicker`); **Monitores** tem um cartão por monitor e uma linha por computador com a entrada dele; em **Computadores**, cada computador aparece uma vez e abre a própria tela (nome, entradas, reiniciar, esquecer ou remover), e adicionar um pede o nome antes. Só as abas têm título grande.
@@ -96,7 +95,7 @@ Se a resposta não chega (60 s sem resposta, iPhone bloqueado ou app em segundo 
 
 ## Build standalone (sem Expo Go)
 
-Exige o Mac mini com Xcode (`npx expo run:ios --device`) ou EAS Build com conta Apple Developer. Com Apple ID gratuito, o app instalado expira em 7 dias. Descartado em 2026-12-22 por causa da conta paga (US$ 99/ano): o app passa a ser servido pelo Mac.
+Exige um Mac com Xcode (`npx expo run:ios --device`) ou EAS Build com conta Apple Developer. Com Apple ID gratuito, o app instalado expira em 7 dias. Para evitar a conta paga, o app passa a ser servido pelo Mac.
 
 ## v0.7.1
 

@@ -7,8 +7,8 @@ import type { Computer } from '../types';
 import { Cell, DestructiveButton, Note, Row } from '../ui';
 
 /**
- * "Reiniciar o PC" com confirmação. Para quando o vídeo do PC trava: em 2026-12-15 o driver da NVIDIA travou,
- * as telas apagaram, o agente continuou no ar e o PC só voltou no botão de energia.
+ * "Reiniciar o PC" com confirmação. Para quando o vídeo do PC trava: o driver de vídeo para,
+ * as telas apagam e o agente continua no ar, então dá para reiniciar sem o botão de energia.
  */
 export function RestartPc({ computer, compact, row }: { computer: Computer; compact?: boolean; /** Linha de lista, para dentro de um `Group`. */ row?: boolean }) {
   const { restartComputer } = useStore();

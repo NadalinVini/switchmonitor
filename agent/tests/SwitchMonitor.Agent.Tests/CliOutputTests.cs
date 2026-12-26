@@ -66,8 +66,8 @@ public class CliOutputTests
     {
         var text = CliOutput.Status(J("""
             {"locked":false,"activeModes":["mesa"],
-             "displays":[{"id":"AW","name":"Monitor1","active":true,"primary":true},{"id":"TV","name":"ACME TV","active":false,"primary":false},
-                         {"id":"P24","name":"Monitor2","active":true,"primary":false}],
+             "displays":[{"id":"MON1","name":"Monitor1","active":true,"primary":true},{"id":"TV","name":"ACME TV","active":false,"primary":false},
+                         {"id":"MON2","name":"Monitor2","active":true,"primary":false}],
              "displaysError":null}
             """));
         Assert.Equal("Modos ativos: mesa\nTelas ligadas: Monitor1 (principal), Monitor2", text);

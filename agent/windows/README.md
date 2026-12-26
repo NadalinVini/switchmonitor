@@ -75,7 +75,7 @@ Só uma instância roda por vez (mutex `Local\SwitchMonitor.Agent`). Ao fechar o
 
 O launcher procura a pasta `app/` subindo a partir do executável (ou usa `appDir` da config) e roda `npx expo start --port 8081`. Se a porta 8081 já estiver em uso, ele reaproveita o servidor existente. Precisa de Node.js instalado e `npm install` feito em `app/`. Para desligar: `"startExpo": false` no `agent.json`.
 
-O QR code leva `exp://<hostname>.local:8081` (mDNS) em vez do IP, para o Expo Go reabrir o app mesmo depois de o roteador trocar o IP do PC (confirmado no iPhone, docs/descobertas.md). Numa rede em que `.local` não funcione, `"expoUseHostname": false` no `agent.json` volta ao IP.
+O QR code leva `exp://<hostname>.local:8081` (mDNS) em vez do IP, para o Expo Go reabrir o app mesmo depois de o roteador trocar o IP do PC. Numa rede em que `.local` não funcione, `"expoUseHostname": false` no `agent.json` volta ao IP.
 
 Com `"expoHost": "<nome-do-mac>.local"` no `agent.json`, o app vem do Mac e abre com o PC desligado: o QR aponta para lá e o launcher não sobe o Expo aqui. Ver [agent/mac-expo](../mac-expo/README.md).
 

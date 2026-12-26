@@ -13,9 +13,9 @@
 | Decisão | Por quê |
 |---|---|
 | O celular não fala DDC; ele pede a um **agente** em cada computador | DDC/CI só existe no cabo de vídeo entre computador e monitor. |
-| O **PC guarda o cadastro** (`setup.json`: computadores, códigos de entrada de cada monitor e modos) e aplica **códigos explícitos** | Ler a entrada atual não é confiável em todos os monitores. E as teclas de atalho, o comando e a caixa da sala (fases 2 a 4) precisam dos modos sem o celular ([spec de 2026-12-20](superpowers/specs/2026-12-20-modos-gatilhos-e-ligar-pc-design.md)). |
-| **Agente do PC é o executor principal** | Testado: ele troca o Monitor1 nos dois sentidos, mesmo com a DP fora da tela. |
-| Quem aplica o modo é o **agente do PC**: o app só pede o modo (`POST /modes/{chave}/apply`), e o PC manda a cada monitor o código explícito do cadastro | O mesmo caminho serve às teclas, ao comando e à caixa da sala (fases 2 a 4). Sem o agente do Mac (fora do escopo por ora), só o PC troca entradas, e os modos do Mac ("Trabalho") precisam do PC ligado. |
+| O **PC guarda o cadastro** (`setup.json`: computadores, códigos de entrada de cada monitor e modos) e aplica **códigos explícitos** | Ler a entrada atual não é confiável em todos os monitores. E as teclas de atalho, o comando e a caixa da sala precisam dos modos sem o celular. |
+| **Agente do PC é o executor principal** | Pela DisplayPort ele consegue trocar a entrada nos dois sentidos, mesmo quando o monitor mostra outra entrada (depende do modelo: [compatibilidade.md](compatibilidade.md)). |
+| Quem aplica o modo é o **agente do PC**: o app só pede o modo (`POST /modes/{chave}/apply`), e o PC manda a cada monitor o código explícito do cadastro | O mesmo caminho serve às teclas, ao comando e à caixa da sala. Sem o agente do Mac (fora do escopo por ora), só o PC troca entradas, e os modos do Mac ("Trabalho") precisam do PC ligado. |
 | Agente do PC roda **na sessão do usuário** (inicia no logon), não como serviço do Windows | A API Dxva2 precisa dos monitores da área de trabalho; um serviço na sessão 0 não os enxerga. |
 | Identidade do monitor = **número de série do EDID** (fallback: fabricante + produto + UID da porta, ex.: `ACM-0001-UID4352`) | Estável entre reinícios e igual nas duas máquinas, para o app casar o mesmo monitor visto pelo PC e pelo Mac. O UID não muda quando a tela é desligada no Windows (o `\\.\DISPLAYn` muda). |
 | **Modos** (monitores da mesa, telas do PC, som e Steam) ficam no cadastro do PC, que os aplica num pedido só com `POST /modes/{id}/apply` (até a v0.4, ficavam no app e usavam `POST /mode`) | Telas e som não são DDC: são a configuração de vídeo do Windows (`SetDisplayConfig`, o mesmo que Win+P) e o áudio padrão (`IPolicyConfig`). Serve para a TV, que não tem DDC. |
@@ -23,11 +23,11 @@
 | Para religar telas, o agente tenta primeiro `SDC_TOPOLOGY_SUPPLIED` | O Windows lembra resolução, posição e tela principal de cada conjunto de telas que já viu e reaplica. Conjunto inédito: monta a configuração na mão e o Windows escolhe o modo das telas que ligaram. |
 | Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
 | **Pareamento por QR code**: o launcher mostra endereço + token num QR; o app lê e se configura | Ninguém digita IP nem token. O token pode ser longo (24 caracteres) porque só a câmera o lê. |
-| O **link do Expo Go usa `<hostname>.local`**, não o IP | O Expo Go reabre o app mesmo depois de o IP mudar; o iPhone resolveu `.local` (Safari e Expo Go, 2026-12-15). |
-| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Em 2026-12-15 o roteador trocou o IP do PC (.27 → .4) e tudo parou até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS e leva ~12 s no pior caso. |
+| O **link do Expo Go usa `<hostname>.local`**, não o IP | O Expo Go reabre o app mesmo depois de o IP mudar; o iPhone resolveu `.local` (Safari e Expo Go). |
+| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Sem isso, uma troca de IP pelo roteador pararia tudo até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS e leva ~12 s no pior caso. |
 | O PC roda um **launcher de bandeja** (agente + QR + servidor do Expo) que inicia com o Windows | Instalação sem configuração: abrir uma vez e escanear. |
 | Na primeira conexão com um PC sem cadastro (migração), o **PC acrescenta sozinho o "Mac"** como destino sem launcher, se o celular não tinha outro computador | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
-| App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac mini pode compilar um build standalone depois. |
+| App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac pode compilar um build standalone depois. |
 
 ## Pareamento (QR code)
 
@@ -42,7 +42,7 @@ A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com o
 
 `host` é o nome do PC na rede (`Dns.GetHostName()`, o mesmo que o Windows anuncia por mDNS como `<hostname>.local`). QR codes antigos sem `host` continuam valendo: o app pega o nome em `GET /health`.
 
-O link do Expo Go usa `<hostname>.local` (mDNS), não o IP. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (pedir o manifesto como `meu-pc.local:8081` devolve o bundle em `http://meu-pc.local:8081/...`), então o Expo Go guarda o projeto pelo nome e reabre o app mesmo depois de o IP mudar. Confirmado no iPhone em 2026-12-15 (docs/descobertas.md). `"expoUseHostname": false` no `agent.json` volta ao IP, para redes em que mDNS não funcione. O parâmetro `url` (endereço do agente) continua com o IP; o app usa `.local` só na busca.
+O link do Expo Go usa `<hostname>.local` (mDNS), não o IP. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (pedir o manifesto como `meu-pc.local:8081` devolve o bundle em `http://meu-pc.local:8081/...`), então o Expo Go guarda o projeto pelo nome e reabre o app mesmo depois de o IP mudar. `"expoUseHostname": false` no `agent.json` volta ao IP, para redes em que mDNS não funcione. O parâmetro `url` (endereço do agente) continua com o IP; o app usa `.local` só na busca.
 
 O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
 1. testa `GET /audio` com o token (uma rota v1 rápida; se falhar, não salva nada);
@@ -67,7 +67,7 @@ Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) 
 
 ## API do agente (v2, desde a v0.5.0)
 
-Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica um modo inteiro num pedido só: telas, entradas, som e Steam ([spec de 2026-12-20](superpowers/specs/2026-12-20-modos-gatilhos-e-ligar-pc-design.md), Parte 1). **As rotas v1 (seção seguinte) continuam no ar, sem mudança de contrato.** Mesma base e mesmo token: toda rota exige `X-Switch-Token`, menos `/health`. JSON em camelCase.
+Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica um modo inteiro num pedido só: telas, entradas, som e Steam. **As rotas v1 (seção seguinte) continuam no ar, sem mudança de contrato.** Mesma base e mesmo token: toda rota exige `X-Switch-Token`, menos `/health`. JSON em camelCase.
 
 | Rota | O que faz |
 |---|---|
@@ -87,7 +87,7 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
   "revision": 7,
   "computers": [
     { "id": "a1b2c3d4e5f6", "name": "PC", "kind": "windows" },
-    { "id": "mac", "name": "Mac mini", "kind": "mac" }
+    { "id": "mac", "name": "Mac", "kind": "mac" }
   ],
   "monitors": [
     { "id": "SERIE-MONITOR-1", "model": "ACME Monitor1", "supportedInputs": [15, 17, 18], "inputs": { "a1b2c3d4e5f6": 15, "mac": 17 } },
@@ -150,8 +150,8 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
   "error": null,
   "steps": [
     { "kind": "screens", "label": "Telas", "status": "ok", "message": null, "reason": null },
-    { "kind": "input", "label": "ACME Monitor1 → Mac mini", "status": "ok", "message": null, "reason": null },
-    { "kind": "input", "label": "ACME Monitor2 → Mac mini", "status": "skip", "message": "não está ligado a este PC", "reason": null },
+    { "kind": "input", "label": "ACME Monitor1 → Mac", "status": "ok", "message": null, "reason": null },
+    { "kind": "input", "label": "ACME Monitor2 → Mac", "status": "skip", "message": "não está ligado a este PC", "reason": null },
     { "kind": "audio", "label": "Som", "status": "ok", "message": "ACME TV (NVIDIA High Definition Audio)", "reason": null },
     { "kind": "steam", "label": "Steam Big Picture", "status": "ok", "message": "abrindo", "reason": null }
   ]
@@ -198,7 +198,7 @@ Executável separado (`agent/cli`, `switchmonitor.exe`, ao lado do launcher), po
 
 Códigos de saída: **0** = tudo certo; **1** = o modo voltou com falha ou com o PC bloqueado; **2** = uso errado, o agente não está rodando ou não respondeu, recusou o pedido, ou respondeu algo inesperado. `launcher --install-command` põe a pasta do exe no Path do usuário (`HKCU\Environment`).
 
-### Atalhos do iPhone e caixa da sala (fase 4)
+### Atalhos do iPhone e caixa da sala
 
 Dois gatilhos de fora do app usam a mesma API v2, com o mesmo token no header `X-Switch-Token`:
 
@@ -209,7 +209,7 @@ Rota da caixa (para o iPhone acionar os botões): `POST http://<ip da caixa ou c
 
 ### Ponte no Mac (v0.1.0, app v0.7.0)
 
-O Expo Go não manda UDP, então o app não manda Wake-on-LAN. A **ponte no Mac** (`agent/mac-bridge`, .NET, binário único osx-arm64, LaunchAgent `br.switchmonitor.ponte`) roda no Mac mini, sempre ligado, e manda o pacote por ele. Instalação: [agent/mac-bridge/README.md](../agent/mac-bridge/README.md).
+O Expo Go não manda UDP, então o app não manda Wake-on-LAN. A **ponte no Mac** (`agent/mac-bridge`, .NET, binário único osx-arm64, LaunchAgent `br.switchmonitor.ponte`) roda no Mac, sempre ligado, e manda o pacote por ele. Instalação: [agent/mac-bridge/README.md](../agent/mac-bridge/README.md).
 
 - Config: `~/.switchmonitor/ponte.json` = `{ "port": 7482, "token": "<aleatório>", "pcMac": "AA:BB:..." }`, criado com token novo se faltar. O token nunca vai para o log (`~/.switchmonitor/ponte.log`). `SWITCHMONITOR_PONTE_CONFIG` troca o caminho (testes).
 - `GET /health` (sem token) → `{ "name": "ponte-mac", "version": "0.1.0", "hostname": "...", "pcMac": "AA:BB:..." | null }`.
@@ -226,7 +226,7 @@ Na primeira conexão com um PC sem cadastro, o app manda o que guardava até a v
 ```json
 {
   "selfLocalId": "a1",
-  "computers": [ { "id": "a1", "name": "PC", "kind": "windows" }, { "id": "b2", "name": "Mac mini", "kind": "mac" } ],
+  "computers": [ { "id": "a1", "name": "PC", "kind": "windows" }, { "id": "b2", "name": "Mac", "kind": "mac" } ],
   "monitors": [ { "id": "SERIE-MONITOR-1", "model": "ACME Monitor1", "supportedInputs": [15, 17, 18], "inputs": { "a1": 15, "b2": 17 } } ],
   "modes": [ { "id": "m1", "name": "Só a TV", "computerId": "a1", "displays": [ { "id": "ACM-0001-UID4352", "name": "ACME TV" } ], "primaryId": "ACM-0001-UID4352", "audio": { "id": "{0.0.0.00000000}.{5bbf...}", "name": "ACME TV (NVIDIA High Definition Audio)" } } ]
 }
@@ -328,7 +328,7 @@ Se o áudio falhar, `audio.reason` diz por quê: `not-found` (a saída não exis
 Uma tela desligada continua conectada, mas o Windows para de falar DDC com ela. Desde a v0.4.0, `POST /monitors/{id}/input` liga a tela sozinho antes de trocar a entrada (antes dava 404).
 
 ### `POST /power/restart` (v0.4.0)
-Reinicia o PC em 5 s (`shutdown /r /f`): programas abertos são fechados sem salvar. Para quando o vídeo trava e as telas não voltam (incidente de 2026-12-15 em docs/descobertas.md: o agente continuou no ar, mas o PC só voltou no botão de energia). Resposta `{ "ok": true, "error": null }`. O app pede confirmação antes.
+Reinicia o PC em 5 s (`shutdown /r /f`): programas abertos são fechados sem salvar. Para quando o vídeo trava e as telas não voltam mas o agente continua no ar. Resposta `{ "ok": true, "error": null }`. O app pede confirmação antes.
 
 ### `POST /power/shutdown` (v0.7.0)
 
@@ -359,8 +359,8 @@ Quando o Windows avisa o fim da sessão por desligamento (`SessionEnding`, motiv
 
 ## Pendências conhecidas
 
-- Agente do Mac (m1ddc) — depende do teste no Mac mini.
+- Agente do Mac (m1ddc) — depende de teste no hardware.
 - Firewall do Windows: o Windows pergunta na primeira execução; regra manual no README do agente.
 - Launcher no Mac (mesmo fluxo de QR code) e instalador do launcher do Windows (hoje roda do build do repositório).
 - O link do Expo Go depende do servidor do Expo rodando no PC ou, com `expoHost`, no Mac; com build próprio do app, o QR passa a levar sempre `switchmonitor://pair?...` (a câmera do iPhone abre o app instalado).
-- Build standalone do app (sem Expo Go) exige Xcode no Mac mini e conta Apple; com conta gratuita o app expira em 7 dias.
+- Build standalone do app (sem Expo Go) exige Xcode no Mac e conta Apple; com conta gratuita o app expira em 7 dias.

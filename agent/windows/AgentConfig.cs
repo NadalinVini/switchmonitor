@@ -21,7 +21,7 @@ public sealed class AgentConfig
     public int ExpoPort { get; set; } = 8081;
     /// <summary>
     /// Link do Expo Go com `<hostname>.local` em vez do IP: o Expo Go reabre o app mesmo depois de o roteador trocar o IP.
-    /// Confirmado no iPhone em 2026-12-15 (docs/descobertas.md). `false` volta ao IP, para redes em que mDNS não funciona.
+    /// `false` volta ao IP, para redes em que mDNS não funciona.
     /// </summary>
     public bool ExpoUseHostname { get; set; } = true;
     /// <summary>

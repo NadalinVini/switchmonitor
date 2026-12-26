@@ -1,7 +1,7 @@
 # Ponte no Mac
 
 O app do iPhone roda no Expo Go, que não manda pacotes UDP, então ele não consegue mandar o Wake-on-LAN
-que liga o PC. A ponte é um serviço pequeno que fica rodando no Mac mini (sempre ligado, na mesma rede):
+que liga o PC. A ponte é um serviço pequeno que fica rodando no Mac (sempre ligado, na mesma rede):
 o app pede `POST /wol` e a ponte manda o pacote mágico para o PC. Assim não precisa de app extra no iPhone.
 
 ## Gerar no PC

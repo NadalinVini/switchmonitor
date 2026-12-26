@@ -58,8 +58,8 @@ public class LegacyImportTests
     [Fact]
     public void Build_EmptyPhoneGivesThisPcTheMacAndDiscoveredMonitors()
     {
-        var aw = new MonitorDto("SER1", "ACM", "Monitor1", "SER1", "DisplayPort", @"\\.\DISPLAY1", true, 15, [15, 17, 18]);
-        var s = LegacyImport.Build(new LegacyImportRequest("", [], [], []), AgentId, "PC-GAMER", [aw]);
+        var mon1 = new MonitorDto("SER1", "ACM", "Monitor1", "SER1", "DisplayPort", @"\\.\DISPLAY1", true, 15, [15, 17, 18]);
+        var s = LegacyImport.Build(new LegacyImportRequest("", [], [], []), AgentId, "PC-GAMER", [mon1]);
         Assert.Equal(new[] { (AgentId, "PC-GAMER", "windows"), ("mac", "Mac", "mac") }, s.Computers.Select(c => (c.Id, c.Name, c.Kind)));
         Assert.Equal(new Dictionary<string, int?> { [AgentId] = 15, ["mac"] = 17 }, s.Monitors.Single().Inputs);
         Assert.Equal(new[] { "Tudo no PC-GAMER", "Tudo no Mac" }, s.Modes.Select(m => m.Name));
@@ -88,12 +88,12 @@ public class LegacyImportTests
         var phone = new LegacyImportRequest("a1",
             [new("a1", "PC", "windows"), new("m1", "Mac", "mac"), new("m1", "Outro", "mac"),
              new("m2", " ", "mac"), new(AgentId, "Clone", "windows")],
-            [new("SER1", "AW", [15, 17], new() { ["a1"] = 15, ["m1"] = 17 }), new("SER1", "Repetido", null, null)],
+            [new("SER1", "MON1", [15, 17], new() { ["a1"] = 15, ["m1"] = 17 }), new("SER1", "Repetido", null, null)],
             [new("x1", null!, "a1", [new("TV1", "ACME TV")], null, null)]);
         var s = LegacyImport.Build(phone, AgentId, "PC-GAMER", []);
         Assert.Equal(new[] { AgentId, "m1", "m2" }, s.Computers.Select(c => c.Id));
         Assert.Equal("Mac", s.Computers[2].Name);
-        Assert.Equal("AW", Assert.Single(s.Monitors).Model);
+        Assert.Equal("MON1", Assert.Single(s.Monitors).Model);
         Assert.Null(SetupRules.Validate(s, AgentId).Error);
     }
 }

@@ -1,10 +1,10 @@
 # Ligar e desligar o PC
 
-O SwitchMonitor desliga o PC (app, comando, tecla, bandeja) e o PC liga por **Wake-on-LAN** (WoL). O que for configuração de BIOS, senha e Windows é com você, uma vez só. Origem: Parte 3 do [spec de 2026-12-20](superpowers/specs/2026-12-20-modos-gatilhos-e-ligar-pc-design.md).
+O SwitchMonitor desliga o PC (app, comando, tecla, bandeja) e o PC liga por **Wake-on-LAN** (WoL). O que for configuração de BIOS, senha e Windows é com você, uma vez só.
 
 ## Configuração única (feita por você)
 
-1. **BIOS** (ASUS → Advanced → APM Configuration):
+1. **BIOS** (os nomes mudam conforme a placa-mãe; nas ASUS ficam em Advanced → APM Configuration):
    - **Power On By PCI-E = Enabled**;
    - **ErP Ready = Disabled**.
 2. **Windows Hello.** Configurações → Contas → Opções de entrada: desligue "permitir apenas a entrada do Windows Hello para contas Microsoft neste dispositivo".
@@ -21,7 +21,7 @@ O SwitchMonitor desliga o PC (app, comando, tecla, bandeja) e o PC liga por **Wa
 
 ## Como ligar
 
-1. Alguém manda o pacote WoL (broadcast, porta 9) para o MAC do PC. O MAC vem em `GET /health` (campo `mac`). Pode ser o **app SwitchMonitor pela ponte no Mac** (botão "Ligar o PC"), um app de WoL nos Atalhos do iPhone ou a caixa da sala. O app não manda o WoL direto (o Expo Go não manda pacotes UDP): ele pede ao Mac mini, sempre ligado, pela ponte (`agent/mac-bridge`, porta 7482). Para isso, instale a ponte no Mac ([agent/mac-bridge/README.md](../agent/mac-bridge/README.md)) e preencha endereço e token em Configurações → Atalhos → Ponte no Mac. O app lembra o MAC do PC da última vez que o viu ligado; sem ponte configurada, o botão abre o Atalho "Ligar o PC".
+1. Alguém manda o pacote WoL (broadcast, porta 9) para o MAC do PC. O MAC vem em `GET /health` (campo `mac`). Pode ser o **app SwitchMonitor pela ponte no Mac** (botão "Ligar o PC"), um app de WoL nos Atalhos do iPhone ou a caixa da sala. O app não manda o WoL direto (o Expo Go não manda pacotes UDP): ele pede ao Mac, sempre ligado, pela ponte (`agent/mac-bridge`, porta 7482). Para isso, instale a ponte no Mac ([agent/mac-bridge/README.md](../agent/mac-bridge/README.md)) e preencha endereço e token em Configurações → Atalhos → Ponte no Mac. O app lembra o MAC do PC da última vez que o viu ligado; sem ponte configurada, o botão abre o Atalho "Ligar o PC".
 2. O PC liga e o Windows entra sozinho; o launcher sobe pelo início automático e o agente passa a responder em `/health`.
 3. O PC **não aplica modo nenhum sozinho** ao ligar: quem pediu o modo espera o agente responder e então o aplica.
 4. Pelo botão do gabinete, o PC liga com as telas que o Windows lembrar. Se os monitores estiverem no Mac, a tecla "Mesa" resolve.

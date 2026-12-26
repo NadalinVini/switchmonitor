@@ -40,7 +40,7 @@ sealed class FakeHardware : IModeHardware
 
 public class ModeRunnerTests : IDisposable
 {
-    const string TvName = "ACME TV (NVIDIA High Definition Audio)", AwName = "ACME Monitor1 (NVIDIA High Definition Audio)";
+    const string TvName = "ACME TV (NVIDIA High Definition Audio)", MonName = "ACME Monitor1 (NVIDIA High Definition Audio)";
     readonly string _dir = Directory.CreateTempSubdirectory("sm-runner-").FullName;
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
@@ -61,7 +61,7 @@ public class ModeRunnerTests : IDisposable
         hw.AudioRounds.Enqueue([TvOut()]);
         var (runner, _, history) = NewRunner(hw);
         var r = await runner.ApplyAsync(Fixtures.JogarNaTv, "app");
-        Assert.Equal(new[] { "displays:AW,TV|TV", "input:AW=17", "displays:TV|TV", "audio:tv-audio", "steam:open" }, hw.Calls);
+        Assert.Equal(new[] { "displays:MON1,TV|TV", "input:MON1=17", "displays:TV|TV", "audio:tv-audio", "steam:open" }, hw.Calls);
         Assert.True(r.Ok);
         Assert.Equal(new[] { "screens:ok", "input:ok", "input:skip", "audio:ok", "steam:ok" }, r.Steps.Select(s => $"{s.Kind}:{s.Status}"));
         Assert.Equal("Monitor2 → Mac", r.Steps[2].Label);
@@ -109,11 +109,11 @@ public class ModeRunnerTests : IDisposable
     public async Task Audio_WaitsForPreferredOutputThatIsTurningOn()
     {
         var hw = new FakeHardware();
-        var aw = Fixtures.Audio("aw-audio", AwName);
-        hw.AudioRounds.Enqueue([TvOut("unplugged"), aw]);
-        hw.AudioRounds.Enqueue([TvOut(), aw]);
+        var mon1 = Fixtures.Audio("mon1-audio", MonName);
+        hw.AudioRounds.Enqueue([TvOut("unplugged"), mon1]);
+        hw.AudioRounds.Enqueue([TvOut(), mon1]);
         var (runner, _, _) = NewRunner(hw);
-        await runner.ApplyAsync(Fixtures.JogarNaTv with { Audio = [new("tv-audio", TvName), new("aw-audio", AwName)] }, "app");
+        await runner.ApplyAsync(Fixtures.JogarNaTv with { Audio = [new("tv-audio", TvName), new("mon1-audio", MonName)] }, "app");
         Assert.Equal(1, hw.Calls.Count(c => c == "delay"));
         Assert.Contains("audio:tv-audio", hw.Calls);
     }
@@ -122,13 +122,13 @@ public class ModeRunnerTests : IDisposable
     public async Task Audio_NoneAvailable_KeepsCurrentOutputAndSaysWhere()
     {
         var hw = new FakeHardware();
-        hw.AudioRounds.Enqueue([Fixtures.Audio("aw-audio", AwName, isDefault: true)]);
+        hw.AudioRounds.Enqueue([Fixtures.Audio("mon1-audio", MonName, isDefault: true)]);
         var (runner, _, _) = NewRunner(hw);
         var r = await runner.ApplyAsync(Fixtures.Mesa with { Audio = [new("headset", "Headset")] }, "app");
         var audio = r.Steps.Single(s => s.Kind == StepKind.Audio);
         Assert.Equal(StepStatus.Fail, audio.Status);
         Assert.Equal("not-found", audio.Reason);
-        Assert.Equal($"Nenhuma saída de som deste modo está disponível; o som continua em {AwName}.", audio.Message);
+        Assert.Equal($"Nenhuma saída de som deste modo está disponível; o som continua em {MonName}.", audio.Message);
         Assert.DoesNotContain(hw.Calls, c => c.StartsWith("audio:"));
         Assert.DoesNotContain("delay", hw.Calls);
     }
@@ -154,10 +154,10 @@ public class ModeRunnerTests : IDisposable
         var (runner, _, _) = NewRunner(hw);
         var first = runner.ApplyAsync(Fixtures.JogarNaTv, "app");
         var second = runner.ApplyAsync(Fixtures.Trabalho, "hotkey");
-        Assert.Equal(new[] { "displays:AW,TV|TV" }, hw.Calls);   // o segundo espera a vez
+        Assert.Equal(new[] { "displays:MON1,TV|TV" }, hw.Calls);   // o segundo espera a vez
         hold.SetResult();
         await Task.WhenAll(first, second);
-        Assert.Equal(new[] { "displays:AW,TV|TV", "input:AW=17", "displays:TV|TV", "audio:tv-audio", "steam:open", "input:AW=17" }, hw.Calls);
+        Assert.Equal(new[] { "displays:MON1,TV|TV", "input:MON1=17", "displays:TV|TV", "audio:tv-audio", "steam:open", "input:MON1=17" }, hw.Calls);
     }
 
     [Fact]
@@ -189,11 +189,11 @@ public class ModeRunnerTests : IDisposable
     {
         var hw = new FakeHardware { Displays = Fixtures.TvDisplays() };
         hw.AudioRounds.Enqueue([]);
-        hw.AudioRounds.Enqueue([Fixtures.Audio("aw-audio", AwName)]);
+        hw.AudioRounds.Enqueue([Fixtures.Audio("mon1-audio", MonName)]);
         var (runner, _, _) = NewRunner(hw);
         await runner.ApplyAsync(Fixtures.Mesa, "app");
         Assert.Equal(1, hw.Calls.Count(c => c == "delay"));
-        Assert.Contains("audio:aw-audio", hw.Calls);
+        Assert.Contains("audio:mon1-audio", hw.Calls);
     }
 
     [Theory]

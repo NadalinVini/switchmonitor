@@ -98,7 +98,7 @@ public sealed class DisplayService(ILogger<DisplayService> log)
     private static DisplayApplyResult Fail(int rc) => new(false, Explain(rc), [], null, ReasonFor(rc));
 
     /// <summary>
-    /// Códigos que já vimos no PC real (docs/descobertas.md, 2026-12-15/16): 50 com o driver da NVIDIA travado
+    /// Códigos já vistos em uso: 50 com o driver de vídeo travado
     /// (LiveKernelEvent 141) e 5 logo depois de voltar da hibernação, com o PC na tela de bloqueio.
     /// </summary>
     public static string Explain(int rc) => rc switch

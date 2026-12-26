@@ -1,6 +1,6 @@
 # App servido pelo Mac
 
-O Expo Go baixa o app de um servidor do Expo. Com esse servidor no PC, o app não abre com o PC desligado, justo quando se precisa do "Ligar o PC". Aqui ele roda no Mac mini, sempre ligado, ao lado da [ponte](../mac-bridge/README.md), como LaunchAgent `br.switchmonitor.expo` (porta 8081).
+O Expo Go baixa o app de um servidor do Expo. Com esse servidor no PC, o app não abre com o PC desligado, justo quando se precisa do "Ligar o PC". Aqui ele roda no Mac, sempre ligado, ao lado da [ponte](../mac-bridge/README.md), como LaunchAgent `br.switchmonitor.expo` (porta 8081).
 
 O app só abre com o Mac ligado, com o usuário logado e na mesma rede do iPhone.
 

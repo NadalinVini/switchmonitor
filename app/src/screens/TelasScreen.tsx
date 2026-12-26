@@ -387,7 +387,7 @@ export function TelasScreen() {
   const { views, refreshing, refresh, lastResult, applying } = useStore();
   const failure = lastResult && !lastResult.result.ok ? lastResult : null;
   const failureView = failure ? views.find((v) => v.agent.id === failure.agentLocalId) : undefined;
-  // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia (incidente de 2026-12-15).
+  // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia.
   const screensStuck = !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
   // O tutorial aponta para o primeiro PC Windows da tela.
   const primeiro = views.find((v) => v.agent.kind === 'windows')?.agent.id;
