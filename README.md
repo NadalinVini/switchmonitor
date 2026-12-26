@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/assets/icon.png" width="112" alt="Ícone do SwitchMonitor">
+  <img src="docs/imagens/logo.svg" width="112" alt="Logo do SwitchMonitor: uma tela acesa, outra apagada e uma seta entre elas">
 </p>
 
 <h1 align="center">SwitchMonitor</h1>
