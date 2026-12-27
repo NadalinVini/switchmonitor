@@ -1,16 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ModeFacts, modeIcon } from '../components/ModeFacts';
 import { confirmDestructive } from '../confirm';
-import { tapLight } from '../feedback';
+import { error as hapticError, success, tapLight } from '../feedback';
 import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel } from '../modes';
 import type { AjustesProps } from '../navigation';
-import { audioIcon, ChoiceTiles, kindIcon, KeyPicker, PickerBody, PickerLabel, RankBadge, screenIcon } from '../pickers';
+import { audioIcon, ChoiceTiles, kindIcon, KeyPicker, PickerBody, PickerLabel, RankBadge, screenIcon, UseNow } from '../pickers';
 import { nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
-import type { Mode, NamedRef, Setup } from '../types';
+import type { AgentAudioDevice, Mode, NamedRef, Setup } from '../types';
 import {
   Cell,
   Disclosure,
@@ -34,6 +34,9 @@ const BIG_PICTURE_TILES = [
   { key: 'open', label: BIG_PICTURE_LABEL.open, icon: 'game-controller-outline' as const },
   { key: 'close', label: BIG_PICTURE_LABEL.close, icon: 'close-outline' as const },
 ];
+
+/** Com a lista de som aberta, relê as saídas a cada tanto (a saída HDMI de uma tela aparece segundos depois de ela ligar). */
+const AUDIO_REFRESH_MS = 3000;
 
 /** "Novo modo", "Novo modo 2"… o primeiro nome livre. */
 function newModeName(modes: Mode[]): string {
@@ -157,6 +160,34 @@ function useModeAutosave(agentLocalId: string, initial: Mode, stored: Mode | und
   return { mode, save, commit, flush };
 }
 
+/**
+ * Saídas de som do PC enquanto `active` (a lista aberta e o PC no ar), mais frescas que o /status. null = use o /status.
+ * Uma leitura que falha mantém a lista anterior; uma que ficou para trás de outra mais nova é descartada.
+ */
+function useLiveAudio(agentLocalId: string, active: boolean) {
+  const { listAudio } = useStore();
+  const [devices, setDevices] = useState<AgentAudioDevice[] | null>(null);
+  const ticket = useRef(0);
+  const load = useCallback(async () => {
+    const mine = ++ticket.current;
+    const list = await listAudio(agentLocalId).catch(() => null);
+    if (list && mine === ticket.current) setDevices(list);
+  }, [listAudio, agentLocalId]);
+
+  useEffect(() => {
+    if (!active) return;
+    void load();
+    const timer = setInterval(load, AUDIO_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+      ticket.current++;
+      setDevices(null);
+    };
+  }, [active, load]);
+
+  return { devices, reload: load };
+}
+
 function ModeEditor({
   view,
   setup,
@@ -173,7 +204,7 @@ function ModeEditor({
   onRemoved: () => void;
 }) {
   const t = useTheme();
-  const { editSetup } = useStore();
+  const { editSetup, chooseAudio, applying } = useStore();
   const { mode, save, commit, flush } = useModeAutosave(view.agent.id, initial, stored, setup.modes, onCreated);
   const { open, toggle } = useAccordion();
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -181,7 +212,9 @@ function ModeEditor({
 
   const status = view.status;
   const liveDisplays = status?.displays ?? [];
-  const liveAudio = status?.audio ?? [];
+  const online = view.link === 'online';
+  const { devices: freshAudio, reload: reloadAudio } = useLiveAudio(view.agent.id, open === 'audio' && online);
+  const liveAudio = freshAudio ?? status?.audio ?? [];
   const selfId = view.agent.agentId ?? '';
   const computerName = (id: string) => setup.computers.find((c) => c.id === id)?.name ?? 'Computador removido';
 
@@ -218,6 +251,23 @@ function ModeEditor({
       const next = list.some((x) => x.id === a.id) ? list.filter((x) => x.id !== a.id) : [...list, { id: a.id, name: a.name }];
       return { ...m, audio: next.length > 0 ? next : null };
     });
+  };
+  // "Usar agora": troca a saída do PC na hora. É avulso: não grava nada no modo.
+  const [usingId, setUsingId] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const applyNow = async (a: NamedRef) => {
+    tapLight();
+    setUsingId(a.id);
+    setAudioError(null);
+    const r = await chooseAudio(view.agent.id, { id: a.id, name: a.name }, null);
+    if (r.ok) {
+      success();
+      await reloadAudio();
+    } else {
+      hapticError();
+      setAudioError(r.message);
+    }
+    setUsingId(null);
   };
   const audioValue = audio.length === 0 ? 'Não mexer' : audio.length === 1 ? audioShort(audio[0].name) : `${audioShort(audio[0].name)} +${audio.length - 1}`;
 
@@ -369,24 +419,44 @@ function ModeEditor({
           {outputs.map((a) => {
             const rank = audio.findIndex((x) => x.id === a.id);
             return (
-              <OptionRow
-                key={a.id}
-                title={audioShort(a.name)}
-                subtitle={[rank === 0 ? 'Preferida' : rank > 0 ? 'Reserva' : null, a.connected ? null : 'desconectada agora'].filter(Boolean).join(' · ') || undefined}
-                selected={rank >= 0}
-                leading={<Ionicons name={audioIcon(a.name)} size={22} color={rank >= 0 ? t.colors.tint : t.colors.secondary} style={styles.leading} />}
-                trailing={<RankBadge rank={rank >= 0 ? rank + 1 : null} />}
-                hideCheck
-                onPress={() => toggleAudio(a)}
-              />
+              <View key={a.id} style={styles.audioRow}>
+                <View style={styles.audioOption}>
+                  <OptionRow
+                    title={audioShort(a.name)}
+                    subtitle={[rank === 0 ? 'Preferida' : rank > 0 ? 'Reserva' : null, a.connected ? null : 'desconectada agora'].filter(Boolean).join(' · ') || undefined}
+                    selected={rank >= 0}
+                    leading={<Ionicons name={audioIcon(a.name)} size={22} color={rank >= 0 ? t.colors.tint : t.colors.secondary} style={styles.leading} />}
+                    trailing={<RankBadge rank={rank >= 0 ? rank + 1 : null} />}
+                    hideCheck
+                    onPress={() => toggleAudio(a)}
+                  />
+                </View>
+                {online && (
+                  <UseNow
+                    name={audioShort(a.name)}
+                    inUse={liveAudio.some((x) => x.id === a.id && x.isDefault)}
+                    available={a.connected}
+                    busy={usingId === a.id}
+                    disabled={usingId !== null || !!applying}
+                    onPress={() => void applyNow(a)}
+                  />
+                )}
+              </View>
             );
           })}
+          {!!audioError && (
+            <Note tone="red" style={styles.audioNote}>
+              {audioError}
+            </Note>
+          )}
           <Note style={styles.audioNote}>
             {outputs.length === 0
               ? 'O PC não informou as saídas de som agora.'
               : audio.length === 0
                 ? 'Toque nas saídas na ordem que prefere. Sem escolha, o modo não mexe no som.'
                 : 'O PC usa a 1 e, se ela não estiver disponível, a próxima. Toque de novo para tirar.'}
+            {online && outputs.length > 0 && ' "Usar agora" troca o som na hora, sem mudar o modo.'}
+            {online && outputs.some((a) => !a.connected) && ' A saída de uma TV ou monitor só funciona com a tela ligada no Windows.'}
           </Note>
         </Disclosure>
 
@@ -618,5 +688,7 @@ const styles = StyleSheet.create({
   intro: { marginHorizontal: 16, marginTop: 0, marginBottom: 16 },
   hint: { marginTop: 10 },
   audioNote: { marginHorizontal: 16, marginTop: 6, marginBottom: 8 },
+  audioRow: { flexDirection: 'row', alignItems: 'center' },
+  audioOption: { flex: 1 },
   leading: { width: 24, marginRight: 12 },
 });

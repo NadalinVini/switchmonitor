@@ -215,7 +215,7 @@
     "ed-som": {
       "view": "modo", "kind": "Seletor", "title": "Saída de som",
       "body": "Por onde o som do PC sai neste modo, em ordem de preferência.",
-      "steps": ["Toque nas saídas na ordem que prefere: 1, 2, 3…", "Toque de novo em uma para tirar."],
+      "steps": ["Toque nas saídas na ordem que prefere: 1, 2, 3…", "Toque de novo em uma para tirar.", "Para trocar o som do PC na hora, sem mudar o modo, toque em <b>Usar agora</b>."],
       "notes": [["tip", "Se a primeira não estiver disponível, o PC usa a próxima."]]
     },
     "ed-steam": {

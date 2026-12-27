@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { tapLight } from './feedback';
 import { HOTKEY_OPTIONS } from './setupEdits';
 import { RADIUS, useTheme } from './theme';
@@ -67,6 +67,36 @@ export function RankBadge({ rank }: { rank: number | null }) {
   return (
     <View style={[styles.badge, rank ? { backgroundColor: t.colors.tint, borderColor: t.colors.tint } : { borderColor: t.colors.tertiary }]}>
       {rank !== null && <Text style={[t.type.caption, { color: t.colors.onTint, fontWeight: '600' }]}>{rank}</Text>}
+    </View>
+  );
+}
+
+/**
+ * Coluna à direita de uma saída de som: "Em uso" (a saída padrão do PC agora), o botão "Usar agora" ou nada (desconectada).
+ * Fica ao lado da linha, e não dentro dela, para o VoiceOver achar o botão. A largura fixa alinha os números de preferência.
+ */
+export function UseNow({ name, inUse, available, busy, disabled, onPress }: { name: string; inUse: boolean; available: boolean; busy: boolean; disabled: boolean; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={styles.useNow}>
+      {busy ? (
+        <ActivityIndicator color={t.colors.secondary} />
+      ) : inUse ? (
+        <Text style={[t.type.caption, { color: t.colors.greenText, fontWeight: '600' }]}>Em uso</Text>
+      ) : available ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Usar ${name} agora`}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onPress}
+          style={({ pressed }) => [styles.useNowTouch, { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}
+        >
+          <View style={[styles.useNowPill, { backgroundColor: t.colors.tintFill }]}>
+            <Text style={[t.type.caption, { color: t.colors.tint, fontWeight: '600' }]}>Usar agora</Text>
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -142,6 +172,9 @@ const styles = StyleSheet.create({
   },
   tileLabel: { textAlign: 'center', marginTop: 4 },
   badge: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
+  useNow: { minWidth: 92, minHeight: 44, marginRight: 16, alignItems: 'center', justifyContent: 'center' },
+  useNowTouch: { minHeight: 44, justifyContent: 'center' },
+  useNowPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.medium, borderCurve: 'continuous' },
   caps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cap: { minWidth: 48, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.small, borderCurve: 'continuous', borderWidth: 2 },
 });
