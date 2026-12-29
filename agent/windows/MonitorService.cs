@@ -233,7 +233,7 @@ internal static class MonitorIdentity
 }
 
 /// <summary>Lê o EDID do registro a partir do caminho \\?\DISPLAY#ACM0002#5&amp;...&amp;UID4357#{guid}.</summary>
-internal sealed record Edid(string Manufacturer, int ProductCode, string? Name, string? Serial)
+public sealed record Edid(string Manufacturer, int ProductCode, string? Name, string? Serial, int? HdmiPort = null)
 {
     public static Edid? TryRead(string devicePath)
     {
@@ -266,6 +266,25 @@ internal sealed record Edid(string Manufacturer, int ProductCode, string? Name, 
             var num = BitConverter.ToUInt32(e, 12);
             if (num != 0 && num != 0x01010101) serial = num.ToString();
         }
-        return new Edid(mfr, product, name, serial);
+        return new Edid(mfr, product, name, serial, ReadHdmiPort(e));
+    }
+
+    /// <summary>
+    /// Entrada HDMI da tela em que este PC está: o primeiro dígito do endereço físico HDMI (2.0.0.0 = HDMI 2), que a tela
+    /// grava no bloco do fabricante HDMI (OUI 03-0C-00) da extensão CTA-861. null = sem essa informação.
+    /// </summary>
+    public static int? ReadHdmiPort(byte[] e)
+    {
+        const int ext = 128;
+        if (e.Length < 256 || e[ext] != 0x02) return null;
+        var end = Math.Min(ext + e[ext + 2], 255);
+        for (var i = ext + 4; i < end; i += 1 + (e[i] & 0x1F))
+        {
+            var length = e[i] & 0x1F;
+            if (e[i] >> 5 != 3 || length < 5 || i + length >= end) continue;
+            if (e[i + 1] != 0x03 || e[i + 2] != 0x0C || e[i + 3] != 0x00) continue;
+            return e[i + 4] >> 4 is var port and > 0 ? port : null;
+        }
+        return null;
     }
 }

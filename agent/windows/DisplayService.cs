@@ -2,8 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace SwitchMonitor.Agent;
 
-/// <summary>Tela conectada ao PC, ligada ou não na área de trabalho do Windows.</summary>
-public sealed record DisplayDto(string Id, string Name, string Manufacturer, string Connection, bool Active, bool Primary);
+/// <summary>Tela conectada ao PC, ligada ou não na área de trabalho do Windows. <c>HdmiPort</c>: em qual HDMI dela o PC está, se ela informa.</summary>
+public sealed record DisplayDto(string Id, string Name, string Manufacturer, string Connection, bool Active, bool Primary, int? HdmiPort = null);
 
 /// <summary><c>Reason</c>: "video-driver" (driver de vídeo travado), "locked" (PC bloqueado) ou null.</summary>
 public sealed record DisplayApplyResult(bool Ok, string? Error, string[] Active, string? Primary, string? Reason = null);
@@ -23,7 +23,7 @@ public sealed class DisplayService(ILogger<DisplayService> log)
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
 
-    private sealed record Target(Native.LUID Adapter, uint TargetId, string Id, string Name, string Manufacturer, uint OutputTechnology);
+    private sealed record Target(Native.LUID Adapter, uint TargetId, string Id, string Name, string Manufacturer, uint OutputTechnology, int? HdmiPort);
 
     private sealed record Config(Native.DISPLAYCONFIG_PATH_INFO[] Paths, Native.DISPLAYCONFIG_MODE_INFO[] Modes);
 
@@ -122,7 +122,7 @@ public sealed class DisplayService(ILogger<DisplayService> log)
         return targets.Values
             .GroupBy(t => t.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
             .Select(t => new DisplayDto(t.Id, t.Name, t.Manufacturer, Native.OutputTechnologyName(t.OutputTechnology),
-                active.Any(a => Same(a, t.Id)), primary is not null && Same(primary, t.Id)))
+                active.Any(a => Same(a, t.Id)), primary is not null && Same(primary, t.Id), t.HdmiPort))
             .OrderByDescending(d => d.Active).ThenBy(d => d.Name)
             .ToList();
     }
@@ -163,7 +163,7 @@ public sealed class DisplayService(ILogger<DisplayService> log)
             var edid = Edid.TryRead(tgt.monitorDevicePath);
             var name = edid?.Name ?? (string.IsNullOrWhiteSpace(tgt.monitorFriendlyDeviceName) ? "Tela" : tgt.monitorFriendlyDeviceName);
             map[key] = new Target(p.targetInfo.adapterId, p.targetInfo.id, MonitorIdentity.For(tgt.monitorDevicePath, edid),
-                name, edid?.Manufacturer ?? "?", tgt.outputTechnology);
+                name, edid?.Manufacturer ?? "?", tgt.outputTechnology, edid?.HdmiPort);
         }
         return map;
     }
