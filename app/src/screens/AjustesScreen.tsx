@@ -84,10 +84,15 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
         />
         <Row icon="flash" iconColor={t.colors.orange} title="Atalhos do iPhone" onPress={() => navigation.navigate('Atalhos')} />
       </Group>
-      <Group footer={`SwitchMonitor ${appConfig.expo.version}`}>
-        <Row icon="help-circle-outline" iconColor={t.colors.green} title="Como usar o app" onPress={howTo} />
+      <Group header="Ajuda">
+        <Row icon="help-circle-outline" iconColor={t.colors.green} title="Perguntas frequentes" onPress={() => navigation.navigate('Ajuda')} />
+        <Row icon="school-outline" iconColor={t.colors.green} title="Como usar o app" onPress={howTo} />
         <Row icon="flask-outline" iconColor={t.colors.orange} title="Demonstração" value={demo.open ? 'Aberta' : undefined} onPress={() => navigation.navigate('Demonstracao')} />
+        <Row icon="chatbubble-ellipses-outline" iconColor={t.colors.tint} title="Falar com o suporte" onPress={() => navigation.navigate('Ticket')} />
+      </Group>
+      <Group footer={`SwitchMonitor ${appConfig.expo.version}`}>
         <Row icon="time-outline" iconColor={t.colors.tint} title="Histórico" onPress={() => navigation.navigate('Historico')} />
+        <Row icon="hand-left-outline" iconColor={t.colors.gray} title="Privacidade" onPress={() => navigation.navigate('Privacidade')} />
         <Row icon="construct-outline" iconColor={t.colors.gray} title="Avançado" onPress={() => navigation.navigate('Avancado')} />
       </Group>
     </Screen>

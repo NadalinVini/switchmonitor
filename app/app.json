@@ -45,6 +45,12 @@
           "faceIDPermission": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "suporte": {
+        "email": "",
+        "erros": ""
+      }
+    }
   }
 }

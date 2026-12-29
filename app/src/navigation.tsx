@@ -6,6 +6,7 @@ import { BlurView } from 'expo-blur';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useDemo } from './demo/demo';
 import { BANNER_HEIGHT, DemoBanner } from './demo/DemoBanner';
+import { AjudaScreen } from './screens/AjudaScreen';
 import { AjustesScreen } from './screens/AjustesScreen';
 import { AtalhosScreen } from './screens/AtalhosScreen';
 import { AvancadoScreen } from './screens/AvancadoScreen';
@@ -17,7 +18,9 @@ import { MonitorsScreen } from './screens/MonitorsScreen';
 import { PonteMacScreen } from './screens/PonteMacScreen';
 import { DemoScreen } from './screens/DemoScreen';
 import { EnergiaScreen } from './screens/PowerSection';
+import { PrivacidadeScreen } from './screens/PrivacidadeScreen';
 import { TelasScreen } from './screens/TelasScreen';
+import { TicketScreen } from './screens/TicketScreen';
 import { TrazerScreen } from './screens/TrazerScreen';
 import { TvScreen } from './screens/TvScreen';
 import { useTheme } from './theme';
@@ -42,6 +45,9 @@ export type AjustesStack = {
   Avancado: undefined;
   Demonstracao: undefined;
   /** Criar no PC `agentId` os modos da demonstração, ou os modos prontos para o que ele tem. */
+  Ajuda: { id?: string } | undefined;
+  Ticket: { assunto?: string } | undefined;
+  Privacidade: undefined;
   Trazer: { agentId: string; source: 'demo' | 'pronto' };
 };
 export type RootTabs = { TelasTab: undefined; AjustesTab: NavigatorScreenParams<AjustesStack> | undefined };
@@ -102,6 +108,9 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Historico" component={HistoricoScreen} options={{ title: 'Histórico' }} />
       <AjustesNav.Screen name="Avancado" component={AvancadoScreen} options={{ title: 'Avançado' }} />
       <AjustesNav.Screen name="Demonstracao" component={DemoScreen} options={{ title: 'Demonstração' }} />
+      <AjustesNav.Screen name="Ajuda" component={AjudaScreen} options={{ title: 'Perguntas frequentes' }} />
+      <AjustesNav.Screen name="Ticket" component={TicketScreen} options={{ title: 'Falar com o suporte' }} />
+      <AjustesNav.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Privacidade' }} />
       <AjustesNav.Screen name="Trazer" component={TrazerScreen} options={({ route }) => ({ title: route.params.source === 'demo' ? 'Trazer da demonstração' : 'Modos prontos' })} />
     </AjustesNav.Navigator>
   );

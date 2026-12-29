@@ -14,6 +14,7 @@ import { isDeskPosition } from './src/modes';
 import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation';
 import { compareLink, parsePairingLink, type PairingInfo } from './src/pairing';
 import { StoreProvider, useStore } from './src/store';
+import { instalarVigia, LimiteDeErro, Vigia } from './src/suporte/Vigia';
 import { useTheme } from './src/theme';
 import { Apresentacao } from './src/tutorial/Apresentacao';
 import { TutorialProvider, useTutorial } from './src/tutorial/tutorial';
@@ -21,6 +22,8 @@ import { Toast, type ToastMessage } from './src/ui';
 
 /** O link que já foi tratado. Fica fora do componente porque ele é montado de novo ao entrar e sair da demonstração. */
 let handledUrl: string | null = null;
+
+instalarVigia();
 
 function Main() {
   const t = useTheme();
@@ -135,6 +138,7 @@ function Root() {
       <TourGuideProvider>
         <TutorialProvider>
           <Main />
+          <Vigia />
         </TutorialProvider>
         <TourGuideOverlay />
       </TourGuideProvider>
@@ -147,7 +151,9 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="auto" />
       <DemoProvider>
-        <Root />
+        <LimiteDeErro>
+          <Root />
+        </LimiteDeErro>
       </DemoProvider>
     </SafeAreaProvider>
   );
