@@ -34,6 +34,7 @@ Você tem dois computadores ligados aos mesmos monitores, cada um numa entrada. 
 
 - **Troca todos os monitores de uma vez**, ou um por um.
 - **Aplica modos:** um toque ajusta as entradas, as telas ligadas no Windows, a saída de som e o Big Picture do Steam ou do Hydra.
+- **Liga a TV junto** (LG com webOS): o modo acende a TV pela rede e a põe na entrada do PC; outro modo a desliga. [Como conectar](docs/compatibilidade.md#tv-lg-webos).
 - **Liga e desliga o PC** pelo iPhone. Para ligar, usa Wake-on-LAN.
 - **Pareia por QR code.** Você não digita IP nem senha.
 - **Funciona sem o celular:** teclas de atalho globais, menu na bandeja do Windows e linha de comando.

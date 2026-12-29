@@ -26,7 +26,7 @@ export const PASSOS: Passo[] = [
   {
     id: 'modos',
     titulo: 'Prepare tudo com um modo',
-    texto: 'Monitores, telas, som, Steam e Hydra mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde.',
+    texto: 'Monitores, telas, som, TV, Steam e Hydra mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde.',
   },
   {
     id: 'desligar',
@@ -52,7 +52,7 @@ export const EXEMPLO_MODO: { nome: string; fatos: { icone: IconName; texto: stri
   nome: 'Jogar na TV',
   fatos: [
     { icone: 'logo-apple', texto: 'Monitores no Mac' },
-    { icone: 'tv-outline', texto: 'Liga a TV' },
+    { icone: 'tv-outline', texto: 'Liga a TV pela rede' },
     { icone: 'volume-high-outline', texto: 'Som na TV' },
     { icone: 'logo-steam', texto: 'Abre o Steam em tela cheia' },
   ],
@@ -66,7 +66,7 @@ export const APRESENTACAO = {
   },
   modos: {
     titulo: 'Um modo prepara tudo',
-    texto: 'Monitores, telas ligadas, som, Steam e Hydra mudam juntos. Um exemplo:',
+    texto: 'Monitores, telas ligadas, som, TV, Steam e Hydra mudam juntos. Um exemplo:',
   },
   parear: {
     titulo: 'Agora, conecte o PC',

@@ -29,9 +29,11 @@ Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilha
 | Aba | O que tem |
 |---|---|
 | Telas | começa pela **Mesa** (v0.9.0): um controle segmentado com um botão por computador ("PC" | "Mac") vira todos os monitores da mesa para ele, com códigos explícitos por monitor; a linha embaixo diz o que cada monitor mostra e, ao tocar, abre um controle por monitor. Com um modo ativo, o botão marcado é o do computador dono dele ("Aparece em"), mesmo que o modo mande os monitores para outro: "Jogar na TV", do PC, marca PC (v0.13.1); sem modo ativo, é o que os monitores mostram. Desde a v0.9.1 (agente 0.8.0), quando o PC não lê um monitor pelo DDC (ele desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou, com "(última troca)" na linha do monitor; durante a troca, o botão tocado já aparece marcado, e cada computador sem agente próprio (o Mac) mostra "Na mesa", "Parte da mesa" ou "Fora da mesa". Modos que só posicionam a mesa saem da grade (seguem valendo em teclas, comando, Atalhos e caixa; em Ajustes → Modos aparecem como "Posição da Mesa"). Depois, estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
-| Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores** (pareamento por QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
+| Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **TV** (v0.15.0), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores** (pareamento por QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
 
 **Redesenho da v0.11.0** (componentes em `src/pickers.tsx`): escolhas em **blocos com ícone** (`ChoiceTiles`: logotipo do Windows ou da Apple, monitor, TV) no lugar de listas de texto; o **som do modo** é uma lista só, em que tocar numera as saídas na ordem de preferência (1, 2, 3…) e tocar de novo tira, sem setas; a **tecla de atalho** é uma grade de teclas (`KeyPicker`); **Monitores** tem um cartão por monitor e uma linha por computador com a entrada dele; em **Computadores**, cada computador aparece uma vez e abre a própria tela (nome, entradas, reiniciar, esquecer ou remover), e adicionar um pede o nome antes. Só as abas têm título grande.
+
+**TV nos modos (v0.15.0):** Ajustes → TV procura a TV LG, espera a pessoa aceitar na tela dela e mostra em qual HDMI o PC está, com "Ligar agora" e "Desligar agora" para testar. No editor de modo, o item TV escolhe entre ligar no PC, desligar e não mexer. Com um agente anterior à 0.10.0, o app avisa para atualizar o PC.
 
 **Som na hora (v0.14.0):** em Ajustes → Modos → (o modo) → Som, "Usar agora" ao lado de cada saída troca o som do PC na hora (`POST /mode` só com áudio, o mesmo da folha "Saída de som"). É uma troca avulsa: não grava nada no modo, e aplicar o modo de novo traz de volta a ordem dele. A saída atual mostra "Em uso"; com a lista aberta, o app relê `GET /audio` a cada 3 s, e uma saída desconectada fica sem botão. Se a saída escolhida não está na lista do modo em uso, ele deixa de aparecer como ativo.
 
@@ -79,6 +81,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/components/QrScanner.tsx` | Câmera (expo-camera) que lê o QR code do launcher |
 | `src/api.ts` | Cliente HTTP do agente (token no header `X-Switch-Token`) |
 | `src/shortcuts.ts` | Monta os dados da tela Atalhos (endereço `.local`, IP, MAC e URLs com `origin=iphone`), sem o token |
+| `src/useTv.ts` | A TV conectada ao PC (`GET /tv`), relida quando a tela aparece |
 | `src/macBridge.ts` | Ponte no Mac: endereço e token (AsyncStorage), `GET /health`, `POST /wol` e o último MAC do PC visto |
 | `src/storage.ts` | AsyncStorage; cadastro inicial vazio |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |

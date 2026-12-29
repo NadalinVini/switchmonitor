@@ -93,7 +93,7 @@
     },
     "modos-grade": {
       "view": "telas", "kind": "Área", "title": "Modos", "click": false,
-      "body": "Cada botão prepara várias coisas de uma vez: monitores, telas ligadas, som, Steam e Hydra. Um toque aplica, sem pedir confirmação."
+      "body": "Cada botão prepara várias coisas de uma vez: monitores, telas ligadas, som, TV, Steam e Hydra. Um toque aplica, sem pedir confirmação."
     },
     "modo-ativo": {
       "view": "telas", "kind": "Modo", "title": "Modo ativo",
@@ -137,6 +137,10 @@
     "aj-modos": {
       "view": "ajustes", "kind": "Ajuste", "title": "Modos",
       "body": "Crie, mude ou apague os modos que aparecem na aba Telas."
+    },
+    "aj-tv": {
+      "view": "ajustes", "kind": "Ajuste", "title": "TV",
+      "body": "Conecta uma TV LG ao PC, para os modos a ligarem e desligarem. Você aceita o pedido uma vez, com o controle remoto."
     },
     "aj-energia": {
       "view": "ajustes", "kind": "Ajuste", "title": "Ao desligar o PC",
@@ -187,7 +191,7 @@
     "modo-novo": {
       "view": "modos", "kind": "Botão", "title": "Criar um modo",
       "body": "Começa um modo vazio. Ele só é criado quando você escolhe a primeira coisa que ele deve mudar.",
-      "steps": ["Toque em <b>Novo modo</b> e dê um nome.", "Escolha os monitores, as telas, o som, o Steam ou o Hydra.", "Volte: já está salvo e aparece na aba Telas."],
+      "steps": ["Toque em <b>Novo modo</b> e dê um nome.", "Escolha os monitores, as telas, o som, a TV, o Steam ou o Hydra.", "Volte: já está salvo e aparece na aba Telas."],
       "notes": [["tip", "O que ficar em “Não mexer” continua como estava quando você aplicar o modo."]]
     },
     "modos-posicoes": {
@@ -217,6 +221,12 @@
       "body": "Por onde o som do PC sai neste modo, em ordem de preferência.",
       "steps": ["Toque nas saídas na ordem que prefere: 1, 2, 3…", "Toque de novo em uma para tirar.", "Para trocar o som do PC na hora, sem mudar o modo, toque em <b>Usar agora</b>."],
       "notes": [["tip", "Se a primeira não estiver disponível, o PC usa a próxima."]]
+    },
+    "ed-tv": {
+      "view": "modo", "kind": "Seletor", "title": "TV",
+      "body": "Liga a TV pela rede e a põe na entrada do PC, antes de tudo; ou a desliga, no fim. Assim você troca de modo e já encontra a TV pronta.",
+      "steps": ["Conecte a TV uma vez em <b>Ajustes → TV</b>.", "Aqui, escolha <b>Ligar no PC</b> ou <b>Desligar</b>."],
+      "notes": [["tip", "A TV só desliga se estiver mostrando o PC. Funciona com TVs LG com webOS."]]
     },
     "ed-steam": {
       "view": "modo", "kind": "Seletor", "title": "Steam Big Picture",
@@ -298,5 +308,5 @@
       "body": "Apaga os pareamentos deste celular, depois de confirmar. Os modos e monitores continuam no PC, e basta ler o QR code para voltar."
     }
   },
-  "tour": ["bandeja", "qr", "parear-botao", "abas", "mesa", "mesa-troca", "mesa-linha", "mesa-monitor", "estado-pc", "modos-grade", "modo-ativo", "modo-tv", "desligar", "sem-resposta", "ligar", "espera", "aj-modos", "modo-novo", "ed-telas", "ed-som", "ed-tecla", "en-mesa", "aj-computadores", "co-qr", "mon-entrada", "hi-lista"]
+  "tour": ["bandeja", "qr", "parear-botao", "abas", "mesa", "mesa-troca", "mesa-linha", "mesa-monitor", "estado-pc", "modos-grade", "modo-ativo", "modo-tv", "desligar", "sem-resposta", "ligar", "espera", "aj-modos", "modo-novo", "ed-telas", "ed-som", "ed-tv", "ed-tecla", "en-mesa", "aj-computadores", "co-qr", "mon-entrada", "hi-lista"]
 }

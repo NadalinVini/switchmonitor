@@ -46,9 +46,25 @@ No PC com Windows, com o cabo de vídeo ligado direto (sem dock nem hub):
 - **Mande sempre o código da entrada desejada.** Ler a entrada atual e "alternar" não é confiável em todos os monitores.
 - **A leitura de `0x60` pode vir com 2 bytes** (`0x0F0F`). A entrada é o byte baixo.
 - **Um monitor desligado no Windows não responde ao DDC.** O agente liga a tela, espera ela responder, troca a entrada e a desliga de novo, se for o caso.
-- **TVs costumam não ter DDC/CI.** Elas ainda entram nos modos: o Windows liga e desliga a tela e muda o som, só não troca a entrada da TV.
+- **TVs costumam não ter DDC/CI.** Elas ainda entram nos modos: o Windows liga e desliga a tela e muda o som. Uma TV LG com webOS também pode ser ligada, posta na entrada do PC e desligada, pela rede ([abaixo](#tv-lg-webos)).
 - **O IP do PC pode mudar.** O app procura o PC por `<nome-do-pc>.local` e depois pela rede. Reservar o IP no roteador evita a busca.
 - **Saídas de som HDMI somem quando a tela desliga.** Por isso o agente liga as telas antes de trocar o som.
+
+## TV LG (webOS)
+
+O agente fala com a TV pela rede local, sem nuvem. O PC precisa estar num HDMI dela e na mesma rede.
+
+1. Na TV, abra Geral → Dispositivos → Dispositivos externos → Ligar TV com o celular e ative **Ligar via Wi-Fi**. Vale também para quem usa cabo de rede, e o nome muda conforme a versão.
+2. No app, vá em **Ajustes → TV → Procurar TV**, toque na TV e aceite o pedido com o controle remoto.
+3. Em **Ajustes → Modos**, escolha em cada modo o que ele faz com a TV: *Ligar no PC*, *Desligar* ou *Não mexer*.
+
+O que aprendemos testando:
+
+- **"Desligada" não é "fora da rede".** Com o início rápido, a TV aparece na busca e aceita a conexão, mas não responde ao registro. Só o estado `Active` prova que ela ligou.
+- **O Windows continua vendo a TV desligada**, e o EDID dela diz em qual HDMI o PC está.
+- **A troca de entrada pode ser aceita e ignorada.** O agente confere o que ficou na tela e manda de novo uma vez.
+- **Trocar a entrada exige a permissão `LAUNCH`** no pedido de conexão; sem ela a TV responde `401`.
+- **Uma atualização da TV pode mudar esse controle.** Se parar de funcionar, conecte a TV de novo antes de investigar.
 
 ## Casos conhecidos
 
