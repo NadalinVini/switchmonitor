@@ -5,8 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QrScanner } from './src/components/QrScanner';
+import { identityError } from './src/api';
+import { confirmAction } from './src/confirm';
+import { identify } from './src/identity';
 import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation';
-import { parsePairingLink, type PairingInfo } from './src/pairing';
+import { compareLink, parsePairingLink, type PairingInfo } from './src/pairing';
 import { StoreProvider, useStore } from './src/store';
 import { useTheme } from './src/theme';
 import { Apresentacao } from './src/tutorial/Apresentacao';
@@ -33,7 +36,33 @@ function Main() {
     [pairComputer],
   );
 
-  // QR code do launcher lido pela câmera do iPhone: o Expo Go abre o app com o link .../--/pair?... e já pareia.
+  /**
+   * Link que mudaria os pareamentos. Qualquer site ou app pode abrir um link destes, então a pessoa confirma antes; o QR
+   * code lido por dentro do app não passa por aqui.
+   */
+  const pairFromLink = useCallback(
+    async (info: PairingInfo, replaces: boolean) => {
+      const who = await identify(info, 5000);
+      if (who?.kind !== 'ok') {
+        // O Expo Go repete a cada abertura o link do primeiro QR: um token que não vale mais não interessa a quem já pareou.
+        // Sem `pair` aqui: ele perguntaria de novo ao endereço e poderia parear sem a confirmação.
+        if (!replaces) setNotice({ text: identityError({ name: info.name }, who).message, tone: 'error' });
+        return;
+      }
+      const address = info.agentUrl.replace(/^https?:\/\//, '');
+      const ok = await confirmAction({
+        title: `Parear com ${info.name}?`,
+        message: replaces
+          ? `Isto troca o acesso ao PC que já está pareado. Endereço: ${address}. Só continue se você acabou de ler o QR code no seu PC.`
+          : `Endereço: ${address}. Só continue se você acabou de ler o QR code no seu PC.`,
+        action: 'Parear',
+      });
+      if (ok) await pair(info);
+    },
+    [pair],
+  );
+
+  // QR code do launcher lido pela câmera do iPhone: o Expo Go abre o app com o link .../--/pair?...
   // O Expo Go guarda esse link e o repete a cada abertura, com o IP que o PC tinha no dia do QR. Para um PC já pareado
   // com o mesmo token não há o que parear: o endereço do link só é tentado em silêncio (o QR pode ser novo, depois de
   // o PC mudar de rede) e, se não responder, fica o que o app já usa.
@@ -42,10 +71,10 @@ function Main() {
     const info = parsePairingLink(url);
     if (!info) return;
     handledUrl.current = url;
-    const known = views.find((v) => !!info.agentId && v.agent.agentId === info.agentId && v.agent.token === info.token);
-    if (!known) void pair(info);
-    else if (known.agent.agentUrl !== info.agentUrl) void pairComputer(info);
-  }, [ready, url, views, pair, pairComputer]);
+    const change = compareLink(info, views.map((v) => v.agent));
+    if (change === 'moved') void pairComputer(info);
+    else if (change !== 'same') void pairFromLink(info, change === 'replaces');
+  }, [ready, url, views, pairComputer, pairFromLink]);
 
   const openScanner = useCallback(() => setScanning(true), []);
   const hideNotice = useCallback(() => setNotice(null), []);

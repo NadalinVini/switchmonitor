@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace SwitchMonitor.Agent;
 
@@ -23,6 +21,9 @@ public record TvPowerRequest(string? Action);
 public static class AgentHost
 {
     public static string Version => typeof(AgentHost).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    /// <summary>3 desde a v0.11.0: o PC prova quem é e aceita pedidos assinados.</summary>
+    public const int ApiVersion = 3;
 
     public static WebApplication Build(AgentConfig config, string[] args, bool console)
     {
@@ -53,47 +54,14 @@ public static class AgentHost
         builder.Services.AddSingleton(sp => new PowerService(sp.GetRequiredService<SetupStore>(), sp.GetRequiredService<HistoryStore>(),
             sp.GetRequiredService<IModeHardware>(), sp.GetRequiredService<ModeRunner>(), sp.GetRequiredService<IShutdown>(),
             sp.GetRequiredService<ILogger<PowerService>>()));
-        builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+        AgentAccess.AddServices(builder);
         builder.Logging.ClearProviders();
         if (console) builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
         builder.Logging.AddProvider(new FileLoggerProvider(Path.Combine(AgentConfig.Folder, "agent.log")));
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
         var app = builder.Build();
-        app.UseCors();
-
-        // Token compartilhado: tudo exceto /health exige X-Switch-Token. Lido a cada requisição,
-        // então "Gerar novo token" no launcher derruba na hora os aparelhos pareados.
-        app.Use(async (ctx, next) =>
-        {
-            if (HttpMethods.IsOptions(ctx.Request.Method) || ctx.Request.Path.StartsWithSegments("/health"))
-            {
-                await next();
-                return;
-            }
-            var token = ctx.Request.Headers["X-Switch-Token"].ToString();
-            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(config.Token)))
-            {
-                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await ctx.Response.WriteAsJsonAsync(new { error = "Token inválido ou ausente (header X-Switch-Token)." });
-                return;
-            }
-            await next();
-        });
-
-        app.MapGet("/health", () => new
-        {
-            id = config.Id,
-            name = config.Name,
-            os = "windows",
-            hostname = Network.HostName,
-            // IP atual na LAN: quem achou o agente por <hostname>.local guarda o IP (e continua podendo varrer a sub-rede).
-            address = Network.LanAddress()?.ToString(),
-            // MAC da mesma placa, para o Wake-on-LAN.
-            mac = Network.LanMac(),
-            version = Version,
-            api = 2,
-        });
+        AgentAccess.Use(app, config);
 
         app.MapGet("/monitors", async (MonitorService svc) => await svc.ListAsync());
 

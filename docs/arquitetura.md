@@ -22,10 +22,10 @@
 | Ao aplicar um modo, o agente liga as telas **antes** de trocar o áudio | A saída de áudio HDMI de uma tela só fica ativa com a tela ligada; o agente espera até 8 s ela aparecer. |
 | Para religar telas, o agente tenta primeiro `SDC_TOPOLOGY_SUPPLIED` | O Windows lembra resolução, posição e tela principal de cada conjunto de telas que já viu e reaplica. Conjunto inédito: monta a configuração na mão e o Windows escolhe o modo das telas que ligaram. |
 | A **TV LG** (webOS) é ligada, posta na entrada do PC e desligada pelo **agente do PC, direto pela rede local** (WebSocket SSAP e Wake-on-LAN) | TV não tem DDC, e placas de vídeo de PC em geral não mandam CEC. Pelo agente, serve a todas as origens (app, teclas, comando, caixa) sem nuvem nem programa extra. Fica atrás de interfaces (`ITvLink`, `ITvFinder`), para outra marca entrar depois. |
-| Autenticação por **token compartilhado** no header `X-Switch-Token` | Qualquer um na rede poderia apagar sua tela; o token é gerado na primeira execução. |
+| Autenticação por **token compartilhado**, que o app **nunca manda pela rede** (desde a v0.11.0): o PC prova que conhece o token, e o app assina cada pedido ([Autenticação](#autenticação-v0110)) | Qualquer um na rede poderia apagar sua tela. E mandar o token a quem respondesse com o `id` do PC, que é público, o entregaria a um aparelho que se passasse por ele. |
 | **Pareamento por QR code**: o launcher mostra endereço + token num QR; o app lê e se configura | Ninguém digita IP nem token. O token pode ser longo (24 caracteres) porque só a câmera o lê. |
 | O **link do Expo Go usa `<hostname>.local`**, não o IP | O Expo Go reabre o app mesmo depois de o IP mudar; o iPhone resolveu `.local` (Safari e Expo Go). |
-| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem responde `GET /health` com o mesmo `id` | Sem isso, uma troca de IP pelo roteador pararia tudo até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS e leva ~12 s no pior caso. |
+| Quando o IP do PC muda (DHCP), **o app reencontra o agente sozinho**: `<hostname>.local` (mDNS) e, se não der, varredura da sub-rede /24 do IP antigo, aceitando só quem prova que conhece o token (`GET /health` com desafio) | Sem isso, uma troca de IP pelo roteador pararia tudo até escanear o QR de novo. Reserva de DHCP no roteador continua recomendada, mas o app não pode depender dela. A varredura não depende de mDNS e leva ~12 s no pior caso. |
 | O PC roda um **launcher de bandeja** (agente + QR + servidor do Expo) que inicia com o Windows | Instalação sem configuração: abrir uma vez e escanear. |
 | Na primeira conexão com um PC sem cadastro (migração), o **PC acrescenta sozinho o "Mac"** como destino sem launcher, se o celular não tinha outro computador | O caso comum (PC + Mac, só o PC com launcher) funciona com um único scan. |
 | App em **Expo (React Native, TypeScript)**, rodando no iPhone via Expo Go; versão web para testar no Windows | Não há Mac de desenvolvimento no fluxo principal; o Mac pode compilar um build standalone depois. |
@@ -36,12 +36,12 @@ A janela do launcher mostra **um QR code só**. Ele leva um de dois links, com o
 
 | Link | Quando | Quem lê |
 |---|---|---|
-| `exp://<hostname>.local:8081/--/pair?<params>` | servidor do Expo rodando | câmera do iPhone (abre o app no Expo Go e pareia) e o scanner do app |
+| `exp://<hostname>.local:8081/--/pair?<params>` | servidor do Expo rodando | câmera do iPhone (abre o app no Expo Go, que pede para confirmar) e o scanner do app |
 | `switchmonitor://pair?<params>` | Expo fora do ar | só o scanner do app ("Escanear QR code") |
 
 `<params>` = `v=1&id=<id do agente>&name=<nome>&os=windows&url=<http://ip:7480 codificado>&token=<token>&host=<hostname>`.
 
-`host` é o nome do PC na rede (`Dns.GetHostName()`, o mesmo que o Windows anuncia por mDNS como `<hostname>.local`). QR codes antigos sem `host` continuam valendo: o app pega o nome em `GET /health`.
+`host` é o nome do PC na rede (`Dns.GetHostName()`, o mesmo que o Windows anuncia por mDNS como `<hostname>.local`). QR codes antigos sem `host` continuam valendo: o app pega o nome em `GET /info`.
 
 O link do Expo Go usa `<hostname>.local` (mDNS), não o IP. O servidor do Expo monta a URL do bundle a partir do `Host` pedido (pedir o manifesto como `meu-pc.local:8081` devolve o bundle em `http://meu-pc.local:8081/...`), então o Expo Go guarda o projeto pelo nome e reabre o app mesmo depois de o IP mudar. `"expoUseHostname": false` no `agent.json` volta ao IP, para redes em que mDNS não funcione. O parâmetro `url` (endereço do agente) continua com o IP; o app usa `.local` só na busca.
 
@@ -50,23 +50,37 @@ O Expo Go repete o link do QR code a cada abertura do app, com o IP daquele dia.
 O app (`app/src/pairing.ts`) aceita qualquer link que termine em `pair?...`, inclusive `http://localhost:8081/pair?...` na versão web. Ao parear:
 1. testa `GET /audio` com o token (uma rota v1 rápida; se falhar, não salva nada);
 2. reaproveita o computador com o mesmo `id` de agente ou a mesma URL (parear de novo só atualiza endereço e token);
-3. carrega o PC: `GET /health`, o cadastro (`GET /setup`; se o PC ainda não tem cadastro, a migração única com `POST /setup/import`, em que o PC acrescenta o "Mac" se o celular não tinha outro computador) e o estado (`GET /status`).
+3. carrega o PC: `GET /info`, o cadastro (`GET /setup`; se o PC ainda não tem cadastro, a migração única com `POST /setup/import`, em que o PC acrescenta o "Mac" se o celular não tinha outro computador) e o estado (`GET /status`).
 
 O app não descobre monitores nem sugere códigos: em `GET /setup`, o PC acrescenta ao cadastro os monitores com DDC que vê e sugere a entrada de cada computador (a entrada atual para ele mesmo, HDMI para o Mac e DP para o Windows).
 
 ### Endereço do agente muda (DHCP)
 
-O app guarda `agentUrl` (IP), `agentId` e `hostname` de cada computador. Antes de cada chamada a um agente (`app/src/store.tsx`, `callAgent`), faz um `GET /health` rápido (2,5 s) no endereço salvo e confere o `id`. Se não responder, ou responder outro `id` (outro aparelho ganhou aquele IP), procura o agente (`app/src/discovery.ts`):
-1. o endereço salvo de novo e `http://<hostname>.local:<porta>`, em paralelo; segue com o primeiro que responder com o mesmo `id`;
-2. se nada respondeu: todos os IPs da mesma /24 do IP antigo, na porta do agente, do mais perto ao mais longe do IP antigo, 32 por vez, 1,5 s cada; para no primeiro com o mesmo `id`.
+O app guarda `agentUrl` (IP), `agentId` e `hostname` de cada computador. Antes de cada chamada a um agente (`app/src/store.tsx`, `callAgent`), pergunta no endereço salvo se ali está mesmo o PC (`identify`, em `app/src/identity.ts`: `GET /health` com um desafio, 2,5 s). Quem diz ser o PC e não prova não recebe nada: o app pede para ler o QR code de novo. Se ninguém responder, ou se for outro PC, procura o agente (`app/src/discovery.ts`):
+1. o endereço salvo de novo e `http://<hostname>.local:<porta>`, em paralelo; segue com o primeiro que provar que é o PC;
+2. se nada respondeu: todos os IPs da mesma /24 do IP antigo, na porta do agente, do mais perto ao mais longe do IP antigo, 32 por vez, 1,5 s cada; para no primeiro que provar.
 
-Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/health`) e segue. Se achou por `.local`, grava o IP que o agente informa em `/health` (`address`), quando ele também responde: assim a próxima busca ainda tem uma sub-rede para varrer. O token só é enviado depois que o `id` bateu (`/health` é público).
-- Leituras (`loadAgent` e `readStatus` em `store.tsx`: `/health`, cadastro e estado; e o histórico): a busca roda em segundo plano; o computador aparece como "procurando…" e é relido inteiro quando for achado, sem segurar os outros computadores.
+Achou em outro endereço: grava o novo `agentUrl` (e o `hostname` do `/info`) e segue. Se achou por `.local`, grava o IP que o agente informa em `/info` (`address`), quando ele também responde: assim a próxima busca ainda tem uma sub-rede para varrer. Só vale quem prova que conhece o token: copiar o `id` não basta.
+- Leituras (`loadAgent` e `readStatus` em `store.tsx`: `/info`, cadastro e estado; e o histórico): a busca roda em segundo plano; o computador aparece como "procurando…" e é relido inteiro quando for achado, sem segurar os outros computadores.
 - Aplicar um modo e gravar o cadastro: esperam a busca e mandam o pedido para o endereço novo.
 - Busca sem sucesso: espera 60 s antes de varrer de novo o mesmo computador. Voltar ao app (AppState `active`) relê os agentes.
 - **App servido pelo Mac** (`expoHost`): com o servidor do Expo no PC, o Expo Go fechado não abre o app com o PC desligado. Com `"expoHost": "<nome-do-mac>.local"` no `agent.json`, o QR leva `exp://<nome-do-mac>.local:8081/--/pair?...` (o agente pareado continua sendo o PC) e o launcher não sobe o Expo. O servidor roda no Mac ([agent/mac-expo](../agent/mac-expo/README.md)). O Expo Go separa os dados do app por servidor: na mudança, é preciso parear e configurar a ponte uma vez.
 - **Expo Go**: o próprio app (JavaScript) vem do servidor do Expo pelo endereço do QR. Com o link por `<hostname>.local` (padrão), o Expo Go reabre o app depois de uma troca de IP. Quem pareou com um QR antigo (por IP) precisa escanear o QR novo **uma vez**. Com `expoUseHostname: false`, um Expo Go fechado tenta o IP antigo e pede novo QR.
 - O launcher detecta a troca de IP (`NetworkChange.NetworkAddressChanged`): atualiza a dica do ícone (`SwitchMonitor — PC · <ip>`), registra no `agent.log` e avisa num balão. A janela de pareamento já refaz o QR code a cada segundo. O agente escuta em todas as interfaces (`0.0.0.0`), então continua no ar sem reiniciar.
+
+## Autenticação (v0.11.0)
+
+O token sai do PC só pelo QR code. Depois disso, o app não o manda pela rede: PC e app mostram um ao outro que o conhecem. HMAC-SHA256 com o token como chave, partes separadas por `\n`, resultado em hexadecimal minúsculo.
+
+1. **O PC prova quem é.** O app manda `GET /health?c=<desafio>` (aleatório, 16 a 64 letras, números, `-` ou `_`). O PC responde com um `nonce` e `proof = HMAC(token, "switchmonitor/pc/1", id, desafio, nonce)`. Prova errada ou ausente: o app não manda mais nada àquele endereço.
+2. **O app assina o pedido.** `X-Switch-Auth: <nonce> <assinatura>`, com `assinatura = HMAC(token, "switchmonitor/pedido/1", método, caminho com a query, nonce, SHA-256 do corpo em hexadecimal)`. Cada nonce vale para um pedido, por 60 s, e some se o agente reiniciar.
+
+- Código: `agent/windows/RequestAuth.cs` e `AgentAccess.cs`; no app, `app/src/auth.ts` e `identity.ts`. Os testes dos dois lados leem os mesmos valores em `agent/tests/autenticacao.json`.
+- **`X-Switch-Token: <token>` continua aceito** para quem não assina: o comando `switchmonitor` (que só fala com `127.0.0.1`), os Atalhos do iPhone e a caixa da sala. Nesses dois últimos, o token passa pela rede. Um pedido com `X-Switch-Auth` é julgado só pela assinatura.
+- **Limites:** o conteúdo dos pedidos e das respostas continua sem criptografia na rede local, e a resposta não é assinada. A ponte no Mac usa o próprio token no cabeçalho, e ele só serve para ligar o PC.
+- **Atualize o PC antes do app.** Com um agente anterior à v0.11.0, o app novo mostra "desatualizado" e não manda o token. O app anterior continua funcionando com o agente novo.
+- **No celular**, os tokens ficam no Keychain, só naquele aparelho (`app/src/secrets.ts`); ao trocar de iPhone é preciso ler o QR code de novo. Na versão web ficam no armazenamento do navegador.
+- **Pareamento por link:** qualquer site ou app pode abrir um link `pair?...`. O app só aceita endereços da rede local e pergunta antes de parear ou de trocar um PC já pareado. O QR code lido por dentro do app não pergunta.
 
 ## API do agente (v2, desde a v0.5.0)
 
@@ -74,7 +88,8 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
 
 | Rota | O que faz |
 |---|---|
-| `GET /health` | O da v1, mais `mac` (MAC da placa da rede de casa, a mesma do `address`, para o Wake-on-LAN) e `api: 2`. |
+| `GET /health` | Pública. `{ "id", "os", "version", "api" }`; com `?c=<desafio>`, mais `nonce` e `proof` ([Autenticação](#autenticação-v0110)). `api: 3` desde a v0.11.0. |
+| `GET /info` | (v0.11.0) `{ "id", "name", "os", "hostname", "address", "mac", "version", "api" }`. `address` = IPv4 atual na LAN; `mac` = MAC da mesma placa, para o Wake-on-LAN; os dois `null` sem rede. |
 | `GET /setup` | Com cadastro: acrescenta os monitores com DDC que o PC vê, atualiza modelo e entradas aceitas dos que já estavam e completa os códigos de entrada que faltam (só grava se algo mudou); devolve `{ "initialized": true, "setup": <Setup> }`. Sem cadastro: `{ "initialized": false, "setup": <prévia> }`, o que a importação de um celular vazio criaria (este PC, o Mac e os modos "Tudo no …"), sem gravar nada. |
 | `PUT /setup` | Corpo: o `Setup` inteiro, com a `revision` que o app leu. Grava com a revisão seguinte e devolve `{ "initialized": true, "setup" }`. Cadastro inválido: `400 { "error" }`. Revisão diferente da do PC: `409 { "error": "O cadastro mudou no PC. Recarregue e tente de novo.", "setup": <o do PC> }`, com `setup: null` se o PC ficou sem cadastro. |
 | `POST /setup/import` | Migração do cadastro do app antigo (corpo abaixo). Se o PC já tem cadastro: `409 { "error": "O PC já tem cadastro.", "setup" }`. Senão guarda o corpo em `importado-do-celular.json`, monta o cadastro, grava e devolve `{ "initialized": true, "setup" }`. Se o cadastro montado não passa nas regras do `PUT`: `400 { "error" }`, sem gravar o cadastro (o corpo fica em `importado-do-celular.json`). |
@@ -236,7 +251,7 @@ O Expo Go não manda UDP, então o app não manda Wake-on-LAN. A **ponte no Mac*
 - Config: `~/.switchmonitor/ponte.json` = `{ "port": 7482, "token": "<aleatório>", "pcMac": "AA:BB:..." }`, criado com token novo se faltar. O token nunca vai para o log (`~/.switchmonitor/ponte.log`). `SWITCHMONITOR_PONTE_CONFIG` troca o caminho (testes).
 - `GET /health` (sem token) → `{ "name": "ponte-mac", "version": "0.1.0", "hostname": "...", "pcMac": "AA:BB:..." | null }`.
 - `POST /wol` (header `X-Switch-Token`), corpo `{ "mac"?: "AA-BB-.. | aa:bb:.. | aabbcc.." }`; sem `mac`, usa o `pcMac` guardado. Manda o pacote mágico 3 vezes para `255.255.255.255:9` e para o broadcast de cada interface IPv4 ativa, e guarda o MAC usado em `pcMac`. Responde `{ "ok": true, "error": null }`; `401` token errado; `400` MAC inválido ou nenhum MAC; `500` nenhum envio deu certo.
-- App: Configurações → Atalhos → "Ponte no Mac" guarda endereço (`<nome-do-mac>.local:7482`) e token só no celular (AsyncStorage; o app não usa expo-secure-store). Com os dois preenchidos, o botão "Ligar o PC" faz `POST /wol` com o último MAC do PC visto em `/health` (guardado no celular a cada carga do agente) e espera o `/health` do PC por até 3 min; sem a ponte, abre o Atalho do iPhone como antes.
+- App: Configurações → Atalhos → "Ponte no Mac" guarda endereço (`<nome-do-mac>.local:7482`) e token só no celular (o token, no Keychain). Com os dois preenchidos, o botão "Ligar o PC" faz `POST /wol` com o último MAC do PC visto em `/info` (guardado no celular a cada carga do agente) e espera o `/health` do PC por até 3 min; sem a ponte, abre o Atalho do iPhone como antes.
 
 ### Limite conhecido: app antigo apaga as teclas
 
@@ -275,13 +290,13 @@ Para voltar o PC a "sem cadastro": feche o launcher, apague `setup.json`, `setup
 
 Continua no ar desde a v0.5.0, sem mudança de contrato, ao lado da v2 (seção anterior).
 
-Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem `X-Switch-Token: <token>`. JSON em camelCase. CORS liberado (para a versão web do app).
+Base: `http://<ip>:7480`. Todas as rotas exceto `/health` exigem autorização ([Autenticação](#autenticação-v0110)). JSON em camelCase, corpo de até 1 MB. CORS só para páginas em `localhost` (a versão web do app, usada em testes).
 
 ### `GET /health`
 ```json
-{ "id": "a1b2c3d4e5f6", "name": "PC", "os": "windows", "hostname": "DESKTOP-XYZ", "address": "192.168.1.10", "version": "0.2.0" }
+{ "id": "a1b2c3d4e5f6", "os": "windows", "version": "0.11.0", "api": 3 }
 ```
-`id` é fixo por instalação (fica no `agent.json`). `hostname` = `Dns.GetHostName()` (vale `<hostname>.local` por mDNS). `address` = IPv4 atual na LAN (`null` sem rede; agentes antigos não mandam). O app usa `/health` sem token para reencontrar o agente quando o IP muda. Desde a v0.5.0 também traz `mac` e `api` (ver a v2).
+`id` é fixo por instalação (fica no `agent.json`). A rota é pública, então não conta nada do ambiente: até a v0.10.0 ela também trazia `name`, `hostname`, `address` e `mac`, que passaram para `GET /info`. Com `?c=<desafio>`, também traz `nonce` e `proof`.
 
 ### `GET /monitors`
 ```json

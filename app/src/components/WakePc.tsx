@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import { probeHealth } from '../api';
+import { identify } from '../identity';
 import { bridgeConfigured, bridgeWake, loadBridge, loadPcMac } from '../macBridge';
 import { useStore } from '../store';
 import type { Computer } from '../types';
@@ -34,7 +34,7 @@ async function loadLastWakeMs(): Promise<number | null> {
 /**
  * "Ligar o PC": o Expo Go não manda Wake-on-LAN. Com a ponte no Mac configurada, o app pede a ela (POST /wol)
  * com o último MAC do PC que viu; sem a ponte, abre um Atalho do iPhone (por nome) que manda o pacote.
- * Depois o app pergunta ao agente (GET /health, sem token) a cada 3 s e mostra uma barra de progresso:
+ * Depois o app pergunta se é o PC que responde (identity.ts) a cada 3 s e mostra uma barra de progresso:
  * a estimativa é o último tempo medido + 20 s (ou 120 s sem medição); o limite é o maior entre 3 min e 2x a estimativa.
  */
 export function WakePc({ computer }: { computer: Computer }) {
@@ -96,9 +96,9 @@ export function WakePc({ computer }: { computer: Computer }) {
       while (run.current === id && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, POLL_MS));
         if (run.current !== id) return;
-        const health = await probeHealth(computer.agentUrl, 2500);
+        const who = await identify(computer, 2500);
         if (run.current !== id) return;
-        if (health) {
+        if (who?.kind === 'ok' || who?.kind === 'outdated') {
           const took = Date.now() - t0;
           setTookMs(took);
           setPhase('on');

@@ -74,18 +74,28 @@ export interface AgentMonitor {
   supportedInputs: number[];
 }
 
+/** GET /health: pública, então só diz quem é. `nonce` e `proof` vêm quando o pedido leva um desafio (v0.11.0). */
 export interface AgentHealth {
-  id?: string;
+  id: string;
+  os: string;
+  version: string;
+  api?: number;
+  nonce?: string;
+  proof?: string;
+}
+
+/** GET /info: com autorização. */
+export interface AgentInfo {
+  id: string;
   name: string;
   os: string;
   hostname: string;
-  /** IP atual do agente na LAN (agentes antigos não mandam). */
+  /** IP atual do agente na LAN; null sem rede. */
   address?: string | null;
   version: string;
   /** Endereço MAC da placa de rede do PC (API v2). */
   mac?: string | null;
-  /** Versão da API do agente; 2 desde a v0.5.0. */
-  api?: number;
+  api: number;
 }
 
 export interface SwitchResult {

@@ -33,6 +33,22 @@ export function confirmDestructive({ title, message, action }: { title: string; 
   });
 }
 
+/** Pergunta simples, antes de fazer algo que a pessoa pode não ter pedido. */
+export function confirmAction({ title, message, action }: { title: string; message: string; action: string }): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+  return new Promise((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+        { text: action, onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
 /** Pede um texto curto no diálogo do sistema. null = cancelou. O Android não tem esse diálogo: usa o texto sugerido. */
 export function askText({ title, message, action, initial }: { title: string; message?: string; action: string; initial: string }): Promise<string | null> {
   if (Platform.OS === 'web') return Promise.resolve(window.prompt(message ? `${title}\n\n${message}` : title, initial));

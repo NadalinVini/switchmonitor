@@ -1,0 +1,33 @@
+{
+  "_": "Valores calculados por fora (Python hmac/hashlib). O agente e o app testam contra este arquivo: mudou aqui, mudou o contrato em docs/arquitetura.md.",
+  "token": "TokenDeTeste23456789Abcd",
+  "proof": {
+    "id": "a1b2c3d4e5f6",
+    "challenge": "00112233445566778899aabbccddeeff",
+    "nonce": "bm9uY2UtZGUtdGVzdGU",
+    "mac": "2e4ed82d53309c62c745b8f08004a2fc61b1a70f7598bc76e0d97bc0a5a41294"
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "target": "/status",
+      "nonce": "bm9uY2UtZGUtdGVzdGU",
+      "body": "",
+      "mac": "91fc0496c61841c79cdade75eedee06f8c22a9831390ad3b5a71db90baf84a05"
+    },
+    {
+      "method": "POST",
+      "target": "/modes/jogar-na-tv/apply?origin=app",
+      "nonce": "bm9uY2UtZGUtdGVzdGU",
+      "body": "",
+      "mac": "10a29ab696e5d22bb3527f74529d71858d6deb385e5a5978ac0978a36d02e113"
+    },
+    {
+      "method": "PUT",
+      "target": "/setup",
+      "nonce": "bm9uY2UtZGUtdGVzdGU",
+      "body": "{\"nome\":\"Reunião\"}",
+      "mac": "9192868637fba40f81a417738d2c1b3a02b05d32e81424b0212dddfebf328704"
+    }
+  ]
+}

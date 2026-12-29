@@ -26,6 +26,11 @@
     <ProjectReference Include="..\..\cli\SwitchMonitor.Cli.csproj" />
   </ItemGroup>
 
+  <!-- O contrato da autenticação, o mesmo que os testes do app leem. -->
+  <ItemGroup>
+    <None Include="..\autenticacao.json" Link="autenticacao.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="SwitchMonitor.Agent" />

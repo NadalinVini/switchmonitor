@@ -40,7 +40,7 @@
     },
     "qr": {
       "view": "parear", "kind": "QR code", "title": "QR code de pareamento",
-      "body": "Leva o endereço do PC e a chave de acesso. Ao ler, o app abre no iPhone já pareado. O desta página é só um desenho.",
+      "body": "Leva o endereço do PC e a chave de acesso. Ao ler, o app abre no iPhone e pergunta se você quer parear. O desta página é só um desenho.",
       "steps": ["Instale o <b>Expo Go</b> no iPhone e entre nele com a mesma conta Expo usada no PC.", "Aponte a câmera do iPhone para o QR code e toque no aviso que aparece.", "Se o iPhone perguntar sobre acesso à rede local, permita."],
       "notes": [["req", "iPhone e PC no mesmo Wi-Fi ou na mesma rede."], ["privacy", "Quem lê este QR code consegue controlar o PC pela rede. Não mande foto dele para ninguém."]]
     },

@@ -20,7 +20,7 @@ Na primeira execução:
 - cria `%USERPROFILE%\.switchmonitor\agent.json` com id, nome (o nome do computador), porta (7480) e um **token** aleatório;
 - liga o **início automático com o Windows** (`HKCU\...\Run`, dá para desligar no menu da bandeja);
 - abre a janela **Parear celular** com **um QR code**:
-  - com o Expo rodando, ele leva o link do Expo Go (`exp://<ip>:8081/--/pair?...`): a câmera do iPhone abre o app e já pareia, e o botão "Escanear QR code" do app também lê;
+  - com o Expo rodando, ele leva o link do Expo Go (`exp://<ip>:8081/--/pair?...`): a câmera do iPhone abre o app, que pede para confirmar o pareamento, e o botão "Escanear QR code" do app também lê;
   - sem o Expo, ele leva `switchmonitor://pair?...`, que só o botão "Escanear QR code" do app lê (a janela avisa).
 - O botão ↻ gera um token novo (pede um segundo clique, porque desconecta os celulares pareados).
 

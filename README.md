@@ -97,7 +97,7 @@ dotnet build agent/windows
 
 O ícone aparece na bandeja do Windows, e uma janela mostra o QR code. Se o Windows perguntar sobre a rede, permita. O agente passa a iniciar com o Windows; dá para desligar isso na mesma janela.
 
-**3. Aponte a câmera do iPhone para o QR code.** O Expo Go abre o app já pareado. Quando o iPhone perguntar sobre a rede local, permita.
+**3. Aponte a câmera do iPhone para o QR code.** O Expo Go abre o app: toque em **Parear**. Quando o iPhone perguntar sobre a rede local, permita.
 
 **4. Confira as entradas** em **Ajustes → Monitores**: em qual entrada está o cabo de cada computador. O PC já sugere.
 
@@ -172,7 +172,7 @@ Para mudar o código, crie um branch, rode as verificações e abra um pull requ
 ```powershell
 dotnet test agent/tests/SwitchMonitor.Agent.Tests
 dotnet test agent/tests/SwitchMonitor.MacBridge.Tests
-cd app; npx tsc --noEmit
+cd app; npm test; npx tsc --noEmit
 ```
 
 Nunca envie o seu token, endereço MAC ou número de série em issues, imagens ou commits.

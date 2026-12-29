@@ -7,7 +7,7 @@ namespace SwitchMonitor.Agent;
 
 /// <summary>
 /// Janela "Parear celular": um QR code só, desenhado à mão no tema escuro (ver Theme).
-/// Com o Expo rodando, o QR leva o link do Expo Go (a câmera do iPhone abre o app e pareia; o scanner do app
+/// Com o Expo rodando, o QR leva o link do Expo Go (a câmera do iPhone abre o app, que pede para confirmar; o scanner do app
 /// também lê). Sem o Expo, leva o link switchmonitor:// (só o scanner do app lê).
 /// Medidas em pixels lógicos (96 dpi), multiplicadas pela escala da tela.
 /// </summary>
@@ -220,7 +220,7 @@ public sealed class PairingForm : Form
         else
         {
             (glyph, eyebrow, title) = (Theme.GlyphCamera, "PAREAR CELULAR", "Aponte a câmera do iPhone");
-            description = "Abre o app no Expo Go e já pareia. Dentro do app, também dá para ler em Computadores → Escanear QR code.";
+            description = "Abre o app no Expo Go; confirme lá para parear. Dentro do app, também dá para ler em Computadores → Escanear QR code.";
             qr = expoStatus == Status.Ok ? _links.ExpoLink : null;
         }
 

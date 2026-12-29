@@ -6,7 +6,7 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 
 1. Instale o **Expo Go** pela App Store. Desde o Expo Go 57, **a mesma conta Expo precisa estar logada no PC (`npx expo login`) e no Expo Go** (ícone de conta no canto superior direito); sem isso aparece "You need to be signed in to Expo Go and Expo CLI" ([docs](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/)).
 2. No PC, abra o launcher (`agent/windows`, ver [README](../agent/windows/README.md)). Ele sobe o agente e o servidor do Expo e mostra a janela **Parear celular**.
-3. Aponte a **câmera do iPhone** para o QR code. O Expo Go abre o app e já pareia o PC. O cadastro (computadores, monitores e modos) vem do PC (`GET /setup`, com a migração única descrita abaixo). Destinos macOS entram em **Computadores** com **+ Mac**. O iPhone e o PC precisam estar no mesmo Wi-Fi.
+3. Aponte a **câmera do iPhone** para o QR code. O Expo Go abre o app, que pede para confirmar o pareamento com o PC. O cadastro (computadores, monitores e modos) vem do PC (`GET /setup`, com a migração única descrita abaixo). Destinos macOS entram em **Computadores** com **+ Mac**. O iPhone e o PC precisam estar no mesmo Wi-Fi.
 4. Na primeira vez, o iOS pergunta sobre **acesso à rede local**: permita.
 5. Aba **Telas** → toque no modo que quer aplicar. Na primeira conexão com o agente v0.5.0, o app migra sozinho para o PC o que o celular tinha (veja "Onde fica o cadastro").
 
@@ -51,7 +51,7 @@ Nas notas de versão abaixo, "Configurações → X" corresponde hoje a **Ajuste
 
 **Ligar o PC (v0.6.1 do app):** o Expo Go não manda Wake-on-LAN. Com o PC sem resposta, a tela inicial mostra "Ligar o PC", que abre o atalho do app Atalhos de mesmo nome (editável em Configurações → Atalhos, guardado só no celular) e espera o PC responder por até 3 min. Receita: [docs/atalhos-iphone.md](../docs/atalhos-iphone.md).
 
-**Ponte no Mac (v0.7.0 do app):** com endereço e token preenchidos em Configurações → Atalhos → Ponte no Mac (guardados só no celular, AsyncStorage), "Ligar o PC" pede o Wake-on-LAN ao Mac (`POST /wol` em `<nome-do-mac>.local:7482`) com o último MAC do PC visto em `/health`, sem precisar do app Atalhos. "Testar a ponte" faz `GET /health` e mostra o MAC que a ponte guardou. Instalação: [agent/mac-bridge/README.md](../agent/mac-bridge/README.md).
+**Ponte no Mac (v0.7.0 do app):** com endereço e token preenchidos em Configurações → Atalhos → Ponte no Mac (guardados só no celular; o token, no Keychain), "Ligar o PC" pede o Wake-on-LAN ao Mac (`POST /wol` em `<nome-do-mac>.local:7482`) com o último MAC do PC visto em `/health`, sem precisar do app Atalhos. "Testar a ponte" faz `GET /health` e mostra o MAC que a ponte guardou. Instalação: [agent/mac-bridge/README.md](../agent/mac-bridge/README.md).
 
 ## Onde fica o cadastro
 
@@ -79,11 +79,14 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/store.tsx` | Estado, persistência, pareamento, cadastro do PC, migração, aplicação de modos e histórico |
 | `src/pairing.ts` | Lê os links de pareamento (`switchmonitor://pair?...`, `exp://.../--/pair?...`) |
 | `src/components/QrScanner.tsx` | Câmera (expo-camera) que lê o QR code do launcher |
-| `src/api.ts` | Cliente HTTP do agente (token no header `X-Switch-Token`) |
+| `src/api.ts` | Cliente HTTP do agente: confere quem responde e assina cada pedido |
+| `src/auth.ts`, `src/identity.ts` | Prova do PC e assinatura dos pedidos ([Autenticação](../docs/arquitetura.md#autenticação-v0110)) |
+| `src/secrets.ts` | Tokens no Keychain (`expo-secure-store`) |
 | `src/shortcuts.ts` | Monta os dados da tela Atalhos (endereço `.local`, IP, MAC e URLs com `origin=iphone`), sem o token |
 | `src/useTv.ts` | A TV conectada ao PC (`GET /tv`), relida quando a tela aparece |
-| `src/macBridge.ts` | Ponte no Mac: endereço e token (AsyncStorage), `GET /health`, `POST /wol` e o último MAC do PC visto |
-| `src/storage.ts` | AsyncStorage; cadastro inicial vazio |
+| `src/macBridge.ts` | Ponte no Mac: endereço e token, `GET /health`, `POST /wol` e o último MAC do PC visto |
+| `src/storage.ts` | Pareamentos no AsyncStorage, sem os tokens |
+| `tests/` | `npm test`: Node, com agentes falsos e módulos nativos em memória |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |
 | `src/screens/*` | Telas |
 | `src/tutorial/*` | Tutorial: textos, apresentação, tour e o que já foi visto |

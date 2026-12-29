@@ -24,7 +24,7 @@ O `expo login` é só na primeira vez, com a **mesma conta** do Expo Go no iPhon
 
 ## 3. No iPhone (uma vez, com o PC ligado)
 
-1. Aponte a câmera para o QR code do PC: o Expo Go abre o app a partir do Mac e pareia o PC.
+1. Aponte a câmera para o QR code do PC: o Expo Go abre o app a partir do Mac e pede para confirmar o pareamento com o PC.
 2. Preencha de novo **Ajustes → Ponte no Mac**. O Expo Go separa os dados do app por servidor, então os do endereço antigo não vêm junto. O cadastro de monitores e modos não se perde, porque fica no PC.
 3. Daí em diante, no Expo Go, abra o projeto do endereço do **Mac**. O do PC, se ainda aparecer, não abre mais.
 

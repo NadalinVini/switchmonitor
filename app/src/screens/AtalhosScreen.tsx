@@ -1,11 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { probeHealth } from '../api';
+import { agent } from '../api';
 import { shortcutInfo } from '../shortcuts';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
-import type { AgentHealth } from '../types';
+import type { AgentInfo } from '../types';
 import { ButtonRow, Cell, Disclosure, Field, Group, Note, Screen, SecondaryButton, useAccordion } from '../ui';
 import { DEFAULT_WAKE_SHORTCUT, loadWakeShortcutName, saveWakeShortcutName } from '../wakeShortcut';
 
@@ -39,25 +39,28 @@ function CopyRow({
 
 function AgentShortcuts({ view, showName }: { view: AgentView; showName: boolean }) {
   const t = useTheme();
-  const [health, setHealth] = useState<AgentHealth | null>(null);
+  const [pcInfo, setPcInfo] = useState<AgentInfo | null>(null);
   const [showToken, setShowToken] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-  const url = view.agent.agentUrl;
+  const pc = view.agent;
   const { open, toggle } = useAccordion();
   const k = (name: string) => `${view.agent.id}:${name}`;
 
   useEffect(() => {
     let alive = true;
-    probeHealth(url, 2500).then((h) => alive && setHealth(h));
+    agent.info(pc).then(
+      (i) => alive && setPcInfo(i),
+      () => {},
+    );
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [pc]);
 
   // Some do estado quando o app sai da tela; o token não fica guardado em nenhum outro lugar.
   useEffect(() => () => setShowToken(false), []);
 
-  const info = shortcutInfo(view.agent, view.setup, health);
+  const info = shortcutInfo(view.agent, view.setup, pcInfo);
   const copy = async (key: string, value: string) => {
     await Clipboard.setStringAsync(value);
     setCopied(key);

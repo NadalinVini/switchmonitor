@@ -25,6 +25,12 @@
       "skillPath": "skills/make-tour/SKILL.md",
       "source": "henriquescastilho/make-tour",
       "sourceType": "github"
+    },
+    "security-audit": {
+      "commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "source": "cloudflare/security-audit-skill",
+      "sourceType": "github"
     }
   },
   "version": 2

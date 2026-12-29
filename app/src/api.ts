@@ -1,6 +1,8 @@
+import { sign } from './auth';
+import { identify, takeNonce, type Identity } from './identity';
 import type {
   AgentAudioDevice,
-  AgentHealth,
+  AgentInfo,
   AgentStatus,
   Computer,
   LegacyImport,
@@ -32,11 +34,15 @@ export class AgentError extends Error {
   /** True quando o agente não respondeu a tempo (o pedido pode ter chegado mesmo assim). */
   readonly timedOut: boolean;
 
-  constructor(message: string, status: number | null = null, timedOut = false) {
+  /** True quando o SwitchMonitor do PC é antigo demais para este app. */
+  readonly outdated: boolean;
+
+  constructor(message: string, status: number | null = null, timedOut = false, outdated = false) {
     super(message);
     this.name = 'AgentError';
     this.status = status;
     this.timedOut = timedOut;
+    this.outdated = outdated;
   }
 }
 
@@ -44,8 +50,29 @@ function baseUrl(computer: Computer): string {
   return computer.agentUrl.trim().replace(/\/+$/, '');
 }
 
+const HANDSHAKE_TIMEOUT_MS = 4000;
+
+/** Confere que quem está no endereço é o PC pareado e devolve o nonce do próximo pedido. Senão, falha sem mandar nada. */
+async function nonceFor(computer: Computer): Promise<string> {
+  const saved = takeNonce(computer);
+  if (saved) return saved;
+  const who = await identify(computer, HANDSHAKE_TIMEOUT_MS);
+  if (who?.kind === 'ok' && who.health.nonce) return who.health.nonce;
+  throw identityError(computer, who);
+}
+
+/** Por que o app não fala com quem respondeu naquele endereço. */
+export function identityError(computer: Pick<Computer, 'name'>, who: Identity | null): AgentError {
+  if (who?.kind === 'refused') return new AgentError(`${computer.name}: token inválido`, 401);
+  if (who?.kind === 'other') return new AgentError(`${computer.name}: outro computador respondeu no endereço salvo`);
+  if (who?.kind === 'outdated')
+    return new AgentError(`O SwitchMonitor do PC está desatualizado (v${who.health.version}). Feche o launcher, atualize e abra de novo.`, null, false, true);
+  return new AgentError(`${computer.name}: não foi possível conectar`);
+}
+
 async function request<T>(computer: Computer, path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<T> {
   if (!computer.agentUrl.trim()) throw new AgentError(`${computer.name}: sem agente configurado`);
+  const nonce = await nonceFor(computer);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -54,7 +81,7 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        'X-Switch-Token': computer.token.trim(),
+        'X-Switch-Auth': `${nonce} ${sign(computer.token.trim(), init.method ?? 'GET', path, nonce, typeof init.body === 'string' ? init.body : '')}`,
         ...(init.headers ?? {}),
       },
     });
@@ -73,30 +100,9 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
   }
 }
 
-/**
- * GET /health num endereço qualquer, sem token (a rota é pública). Usado na busca do agente quando o IP muda.
- * `signal` cancela a busca inteira; devolve null em qualquer falha.
- */
-export async function probeHealth(url: string, timeoutMs: number, signal?: AbortSignal): Promise<AgentHealth | null> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  signal?.addEventListener('abort', abort);
-  const timer = setTimeout(abort, timeoutMs);
-  try {
-    const res = await fetch(url.replace(/\/+$/, '') + '/health', { signal: controller.signal });
-    if (!res.ok) return null;
-    const body = (await res.json()) as AgentHealth;
-    return body && typeof body === 'object' ? body : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
-  }
-}
-
 export const agent = {
-  health: (c: Computer) => request<AgentHealth>(c, '/health'),
+  /** Nome, IP e MAC do PC. */
+  info: (c: Computer) => request<AgentInfo>(c, '/info'),
   /** Reinício limpo do PC (shutdown /r /f em 5 s). */
   restart: (c: Computer) => request<{ ok: boolean; error: string | null }>(c, '/power/restart', { method: 'POST' }, 10000),
   /** Desliga o PC (shutdown /s /f em 5 s, depois de passar a mesa para o Mac se a regra estiver ligada). */

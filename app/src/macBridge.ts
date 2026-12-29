@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { adoptSecret, deleteSecret, writeSecret } from './secrets';
 
 /**
  * Ponte no Mac (agent/mac-bridge): o Expo Go não manda UDP, então o app pede ao Mac, sempre ligado,
- * que mande o Wake-on-LAN. Endereço e token ficam só neste celular, no AsyncStorage (o app não usa
- * expo-secure-store). O último MAC do PC visto no /health também fica guardado: com o PC desligado não há /health.
+ * que mande o Wake-on-LAN. O endereço fica só neste celular, e o token, no Keychain (secrets.ts).
+ * O último MAC do PC visto no /info também fica guardado: com o PC desligado não há a quem perguntar.
  */
 const KEY = 'switchmonitor/macBridge';
 const MAC_KEY = 'switchmonitor/pcMac/';
+const SECRET = 'ponte';
 
 export interface MacBridge {
   /** Como o usuário digitou, por exemplo `mac-mini.local:7482`. */
@@ -25,7 +27,10 @@ export async function loadBridge(): Promise<MacBridge> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     const v = raw ? (JSON.parse(raw) as Partial<MacBridge>) : {};
-    return { address: (v.address ?? '').trim(), token: (v.token ?? '').trim() };
+    const address = (v.address ?? '').trim();
+    const { token, moved } = await adoptSecret(SECRET, v.token?.trim());
+    if (moved) await AsyncStorage.setItem(KEY, JSON.stringify({ address }));
+    return { address, token };
   } catch {
     return { address: '', token: '' };
   }
@@ -33,8 +38,10 @@ export async function loadBridge(): Promise<MacBridge> {
 
 export async function saveBridge(b: MacBridge): Promise<void> {
   const clean = { address: b.address.trim(), token: b.token.trim() };
-  if (!clean.address && !clean.token) await AsyncStorage.removeItem(KEY);
-  else await AsyncStorage.setItem(KEY, JSON.stringify(clean));
+  if (clean.address) await AsyncStorage.setItem(KEY, JSON.stringify({ address: clean.address }));
+  else await AsyncStorage.removeItem(KEY);
+  if (clean.token) await writeSecret(SECRET, clean.token);
+  else await deleteSecret(SECRET);
 }
 
 export function bridgeConfigured(b: MacBridge): boolean {
@@ -96,7 +103,7 @@ export async function bridgeWake(b: MacBridge, mac: string | null): Promise<{ ok
   return { ok: true, error: null };
 }
 
-/** Guarda o MAC do PC visto no /health, para ligá-lo quando estiver desligado. */
+/** Guarda o MAC do PC visto no /info, para ligá-lo quando estiver desligado. */
 export async function rememberPcMac(computerId: string, mac: string | null | undefined): Promise<void> {
   if (!mac) return;
   try {

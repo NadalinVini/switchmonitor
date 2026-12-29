@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { agent, AgentError, probeHealth } from './api';
+import { agent, AgentError, identityError } from './api';
 import { findAgent } from './discovery';
+import { identify, keepNonce } from './identity';
 import { rememberPcMac } from './macBridge';
 import { audioShort, parseAt, statusAfterMode } from './modes';
 import type { PairingInfo } from './pairing';
 import { putAudioFirst } from './setupEdits';
 import { defaultState, loadState, newId, saveState, type PersistedState } from './storage';
-import type { AgentAudioDevice, AgentHealth, AgentStatus, Computer, LegacyImport, ModeRunResult, NamedRef, Setup, SetupResponse } from './types';
+import type { AgentAudioDevice, AgentInfo, AgentStatus, Computer, LegacyImport, ModeRunResult, NamedRef, Setup, SetupResponse } from './types';
 
 type RelocateResult = { kind: 'moved'; computer: Computer } | { kind: 'same' } | { kind: 'notFound' } | { kind: 'skipped' };
 
@@ -16,7 +17,7 @@ export interface PairResult {
   message: string;
 }
 
-/** Conexão com o agente. `outdated`: agente sem a API v2 (anterior à v0.5.0). */
+/** Conexão com o agente. `outdated`: agente que não prova quem é (anterior à v0.11.0). */
 export type AgentLink = 'checking' | 'online' | 'searching' | 'offline' | 'outdated';
 
 /** Um PC pareado, do jeito que as telas mostram. */
@@ -41,7 +42,7 @@ interface Store {
   ready: boolean;
   views: AgentView[];
   refreshing: boolean;
-  /** Carrega de novo todos os agentes: /health, cadastro (com a migração, uma vez) e estado. */
+  /** Carrega de novo todos os agentes: /info, cadastro (com a migração, uma vez) e estado. */
   refresh: () => Promise<void>;
   applying: { agentLocalId: string; modeId: string } | null;
   lastResult: { agentLocalId: string; result: ModeRunResult } | null;
@@ -235,7 +236,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           delete lastFailedSearch.current[c.id];
           const current = persistedRef.current.agents.find((x) => x.id === c.id);
           if (!current) return { kind: 'notFound' };
-          const hostname = found.health.hostname || current.hostname;
+          const hostname = found.info?.hostname || current.hostname;
           if (found.url === current.agentUrl.trim().replace(/\/+$/, '')) {
             if (hostname !== current.hostname) update((s) => ({ ...s, agents: s.agents.map((x) => (x.id === c.id ? { ...x, hostname } : x)) }));
             return { kind: 'same' };
@@ -259,16 +260,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Chama o agente pelo endereço mais recente do pareamento. Antes, um GET /health rápido confere que quem está
-   * naquele endereço é o mesmo agente (id); se não for ou não responder, procura na rede antes de chamar.
+   * Chama o agente pelo endereço mais recente do pareamento. Antes, uma pergunta rápida confere que quem está naquele
+   * endereço é mesmo o PC (identity.ts); se for outro ou ninguém responder, procura na rede antes de chamar.
    * Sem isso, um IP morto só seria notado depois do tempo esgotado da chamada real.
+   * Quem diz ser o PC e não prova não recebe nada: o token mudou, e só o QR code resolve.
    * `background`: não espera a busca (leitura de estado); falha já e relê tudo quando o agente for achado.
    */
   const callAgent = useCallback(
     async function <T>(c: Computer, fn: (c: Computer) => Promise<T>, background = false): Promise<T> {
       let target = persistedRef.current.agents.find((x) => x.id === c.id) ?? c;
-      const health = await probeHealth(target.agentUrl, HEALTH_TIMEOUT_MS);
-      const same = !!health && (!target.agentId || !health.id || health.id === target.agentId);
+      const who = await identify(target, HEALTH_TIMEOUT_MS);
+      if (who?.kind === 'refused' || who?.kind === 'outdated') throw identityError(target, who);
+      const same = who?.kind === 'ok';
+      keepNonce(target, who);
       if (!same && background) {
         const name = target.name;
         relocate(target).then((r) => {
@@ -293,9 +297,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [relocate, patchRuntime],
   );
 
-  /** Pareado sem `agentId` ou `hostname` (QR antigo): aprende pelo /health, para reconhecer o PC e achá-lo por <hostname>.local. */
-  const learnFromHealth = useCallback(
-    (id: string, h: AgentHealth) => {
+  /** Pareado sem `agentId` ou `hostname` (QR antigo): aprende pelo /info, para reconhecer o PC e achá-lo por <hostname>.local. */
+  const learnFromInfo = useCallback(
+    (id: string, h: AgentInfo) => {
       const current = persistedRef.current.agents.find((a) => a.id === id);
       if (!current || (current.agentId && h.id && h.id !== current.agentId)) return;
       const agentId = current.agentId || h.id || undefined;
@@ -361,7 +365,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Carrega um agente, nesta ordem: /health (versão da API), cadastro e estado. Um segundo pedido para o mesmo
+   * Carrega um agente, nesta ordem: /info, cadastro e estado. Um segundo pedido para o mesmo
    * pareamento enquanto o primeiro corre espera o mesmo resultado.
    */
   const loadAgent = useCallback(
@@ -380,19 +384,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       const promise = (async () => {
         try {
-          const health = await callAgent(c, agent.health, true);
-          if (!health.api || health.api < 2) {
-            settle({
-              checked: true,
-              outdated: true,
-              status: null,
-              error: `O SwitchMonitor do PC está desatualizado (v${health.version}). Feche o launcher, atualize e abra de novo.`,
-              errorStatus: null,
-            });
-            return;
-          }
-          learnFromHealth(id, health);
-          void rememberPcMac(id, health.mac);
+          const info = await callAgent(c, agent.info, true);
+          learnFromInfo(id, info);
+          void rememberPcMac(id, info.mac);
 
           const setupKey = `setup:${id}`;
           const setupTicket = nextTicket(tickets.current, setupKey);
@@ -405,7 +399,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (tickets.current[statusKey] === statusTicket) patchRuntime(id, { status });
           settle({ checked: true, outdated: false, error: null, errorStatus: null });
         } catch (e) {
-          settle({ checked: true, outdated: false, error: (e as Error).message, errorStatus: httpStatus(e), status: null });
+          settle({ checked: true, outdated: e instanceof AgentError && e.outdated, error: (e as Error).message, errorStatus: httpStatus(e), status: null });
         }
       })();
       const entry = { agent: c, promise };
@@ -415,7 +409,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       return promise;
     },
-    [callAgent, learnFromHealth, patchRuntime, readOrImportSetup],
+    [callAgent, learnFromInfo, patchRuntime, readOrImportSetup],
   );
 
   const refresh = useCallback(async () => {
