@@ -27,7 +27,7 @@ function parseQuery(query: string): Record<string, string> {
  * O agente só existe na rede de casa: um link que aponta para fora dela não é do launcher.
  * A expressão exige o endereço inteiro (http, host e porta), sem usuário, caminho ou barra invertida.
  */
-function isLocalAddress(url: string): boolean {
+export function isLocalAddress(url: string): boolean {
   const host = /^https?:\/\/([a-z0-9.-]+)(?::\d{1,5})?$/i.exec(url)?.[1].toLowerCase();
   if (!host) return false;
   if (host === 'localhost' || /^[a-z0-9-]+\.local$/.test(host)) return true;

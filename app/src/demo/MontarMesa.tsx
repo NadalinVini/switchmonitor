@@ -1,15 +1,64 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getIpAddressAsync } from 'expo-network';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tapLight } from '../feedback';
 import { kindIcon, kindLabel } from '../pickers';
 import { useTheme } from '../theme';
 import type { ComputerKind } from '../types';
-import { Cell, Group, PrimaryButton, Row, SecondaryButton, SegmentedControl } from '../ui';
+import { Cell, Group, Note, PrimaryButton, ProgressBar, Row, SecondaryButton, SegmentedControl } from '../ui';
 import { useDemo } from './demo';
 import { DEFAULT_PARTS, LIMITS, type DemoParts } from './montar';
+import { scanNetwork, type NetworkFound } from './procurar';
 
 const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+
+function foundText({ pcs, tvs }: NetworkFound): string {
+  const tv = tvs === 0 ? 'Nenhuma TV LG respondeu: se você tem uma, ligue-a e procure de novo.' : tvs === 1 ? 'Achei uma TV LG e já marquei abaixo.' : `Achei ${tvs} TVs LG e já marquei abaixo.`;
+  const pc = pcs === 0 ? '' : ` ${pcs === 1 ? 'Um PC da rede já tem' : `${pcs} PCs da rede já têm`} o SwitchMonitor: você pode parear em vez de usar a demonstração.`;
+  return tv + pc;
+}
+
+/** Procura só quando a pessoa pede. Na versão web não há: lá o Expo pergunta o IP a um site de fora. */
+function Search({ onFound }: { onFound: (found: NetworkFound) => void }) {
+  const [progress, setProgress] = useState<number | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => () => stop.current?.abort(), []);
+  if (Platform.OS === 'web') return null;
+
+  const search = async () => {
+    tapLight();
+    const controller = new AbortController();
+    stop.current = controller;
+    setResult(null);
+    setProgress(0);
+    const ip = await getIpAddressAsync().catch(() => '');
+    const found = await scanNetwork(ip, { signal: controller.signal, onProgress: (p) => !controller.signal.aborted && setProgress(p) });
+    if (controller.signal.aborted) return;
+    setProgress(null);
+    setResult(found ? foundText(found) : 'Conecte o iPhone ao Wi-Fi de casa para procurar.');
+    if (found) onFound(found);
+  };
+
+  return (
+    <Group footer="Acha TVs LG e PCs que já têm o SwitchMonitor. Monitores e outros computadores não se identificam na rede: conte-os você.">
+      <Row icon="search" title={progress === null ? 'Procurar na minha rede' : 'Procurando…'} disabled={progress !== null} accessory="none" onPress={() => void search()} />
+      {progress !== null && (
+        <Cell>
+          <ProgressBar value={progress} />
+        </Cell>
+      )}
+      {result && (
+        <Cell>
+          <Note tone="label" style={{ marginTop: 0 }}>
+            {result}
+          </Note>
+        </Cell>
+      )}
+    </Group>
+  );
+}
 
 /** "Monte a sua mesa": o que a pessoa tem. Camada por cima do app, como a apresentação. */
 export function MontarMesa() {
@@ -41,6 +90,7 @@ export function MontarMesa() {
             <Row icon="play" title="Continuar a demonstração" onPress={resume} />
           </Group>
         )}
+        <Search onFound={({ tvs }) => tvs > 0 && setParts((p) => ({ ...p, tvs: Math.min(tvs, LIMITS.tvs) }))} />
         <Group header="Computadores" footer="O PC com Windows é quem troca as telas, por isso está sempre na mesa.">
           <Row icon={kindIcon('windows')} title="Windows" value="Troca as telas" />
           {others.map((kind, i) => (

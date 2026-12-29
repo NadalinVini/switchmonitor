@@ -128,7 +128,8 @@ test('todas as rotas que o app usa respondem', async () => {
   const headset = (await agent.audio(demoComputer)).find((d) => /Headset/.test(d.name))!;
   assert.equal((await agent.setAudio(demoComputer, headset)).audio?.ok, true);
   assert.equal((await agent.tvPower(demoComputer, 'on')).status, 'ok');
-  assert.equal((await agent.tvForget(demoComputer)).paired, false);
+  await agent.tvForget(demoComputer);
+  assert.equal((await agent.tv(demoComputer)).paired, false);
   const [achada] = await agent.tvSearch(demoComputer);
   assert.equal((await agent.tvPair(demoComputer, achada.id)).paired, true);
   assert.equal((await agent.tvInput(demoComputer, 3)).input, 3);
