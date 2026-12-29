@@ -15,6 +15,7 @@ import { MonitorsScreen } from './screens/MonitorsScreen';
 import { PonteMacScreen } from './screens/PonteMacScreen';
 import { EnergiaScreen } from './screens/PowerSection';
 import { TelasScreen } from './screens/TelasScreen';
+import { TvScreen } from './screens/TvScreen';
 import { useTheme } from './theme';
 import { Alvo } from './tutorial/tutorial';
 
@@ -26,6 +27,7 @@ export type AjustesStack = {
   /** modeId null = modo novo, ainda rascunho no celular. */
   Modo: { agentId: string; modeId: string | null };
   Energia: undefined;
+  Tv: undefined;
   PonteMac: undefined;
   Atalhos: undefined;
   Computadores: undefined;
@@ -84,6 +86,7 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Modos" component={ModesScreen} options={{ title: 'Modos' }} />
       <AjustesNav.Screen name="Modo" component={ModeEditorScreen} options={{ title: 'Modo' }} />
       <AjustesNav.Screen name="Energia" component={EnergiaScreen} options={{ title: 'Ao desligar o PC' }} />
+      <AjustesNav.Screen name="Tv" component={TvScreen} options={{ title: 'TV' }} />
       <AjustesNav.Screen name="PonteMac" component={PonteMacScreen} options={{ title: 'Ponte no Mac' }} />
       <AjustesNav.Screen name="Atalhos" component={AtalhosScreen} options={{ title: 'Atalhos do iPhone' }} />
       <AjustesNav.Screen name="Computadores" component={ComputersScreen} options={{ title: 'Computadores' }} />

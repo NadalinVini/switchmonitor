@@ -141,6 +141,28 @@ export type LiveView = Record<string, LiveSighting[]>;
 /** O que o modo faz com o Big Picture (Steam ou Hydra). */
 export type BigPictureAction = 'open' | 'close';
 
+/** O que o modo faz com a TV: ligar na entrada do PC (no começo) ou desligar (no fim). */
+export type TvAction = 'on' | 'off';
+
+/** GET /tv: a TV conectada ao PC. `input`: HDMI que vale (o escolhido ou o detectado). `reachable`: ligada e respondendo. */
+export interface TvStatus {
+  paired: boolean;
+  name: string | null;
+  input: number | null;
+  detectedInput: number | null;
+  reachable: boolean | null;
+}
+
+export interface TvFound {
+  id: string;
+  name: string;
+}
+
+export interface TvPowerResult {
+  status: 'ok' | 'fail' | 'skip';
+  message: string | null;
+}
+
 export interface NamedRef {
   id: string;
   name: string;
@@ -171,6 +193,8 @@ export interface Mode {
   steam: BigPictureAction | null;
   /** Big Picture do Hydra (agente 0.9.0 em diante). Ausente num agente antigo, que ignora o campo. */
   hydra?: BigPictureAction | null;
+  /** TV (agente 0.10.0 em diante). Ausente num agente antigo, que ignora o campo. */
+  tv?: TvAction | null;
   /** Tecla de atalho global no PC, no formato canônico ("Ctrl+Alt+Shift+1", "F13"); null = sem tecla. */
   hotkey: string | null;
 }
@@ -198,7 +222,7 @@ export interface SetupResponse {
 }
 
 export interface StepResult {
-  kind: 'screens' | 'input' | 'audio' | 'steam' | 'hydra';
+  kind: 'screens' | 'input' | 'audio' | 'steam' | 'hydra' | 'tv';
   label: string;
   status: 'ok' | 'fail' | 'skip';
   message: string | null;

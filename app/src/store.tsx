@@ -52,6 +52,8 @@ interface Store {
   /** Grava no PC o cadastro mudado por `change`; se o cadastro mudou no PC (409), refaz a mudança sobre o atual uma vez. */
   editSetup: (agentLocalId: string, change: (s: Setup) => Setup) => Promise<{ ok: boolean; message: string | null }>;
   loadHistory: (agentLocalId: string) => Promise<ModeRunResult[]>;
+  /** Chama uma rota da TV no PC (agent.tv…). Falha com AgentError; 404 = agente sem suporte à TV. */
+  callTv: <T>(agentLocalId: string, fn: (c: Computer) => Promise<T>) => Promise<T>;
   /** O modo não conseguiu definir o som (a saída sumiu ou está desconectada): a tela abre a escolha de outra saída. */
   audioPrompt: { agentLocalId: string; modeId: string; error: string } | null;
   dismissAudioPrompt: () => void;
@@ -465,6 +467,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [callAgent],
   );
 
+  const callTv = useCallback<Store['callTv']>(
+    (agentLocalId, fn) => {
+      const c = persistedRef.current.agents.find((x) => x.id === agentLocalId);
+      if (!c) return Promise.reject(new AgentError('Computador não encontrado.'));
+      return callAgent(c, fn);
+    },
+    [callAgent],
+  );
+
   /**
    * A aplicação do modo que o PC gravou no histórico para um toque: a mais recente desse modo terminada a partir de
    * HISTORY_MATCH_MS antes do toque. null se não há nenhuma, ou se o histórico não respondeu.
@@ -776,6 +787,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       applyMode,
       editSetup,
       loadHistory,
+      callTv,
       audioPrompt,
       dismissAudioPrompt,
       listAudio,

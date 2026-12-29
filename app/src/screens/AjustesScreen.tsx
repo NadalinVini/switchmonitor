@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { useTutorial } from '../tutorial/tutorial';
 import { Group, Row, Screen } from '../ui';
+import { tvName, useTv } from '../useTv';
 
 const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
@@ -33,7 +34,9 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
   const loaded = setups.length > 0;
   const modes = setups.reduce((n, s) => n + s.modes.length, 0);
   const monitors = setups.reduce((n, s) => n + s.monitors.length, 0);
-  const pcSetup = views.find((v) => v.agent.kind === 'windows' && v.setup)?.setup;
+  const pc = views.find((v) => v.agent.kind === 'windows' && v.setup);
+  const pcSetup = pc?.setup;
+  const { state: tv } = useTv(pc?.agent.id ?? null);
   const energy = pcSetup ? (powerOf(pcSetup).deskToMacOnShutdown ? 'Mesa no Mac' : 'Não mexer') : undefined;
 
   return (
@@ -47,6 +50,13 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
           onPress={() => navigation.navigate('Monitores')}
         />
         <Row icon="layers-outline" iconColor={t.colors.tint} title="Modos" value={loaded ? String(modes) : undefined} onPress={() => navigation.navigate('Modos')} />
+        <Row
+          icon="tv-outline"
+          iconColor={t.colors.tint}
+          title="TV"
+          value={tv.kind !== 'ready' ? undefined : tv.tv.paired ? tvName(tv.tv) : 'Não conectada'}
+          onPress={() => navigation.navigate('Tv')}
+        />
         <Row icon="power" iconColor={t.colors.red} title="Ao desligar o PC" value={energy} onPress={() => navigation.navigate('Energia')} />
       </Group>
       <Group header="Conexões">

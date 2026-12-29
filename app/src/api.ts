@@ -9,6 +9,10 @@ import type {
   NamedRef,
   Setup,
   SetupResponse,
+  TvAction,
+  TvFound,
+  TvPowerResult,
+  TvStatus,
 } from './types';
 
 /** Resposta de POST /monitors/{id}/input. */
@@ -127,6 +131,15 @@ export const agent = {
       { method: 'POST', body: JSON.stringify({ input, restoreDisplay }) },
       25000,
     ),
+  tv: (c: Computer) => request<TvStatus>(c, '/tv', {}, 10000),
+  tvSearch: (c: Computer) => request<TvFound[]>(c, '/tv/search', { method: 'POST' }, 15000),
+  /** Espera a pessoa aceitar na TV (o PC desiste em 60 s). */
+  tvPair: (c: Computer, id: string) => request<TvStatus>(c, '/tv/pair', { method: 'POST', body: JSON.stringify({ id }) }, 70000),
+  /** null = volta à entrada que a TV informa. */
+  tvInput: (c: Computer, input: number | null) => request<TvStatus>(c, '/tv/input', { method: 'PUT', body: JSON.stringify({ input }) }, 10000),
+  tvPower: (c: Computer, action: TvAction) =>
+    request<TvPowerResult>(c, '/tv/power', { method: 'POST', body: JSON.stringify({ action }) }, 40000),
+  tvForget: (c: Computer) => request<TvStatus>(c, '/tv', { method: 'DELETE' }),
   history: (c: Computer) => request<ModeRunResult[]>(c, '/history', {}, 8000),
   /** Só a saída de som padrão (POST /mode da v1, sem telas). O PC acha a saída pelo nome se o id mudou. */
   setAudio: (c: Computer, device: NamedRef) =>

@@ -25,10 +25,17 @@ import {
   useAccordion,
   type SaveState,
 } from '../ui';
+import { useTv } from '../useTv';
 
 const BIG_PICTURE_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
 /** Chave do bloco "Não mexer". */
 const KEEP = 'keep';
+const TV_LABEL = { on: 'Ligar no PC', off: 'Desligar' } as const;
+const TV_TILES = [
+  { key: KEEP, label: 'Não mexer', icon: 'remove-outline' as const },
+  { key: 'on', label: TV_LABEL.on, icon: 'tv-outline' as const },
+  { key: 'off', label: TV_LABEL.off, icon: 'power-outline' as const },
+];
 const BIG_PICTURE_TILES = [
   { key: KEEP, label: 'Não mexer', icon: 'remove-outline' as const },
   { key: 'open', label: BIG_PICTURE_LABEL.open, icon: 'game-controller-outline' as const },
@@ -195,6 +202,7 @@ function ModeEditor({
   stored,
   onCreated,
   onRemoved,
+  onOpenTv,
 }: {
   view: AgentView;
   setup: Setup;
@@ -202,6 +210,7 @@ function ModeEditor({
   stored: Mode | undefined;
   onCreated: (id: string) => void;
   onRemoved: () => void;
+  onOpenTv: () => void;
 }) {
   const t = useTheme();
   const { editSetup, chooseAudio, applying } = useStore();
@@ -285,6 +294,10 @@ function ModeEditor({
   const problem = modeProblem(mode);
   // Um agente anterior à 0.9.0 devolve os modos sem o campo `hydra` e o descarta ao salvar.
   const hydraSupported = setup.modes.every((m) => m.hydra !== undefined);
+  // O mesmo com a TV, antes da 0.10.0. Sem resposta sobre a TV, as opções continuam: quem decide é o PC.
+  const { state: tv } = useTv(view.agent.id);
+  const tvSupported = tv.kind !== 'unsupported' && setup.modes.every((m) => m.tv !== undefined);
+  const tvMissing = tv.kind === 'ready' && !tv.tv.paired;
 
   const confirmRemove = async () => {
     if (!stored) return;
@@ -460,6 +473,40 @@ function ModeEditor({
           </Note>
         </Disclosure>
 
+        <Disclosure icon="power" iconColor={t.colors.green} title="TV" value={mode.tv ? TV_LABEL[mode.tv] : 'Não mexer'} open={open === 'tv'} onToggle={() => toggle('tv')}>
+          <PickerBody>
+            {!tvSupported ? (
+              <Note style={{ marginTop: 0 }}>Atualize o SwitchMonitor do PC para usar a TV nos modos.</Note>
+            ) : (
+              <>
+                {(!tvMissing || mode.tv) && (
+                  <ChoiceTiles
+                    tiles={TV_TILES}
+                    selected={[mode.tv ?? KEEP]}
+                    onPress={(key) => commit((m) => ({ ...m, tv: key === KEEP ? null : (key as Mode['tv']) }))}
+                  />
+                )}
+                {tvMissing ? (
+                  <>
+                    <Note tone={mode.tv ? 'orange' : 'secondary'} style={mode.tv ? styles.hint : { marginTop: 0 }}>
+                      Nenhuma TV conectada. Conecte uma TV LG para o modo ligá-la ou desligá-la.
+                    </Note>
+                    <SecondaryButton title="Conectar a TV" onPress={onOpenTv} style={{ marginTop: 10 }} />
+                  </>
+                ) : (
+                  <Note style={styles.hint}>
+                    {mode.tv === 'on'
+                      ? 'É o primeiro passo do modo: liga a TV pela rede e a põe na entrada do PC.'
+                      : mode.tv === 'off'
+                        ? 'É o último passo do modo. A TV só desliga se estiver mostrando o PC.'
+                        : 'Liga ou desliga a TV em si. As telas que o Windows usa ficam em Telas.'}
+                  </Note>
+                )}
+              </>
+            )}
+          </PickerBody>
+        </Disclosure>
+
         <Disclosure
           icon="logo-steam"
           iconColor={t.colors.gray}
@@ -591,6 +638,7 @@ export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
           initial={start}
           stored={stored}
           onCreated={(id) => navigation.setParams({ modeId: id })}
+          onOpenTv={() => navigation.navigate('Tv')}
           onRemoved={() => {
             removed.current = true;
             navigation.goBack();
@@ -639,7 +687,7 @@ function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showNa
           ))}
         </Group>
       )}
-      <Group footer="Um modo deixa tudo pronto num toque: monitores, telas, som, Steam e Hydra.">
+      <Group footer="Um modo deixa tudo pronto num toque: monitores, telas, som, TV, Steam e Hydra.">
         <Row icon="add" title="Novo modo" onPress={onNew} accessory="none" />
       </Group>
       {positions.length > 0 && (
