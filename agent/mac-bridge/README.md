@@ -34,7 +34,7 @@ O script copia o binário para `~/.switchmonitor-ponte/`, tira a quarentena (`xa
 (`codesign -s -`, porque o binário gerado no Windows vem sem assinatura), cria o LaunchAgent
 `~/Library/LaunchAgents/br.switchmonitor.ponte.plist` (inicia no login e reinicia se cair) e mostra o
 **endereço** (`<nome-do-mac>.local:7482`) e o **token**. Copie os dois para o app:
-Configurações > Atalhos > Ponte no Mac, e toque em "Testar a ponte".
+Ajustes → Ponte no Mac, e toque em "Testar a ponte".
 
 O macOS pode perguntar se a ponte pode acessar a **Rede Local**: permita. Sem isso o pacote não sai
 (Ajustes do Sistema > Privacidade e Segurança > Rede Local).

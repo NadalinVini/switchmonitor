@@ -83,6 +83,16 @@ Com `"expoHost": "<nome-do-mac>.local"` no `agent.json`, o app vem do Mac e abre
 
 O agente continua no ar (escuta em todas as interfaces). O launcher atualiza a dica do ícone e avisa num balão; o app no iPhone reencontra o PC sozinho (`<hostname>.local` ou varredura da sub-rede, docs/arquitetura.md). Para evitar a troca, reserve o IP do PC no DHCP do roteador.
 
+## Gerar o programa para baixar
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\gerar-programa.ps1
+```
+
+Sai `dist\SwitchMonitor.exe`: um arquivo só, com o .NET dentro, que abre em qualquer Windows 11 de 64 bits. É ele que vai nas versões publicadas (Releases) do GitHub, com esse nome, porque a ajuda do app o cita.
+
+Fora do repositório não há app para servir: o launcher não sobe o Expo, e a janela **Parear celular** mostra um QR code que só o app lê. O início automático guarda o caminho do arquivo; se ele mudar de pasta, abra-o de novo, desligue e ligue **Iniciar com o Windows**.
+
 ## Liberar no firewall
 
 Na primeira execução o Windows pergunta se libera o acesso do `SwitchMonitor.Agent` e do `Node.js`: permita. Se preferir criar a regra à mão (PowerShell como administrador):

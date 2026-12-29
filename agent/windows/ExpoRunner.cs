@@ -8,20 +8,23 @@ namespace SwitchMonitor.Agent;
 /// </summary>
 public sealed class ExpoRunner : IDisposable
 {
-    public enum State { Disabled, External, NotFound, AlreadyRunning, Starting, Running, Failed }
+    public enum State { Disabled, External, NotNeeded, NotFound, AlreadyRunning, Starting, Running, Failed }
 
     private readonly AgentConfig _config;
     private readonly ILogger _log;
+    private readonly string _baseDir;
     private Process? _process;
 
     public State Status { get; private set; } = State.Disabled;
     public string Detail { get; private set; } = "";
     public string LogPath => Path.Combine(AgentConfig.Folder, "expo.log");
 
-    public ExpoRunner(AgentConfig config, ILogger log)
+    /// <param name="baseDir">Onde está o exe (a busca da pasta app/ começa nele). Só os testes mudam.</param>
+    public ExpoRunner(AgentConfig config, ILogger log, string? baseDir = null)
     {
         _config = config;
         _log = log;
+        _baseDir = baseDir ?? AppContext.BaseDirectory;
     }
 
     public void Start()
@@ -31,6 +34,8 @@ public sealed class ExpoRunner : IDisposable
         if (Network.IsListening(_config.ExpoPort)) { Set(State.AlreadyRunning, $"Servidor do Expo já está rodando na porta {_config.ExpoPort}."); return; }
 
         var appDir = FindAppDir();
+        // Baixado pronto, fora do repositório: não há app para servir, e isso não é um erro.
+        if (appDir is null && string.IsNullOrWhiteSpace(_config.AppDir)) { Set(State.NotNeeded, "Fora da pasta do projeto: o app já está no celular."); return; }
         if (appDir is null) { Set(State.NotFound, "Pasta app/ do projeto não encontrada."); return; }
         var npx = FindNpx();
         if (npx is null) { Set(State.NotFound, "Node.js (npx) não encontrado."); return; }
@@ -88,7 +93,7 @@ public sealed class ExpoRunner : IDisposable
     private string? FindAppDir()
     {
         if (!string.IsNullOrWhiteSpace(_config.AppDir) && File.Exists(Path.Combine(_config.AppDir, "package.json"))) return _config.AppDir;
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        for (var dir = new DirectoryInfo(_baseDir); dir is not null; dir = dir.Parent)
         {
             var candidate = Path.Combine(dir.FullName, "app", "package.json");
             if (File.Exists(candidate) && File.ReadAllText(candidate).Contains("\"expo\"")) return Path.GetDirectoryName(candidate);

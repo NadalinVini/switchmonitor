@@ -36,4 +36,25 @@ public class ExpoHostTests
         Assert.Equal(ExpoRunner.State.External, expo.Status);
         Assert.Contains("mac-mini.local:8081", expo.Detail);
     }
+
+    [Fact]
+    public void Baixado_pronto_fora_do_repositorio_nao_ha_app_para_servir_e_nao_e_erro()
+    {
+        var config = Config(null);
+        config.ExpoPort = 1; // ninguém escuta nela: um Metro aberto na 8081 não muda o resultado
+        using var expo = new ExpoRunner(config, NullLogger.Instance, Path.GetPathRoot(Path.GetTempPath())!);
+        expo.Start();
+        Assert.Equal(ExpoRunner.State.NotNeeded, expo.Status);
+    }
+
+    [Fact]
+    public void Pasta_do_app_configurada_e_errada_continua_sendo_erro()
+    {
+        var config = Config(null);
+        config.ExpoPort = 1;
+        config.AppDir = Path.Combine(Path.GetTempPath(), "nao-existe");
+        using var expo = new ExpoRunner(config, NullLogger.Instance, Path.GetPathRoot(Path.GetTempPath())!);
+        expo.Start();
+        Assert.Equal(ExpoRunner.State.NotFound, expo.Status);
+    }
 }

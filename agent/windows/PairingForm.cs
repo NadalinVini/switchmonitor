@@ -8,7 +8,7 @@ namespace SwitchMonitor.Agent;
 /// <summary>
 /// Janela "Parear celular": um QR code só, desenhado à mão no tema escuro (ver Theme).
 /// Com o Expo rodando, o QR leva o link do Expo Go (a câmera do iPhone abre o app, que pede para confirmar; o scanner do app
-/// também lê). Sem o Expo, leva o link switchmonitor:// (só o scanner do app lê).
+/// também lê). Sem o Expo, leva o link switchmonitor:// (só o scanner do app lê): é assim no programa baixado pronto.
 /// Medidas em pixels lógicos (96 dpi), multiplicadas pela escala da tela.
 /// </summary>
 public sealed class PairingForm : Form
@@ -157,7 +157,7 @@ public sealed class PairingForm : Form
         var listening = Network.IsListening(_config.ExpoPort);
         return _expo.Status switch
         {
-            ExpoRunner.State.Running or ExpoRunner.State.AlreadyRunning or ExpoRunner.State.External => (Status.Ok, ""),
+            ExpoRunner.State.Running or ExpoRunner.State.AlreadyRunning or ExpoRunner.State.External or ExpoRunner.State.NotNeeded => (Status.Ok, ""),
             ExpoRunner.State.Starting when listening => (Status.Ok, ""),
             ExpoRunner.State.Starting => (Status.Pending, "Iniciando o servidor do Expo…"),
             _ => (Status.Error, _expo.Detail),
@@ -211,7 +211,14 @@ public sealed class PairingForm : Form
 
         string glyph, eyebrow, title, description;
         string? qr;
-        if (expoStatus == Status.Error)
+        var appOnly = _expo.Status == ExpoRunner.State.NotNeeded;
+        if (appOnly)
+        {
+            (glyph, eyebrow, title) = (Theme.GlyphPhone, "PAREAR CELULAR", "Escaneie pelo app");
+            description = "No iPhone, abra o app SwitchMonitor, toque em Parear com o PC e aponte para este código.";
+            qr = _links.AppLink;
+        }
+        else if (expoStatus == Status.Error)
         {
             (glyph, eyebrow, title) = (Theme.GlyphPhone, "PAREAR CELULAR", "Escaneie pelo app");
             description = "O Expo não está rodando, então a câmera do iPhone não abre o app. No app: Computadores → Escanear QR code.";
@@ -247,6 +254,7 @@ public sealed class PairingForm : Form
             : TokenJustChanged ? (Status.Ok, "Token novo gerado · escaneie de novo")
             : expoStatus switch
             {
+                Status.Ok when appOnly => (Status.Ok, "Pronto para parear"),
                 Status.Ok when PairingLinks.ExternalExpo(_config) is { } external => (Status.Ok, $"Agente na porta {_config.Port} · app servido por {external}"),
                 Status.Ok => (Status.Ok, $"Pronto · agente na porta {_config.Port} · Expo na {_config.ExpoPort}"),
                 Status.Pending => (Status.Pending, expoText),

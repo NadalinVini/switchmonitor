@@ -181,7 +181,7 @@ public sealed class TrayContext : ApplicationContext
 
     private void ConfirmShutdownFromTray()
     {
-        var answer = MessageBox.Show("Desligar o PC agora? Programas abertos serão fechados.", "SwitchMonitor",
+        var answer = MessageBox.Show("Desligar o PC agora? Os programas fecham sem salvar.", "SwitchMonitor",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         if (answer == DialogResult.Yes) _ = Task.Run(() => ShutdownAsync("tray"));
     }

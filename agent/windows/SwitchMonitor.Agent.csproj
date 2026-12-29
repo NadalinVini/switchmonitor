@@ -10,7 +10,8 @@
     <RootNamespace>SwitchMonitor.Agent</RootNamespace>
     <AssemblyName>SwitchMonitor.Agent</AssemblyName>
     <Product>SwitchMonitor</Product>
-    <Version>0.12.0</Version>
+    <Version>0.12.1</Version>
+    <ApplicationIcon>SwitchMonitor.ico</ApplicationIcon>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- O repositório usa SHA-256 e o SourceLink só aceita hashes SHA-1; não precisamos dele. -->
     <EnableSourceLink>false</EnableSourceLink>
