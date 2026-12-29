@@ -117,6 +117,7 @@ O ícone aparece na bandeja do Windows, e uma janela mostra o QR code. Se o Wind
 | Usar a Siri, um widget ou um adesivo NFC | [Atalhos do iPhone](docs/atalhos-iphone.md) |
 | Configurar o agente, as teclas e o comando | [Agente do Windows](agent/windows/README.md) |
 | Montar uma caixa com botões físicos (ESP32) | [Caixa da sala](devices/caixa-sala/README.md) |
+| Ver o que falta para a App Store | [Antes de publicar](docs/antes-de-publicar.md) |
 | Integrar outro programa | [API HTTP do agente](docs/arquitetura.md) |
 
 ### Pelo terminal

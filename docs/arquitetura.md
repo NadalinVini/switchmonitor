@@ -392,8 +392,8 @@ Quando o Windows avisa o fim da sessão por desligamento (`SessionEnding`, motiv
 - **Demonstração** (`app/src/demo`): o endereço `demo:pc` é atendido dentro do app por um PC de mentira (`pc.ts`), no ponto por onde passam todos os pedidos (`request` em `api.ts` e `identify` em `identity.ts`). As telas são as mesmas. Ao entrar e sair, o `StoreProvider` é trocado inteiro, então os pareamentos não são lidos nem gravados. Ela fica no AsyncStorage.
 - **Trazer modos** (`trazer.ts`): converte os modos do exemplo para os aparelhos que o PC informa e os acrescenta num `PUT /setup`. Não muda o que já existe nem aplica nada. "Modos prontos" usa o mesmo caminho, com um exemplo montado a partir do próprio PC.
 - **Busca na rede** (`procurar.ts`): só quando a pessoa pede, `GET /health` na 7480 e `GET /` na 3000 da /24 do celular. Acha PCs com o SwitchMonitor e TVs LG; monitores e outros computadores não se identificam.
-- **Erros** (`app/src/suporte`): ficam no celular, os 20 últimos, já limpos (`limpar.ts`). Só saem com autorização **e** com um DSN do Sentry em `app.json` (`extra.suporte.erros`); hoje ele está vazio. No projeto do Sentry, ative também "Prevent Storing of IP Addresses".
-- **Pedido ao suporte:** abre o e-mail de `extra.suporte.email` ou, sem ele, a folha de compartilhar. Não há servidor nosso.
+- **Erros** (`app/src/suporte`): ficam no celular, os 20 últimos, já limpos (`limpar.ts`). Só saem com autorização **e** com um DSN em `app/.env.local` (`EXPO_PUBLIC_ERROS_DSN`), do Sentry ou de um serviço que aceite o mesmo formato; hoje ele está vazio. No projeto do Sentry, ative também "Prevent Storing of IP Addresses".
+- **Pedido ao suporte:** abre um e-mail para `EXPO_PUBLIC_SUPORTE_EMAIL` ou, sem ele, a folha de compartilhar. Não há servidor nosso.
 
 ## Códigos MCCS de entrada (0x60)
 

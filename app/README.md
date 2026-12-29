@@ -19,7 +19,7 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **A
 - **Demonstração:** "Experimentar sem o PC", na apresentação e na tela inicial, ou Ajustes → Demonstração. A pessoa escolhe computadores, monitores e TVs. Detalhes em [docs/arquitetura.md](../docs/arquitetura.md).
 - **Excluir modos:** segurar um modo na aba Telas entra em seleção; dá para marcar vários e desfazer por 8 s.
 - **Perguntas frequentes:** `src/ajuda/perguntas.ts`. As imagens saem do app com `node scripts/imagens-ajuda.mjs`.
-- **Suporte e relatórios de erro:** preencha `extra.suporte` em `app.json`: `email` (recebe os pedidos) e `erros` (DSN do Sentry). Os dois ficam públicos no app. Vazios, o pedido abre a folha de compartilhar e nenhum erro sai do celular.
+- **Suporte e relatórios de erro:** copie `env.exemplo` para `.env.local`, que fica fora do git, e preencha o e-mail que recebe os pedidos e o DSN do serviço de erros. No Mac que serve o app, o arquivo também precisa existir. Quem tem o app consegue ver os dois. Vazios, o pedido abre a folha de compartilhar e nenhum erro sai do celular.
 
 ## Tutorial (v0.12.0)
 

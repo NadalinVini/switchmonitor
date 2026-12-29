@@ -36,6 +36,7 @@ Você liga e desliga isso em **Ajustes → Privacidade**. O app funciona igual s
 
 Você pode pedir informações, correção ou exclusão do que enviou ao suporte, conforme a LGPD. Os relatórios de erro são anônimos, então não dá para achar os de uma pessoa específica.
 
+<!-- TODO(publicar): preencher o responsável e o contato (docs/antes-de-publicar.md). -->
 **Responsável:** _a preencher_. **Contato:** _a preencher_.
 
 Se esta política mudar, a data no topo muda junto, e o app pede a sua autorização de novo se passar a coletar algo a mais.

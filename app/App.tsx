@@ -144,6 +144,8 @@ function Main() {
   );
 }
 
+// TODO(publicar): a assinatura entra aqui, entre a demonstração (aberta a todos) e o app com o PC de verdade. O trial de 7 dias é a
+// oferta introdutória dela no App Store Connect. Ver docs/antes-de-publicar.md.
 /** A `key` monta tudo de novo ao entrar e sair da demonstração: nenhum estado de um lado passa para o outro. */
 function Root() {
   const { ready, open, session } = useDemo();
