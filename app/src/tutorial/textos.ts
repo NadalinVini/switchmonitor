@@ -26,7 +26,7 @@ export const PASSOS: Passo[] = [
   {
     id: 'modos',
     titulo: 'Prepare tudo com um modo',
-    texto: 'Monitores, telas, som, TV, Steam e Hydra mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde.',
+    texto: 'Monitores, telas, som, TV, Steam e Hydra mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde. Segure um modo para editar ou excluir.',
   },
   {
     id: 'desligar',

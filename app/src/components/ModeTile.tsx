@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { error as hapticError, success, tapLight } from '../feedback';
+import { useModeSelection } from '../modeSelection';
 import { modeSummary } from '../modes';
 import { useStore, type AgentView } from '../store';
 import { RADIUS, useTheme } from '../theme';
@@ -11,13 +12,17 @@ import { PressableScale } from '../ui';
 /**
  * Botão grande de um modo. Encolhe na hora ao tocar, mostra o progresso nele mesmo e termina com um visto
  * (vibração de sucesso) ou um x (vibração de erro); o detalhe da falha aparece logo abaixo da grade.
+ * Segurar começa a seleção para editar ou excluir (ModeSelectionBar); com ela aberta, o toque só marca.
  */
 export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup: Setup; mode: Mode; large?: boolean }) {
   const t = useTheme();
   const { applying, applyMode, lastResult } = useStore();
+  const { selection, start, toggle } = useModeSelection();
   const busy = applying?.agentLocalId === view.agent.id && applying.modeId === mode.id;
   const active = !!view.status?.activeModes.includes(mode.id);
-  const disabled = !!applying || view.link !== 'online';
+  const selecting = selection !== null;
+  const selected = selection?.agentId === view.agent.id && selection.ids.includes(mode.id);
+  const disabled = !!applying || view.link !== 'online' || (selecting && selection.agentId !== view.agent.id);
   const result = lastResult?.agentLocalId === view.agent.id && lastResult.result.modeId === mode.id ? lastResult.result : null;
   const [justDone, setJustDone] = useState(false);
   const wasBusy = useRef(false);
@@ -43,23 +48,34 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
   const failed = !!result && !result.ok && !busy;
   // "Ativo" é a borda e o ponto verdes; o texto continua dizendo o que o modo faz.
   const hint = busy ? 'Aplicando…' : failed ? 'Não deu tudo certo' : modeSummary(mode, setup);
-  const border = failed ? t.colors.red : active || justDone ? t.colors.green : 'transparent';
+  const border = selecting ? (selected ? t.colors.tint : 'transparent') : failed ? t.colors.red : active || justDone ? t.colors.green : 'transparent';
+  const hold = () => {
+    tapLight();
+    start(view.agent.id, mode.id);
+  };
 
   return (
     <PressableScale
-      accessibilityLabel={`Aplicar o modo ${mode.name}`}
+      accessibilityLabel={selecting ? mode.name : `Aplicar o modo ${mode.name}`}
       accessibilityHint={active && !busy && !failed ? `Ativo agora. ${hint}` : hint}
-      accessibilityState={{ disabled, busy, selected: active }}
+      accessibilityState={selecting ? { disabled, checked: selected } : { disabled, busy, selected: active }}
+      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      accessibilityActions={selecting ? undefined : [{ name: 'select', label: 'Editar ou excluir' }]}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === 'select' && hold()}
       disabled={disabled}
+      onLongPress={selecting ? undefined : hold}
       onPress={() => {
         tapLight();
-        applyMode(view.agent.id, mode.id);
+        if (selecting) toggle(mode.id);
+        else applyMode(view.agent.id, mode.id);
       }}
       style={[styles.tile, { backgroundColor: t.colors.cellBg, borderColor: border, opacity: disabled && !busy ? 0.45 : 1 }]}
     >
       <View style={styles.top}>
         <Text style={[t.type.headline, styles.name, { color: t.colors.label }]}>{mode.name}</Text>
-        {busy ? (
+        {selecting ? (
+          <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={selected ? t.colors.tint : t.colors.tertiary} />
+        ) : busy ? (
           <ActivityIndicator size="small" color={t.colors.secondary} />
         ) : failed ? (
           <Ionicons name="close-circle" size={22} color={t.colors.red} />

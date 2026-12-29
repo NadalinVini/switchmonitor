@@ -36,6 +36,45 @@ export function removeMode(s: Setup, modeId: string): Setup {
   return { ...s, modes: s.modes.filter((m) => m.id !== modeId) };
 }
 
+export function removeModes(s: Setup, ids: string[]): Setup {
+  return { ...s, modes: s.modes.filter((m) => !ids.includes(m.id)) };
+}
+
+/** Um modo a pôr no cadastro. `index`: o lugar que ele tinha (desfazer uma exclusão); sem ele, vai para o fim. */
+export interface ModeToAdd {
+  mode: Mode;
+  index?: number;
+}
+
+/** Os modos de `ids` com o lugar de cada um, para desfazer a exclusão com addModes. */
+export function takeModes(s: Setup, ids: string[]): ModeToAdd[] {
+  return s.modes.flatMap((mode, index) => (ids.includes(mode.id) ? [{ mode, index }] : []));
+}
+
+/** Compara nomes de modo como o PC (ModeKeys.Normalize): sem acentos, maiúsculas nem espaços repetidos. */
+const sameName = (a: string, b: string) => {
+  const plain = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  return plain(a) === plain(b);
+};
+
+/**
+ * Acrescenta modos sem mexer nos que já existem: um id que já está no cadastro é pulado, um nome usado ganha um número e uma
+ * tecla usada fica de fora.
+ */
+export function addModes(s: Setup, added: ModeToAdd[]): Setup {
+  const modes = [...s.modes];
+  for (const { mode, index } of added) {
+    if (mode.id && modes.some((m) => m.id === mode.id)) continue;
+    const base = mode.name.trim();
+    let name = base;
+    for (let n = 2; modes.some((m) => sameName(m.name, name)); n++) name = `${base} ${n}`;
+    const key = mode.hotkey?.toLowerCase();
+    const taken = !!key && (modes.some((m) => m.hotkey?.toLowerCase() === key) || s.power?.shutdownHotkey?.toLowerCase() === key);
+    modes.splice(index ?? modes.length, 0, { ...mode, name, hotkey: taken ? null : mode.hotkey });
+  }
+  return { ...s, modes };
+}
+
 export function setMonitorInput(s: Setup, monitorId: string, computerId: string, code: number | null): Setup {
   return {
     ...s,

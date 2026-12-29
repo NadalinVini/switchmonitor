@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AudioPicker } from '../components/AudioPicker';
+import { ModeSelectionBar } from '../components/ModeSelectionBar';
 import { ModeTile } from '../components/ModeTile';
 import { RestartPc } from '../components/RestartPc';
 import { ShutdownPc } from '../components/ShutdownPc';
 import { WakePc } from '../components/WakePc';
 import { error as hapticError, success, tapLight, useReduceMotion } from '../feedback';
+import { ModeSelectionProvider } from '../modeSelection';
 import { activeModeOwner, isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
 import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
@@ -388,6 +390,15 @@ function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; pr
 
 /** Aba "Telas": uso diário. Estado de cada computador, modos em botões grandes, ligar e desligar o PC. */
 export function TelasScreen() {
+  return (
+    <ModeSelectionProvider>
+      <Telas />
+      <ModeSelectionBar />
+    </ModeSelectionProvider>
+  );
+}
+
+function Telas() {
   const openScanner = useOpenScanner();
   const { views, refreshing, refresh, lastResult, applying } = useStore();
   const failure = lastResult && !lastResult.result.ok ? lastResult : null;

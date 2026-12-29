@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, type Theme as NavTheme } from '@react-navigation/native';
+import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, type NavigatorScreenParams, type Theme as NavTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BlurView } from 'expo-blur';
 import { Platform, StyleSheet } from 'react-native';
@@ -36,7 +36,7 @@ export type AjustesStack = {
   Historico: undefined;
   Avancado: undefined;
 };
-export type RootTabs = { TelasTab: undefined; AjustesTab: undefined };
+export type RootTabs = { TelasTab: undefined; AjustesTab: NavigatorScreenParams<AjustesStack> | undefined };
 
 export type AjustesProps<K extends keyof AjustesStack> = NativeStackScreenProps<AjustesStack, K>;
 
