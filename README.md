@@ -158,6 +158,7 @@ agent/windows/       agente e ícone na bandeja (.NET)
 agent/cli/           comando switchmonitor
 agent/mac-bridge/    ponte no Mac: liga o PC por Wake-on-LAN
 agent/mac-expo/      serve o app pelo Mac
+agent/mac-erros/     recebe no Mac os relatórios de erro do app
 agent/tests/         testes do agente e da ponte
 app/                 app do iPhone (Expo, React Native)
 devices/caixa-sala/  caixa com botões (ESP32)

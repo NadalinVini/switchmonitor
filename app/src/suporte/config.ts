@@ -3,8 +3,8 @@ import app from '../../app.json';
 /**
  * Para onde vão os pedidos de ajuda e os relatórios de erro. Ficam em `app/.env.local`, fora do git (modelo em `app/env.exemplo`):
  * - EXPO_PUBLIC_SUPORTE_EMAIL: recebe os pedidos; vazio = a pessoa escolhe por onde mandar, na folha de compartilhar;
- * - EXPO_PUBLIC_ERROS_DSN: o DSN de um projeto no Sentry, ou em outro serviço que aceite o mesmo formato, como o GlitchTip;
- *   vazio = nenhum relatório sai do celular.
+ * - EXPO_PUBLIC_ERROS_DSN: o endereço (DSN) do servidor de erros. O `agent/mac-erros/instalar.sh` o grava; serve também o de
+ *   qualquer serviço que aceite o formato do Sentry. Vazio = nenhum relatório sai do celular.
  * Quem tem o app consegue ver os dois: não ponha segredos aqui. O DSN só serve para enviar, não para ler.
  *
  * O Expo troca `process.env.EXPO_PUBLIC_X` pelo valor ao gerar o app, e só reconhece esta forma escrita por extenso.

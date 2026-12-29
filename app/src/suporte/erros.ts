@@ -18,7 +18,7 @@ export interface Registro {
 
 export interface Contexto {
   segredos: string[];
-  /** DSN do Sentry; vazio = nada sai do celular. */
+  /** DSN do serviço de erros; vazio = nada sai do celular. */
   destino: string;
   app?: string;
   etiquetas?: Record<string, string>;
@@ -47,10 +47,14 @@ export async function listarErros(): Promise<Registro[]> {
 
 export const apagarErros = (): Promise<void> => AsyncStorage.removeItem(KEY);
 
-/** O endereço de envio de um DSN (https://chave@host/projeto). null = vazio, malformado ou sem HTTPS. */
+/** Um servidor da rede de casa: nome `.local` ou IP privado. É só para ele que o iPhone deixa o app usar HTTP. */
+const NA_REDE_DE_CASA = /^(?:[\w-]+\.local|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})(?::\d+)?$/i;
+
+/** O endereço de envio de um DSN (https://chave@host/projeto). null = vazio, malformado, ou sem HTTPS fora da rede de casa. */
 export function sentryUrl(dsn: string): string | null {
-  const m = /^https:\/\/([\w-]+)@([\w.-]+(?::\d+)?)\/(\d+)$/.exec(dsn.trim());
-  return m ? `https://${m[2]}/api/${m[3]}/envelope/?sentry_key=${m[1]}&sentry_version=7` : null;
+  const m = /^(https?):\/\/([\w-]+)@([\w.-]+(?::\d+)?)\/(\d+)$/.exec(dsn.trim());
+  if (!m || (m[1] === 'http' && !NA_REDE_DE_CASA.test(m[3]))) return null;
+  return `${m[1]}://${m[3]}/api/${m[4]}/envelope/?sentry_key=${m[2]}&sentry_version=7`;
 }
 
 /** Um evento no formato do Sentry, sem nada sobre quem usa: nem id de instalação, nem nome do aparelho. */

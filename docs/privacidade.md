@@ -15,7 +15,7 @@ O SwitchMonitor não tem conta, não tem anúncios e não rastreia você. O app 
 
 ## O que pode sair do celular, só se você quiser
 
-**Relatórios de erro.** Vêm desligados. Se você autorizar, o app avisa quando algo falha, para o problema ser corrigido. Vão o texto do erro, a parte do app em que ele aconteceu e a versão do app. Antes de sair, o app tira nomes de aparelhos, endereços, números de série e chaves. Não há nada que identifique você ou o seu celular entre um relatório e outro. O serviço que recebe é o Sentry (Functional Software, Inc.). Como em qualquer conexão com a internet, ele vê o endereço IP de quem envia; o app pede que esse endereço não seja guardado.
+**Relatórios de erro.** Vêm desligados. Se você autorizar, o app avisa quando algo falha, para o problema ser corrigido. Vão o texto do erro, a parte do app em que ele aconteceu e a versão do app. Antes de sair, o app tira nomes de aparelhos, endereços, números de série e chaves. Não há nada que identifique você ou o seu celular entre um relatório e outro. Quem recebe é um servidor do próprio responsável pelo app, sem outra empresa no meio, e ele não guarda o endereço IP de quem envia.
 
 Você liga e desliga isso em **Ajustes → Privacidade**. O app funciona igual sem os relatórios.
 
@@ -29,7 +29,7 @@ Você liga e desliga isso em **Ajustes → Privacidade**. O app funciona igual s
 ## Por quanto tempo
 
 - Os erros guardados no celular são trocados pelos mais novos. Você apaga todos em Ajustes → Privacidade.
-- Relatórios enviados: até 90 dias.
+- Relatórios enviados: só os 1.000 mais recentes. Os mais antigos são apagados.
 - Para apagar os pareamentos: Ajustes → Avançado → Restaurar app. Para apagar os dados do PC: desinstale o programa e apague a pasta `.switchmonitor` do seu usuário.
 
 ## Seus direitos

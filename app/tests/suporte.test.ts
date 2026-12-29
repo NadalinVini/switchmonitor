@@ -149,3 +149,12 @@ test('uma mensagem gigante não trava o app', async () => {
 test('o id de um modo também é nome: sai junto', () => {
   assert.ok(!limpar('Modo "trabalho-secreto" não existe.', segredosDe([view])).includes('trabalho-secreto'));
 });
+
+test('sem HTTPS, só um servidor da rede de casa pode receber os erros', () => {
+  const envio = '/api/1/envelope/?sentry_key=k&sentry_version=7';
+  for (const casa of ['meu-mac.local:8000', '192.168.1.10:8000', '10.0.0.5', '172.16.0.9:8000', '172.31.255.1'])
+    assert.equal(sentryUrl(`http://k@${casa}/1`), `http://${casa}${envio}`, casa);
+  // Nomes e endereços que só parecem ser de casa.
+  for (const fora of ['exemplo.com', '192.168.1.10.exemplo.com', 'meu-mac.local.exemplo.com', '172.32.0.1', '11.0.0.5', '8.8.8.8:8000', '.local', 'localxlocal'])
+    assert.equal(sentryUrl(`http://k@${fora}/1`), null, fora);
+});

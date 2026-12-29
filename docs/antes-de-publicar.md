@@ -4,8 +4,8 @@ O que falta decidir ou fazer. No código, os pontos ligados a esta lista estão 
 
 ## Em aberto
 
-- [ ] **Política de privacidade:** preencher o responsável e o contato em [privacidade.md](privacidade.md), dizer qual serviço recebe os relatórios de erro e revisar o texto.
-- [ ] **Relatórios de erro:** escolher o serviço e pôr o DSN em `app/.env.local` (`EXPO_PUBLIC_ERROS_DSN`). Sem ele, nada sai do celular.
+- [ ] **Política de privacidade:** preencher o responsável e o contato em [privacidade.md](privacidade.md), conferir quem recebe os relatórios de erro e revisar o texto.
+- [ ] **Relatórios de erro:** o [servidor no Mac](../agent/mac-erros/README.md) só recebe da rede de casa. Para receber de outras pessoas, dar a ele um endereço público com HTTPS (o Tailscale Funnel é gratuito) ou passar para um serviço pago quando o app der lucro. Nos dois casos, só muda o DSN em `app/.env.local`, mais o texto da política.
 - [ ] **Assinatura:** o app só funciona para quem assina, com a demonstração aberta a todos. Depende da conta de desenvolvedor da Apple. Precisa de:
   - produto de assinatura no App Store Connect, com preço e período;
   - tela de compra com preço, período, "Restaurar compras" e links para a política e os termos;
