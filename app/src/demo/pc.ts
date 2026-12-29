@@ -1,4 +1,4 @@
-import { modeProblem } from '../modes';
+import { modeProblem, tvActions } from '../modes';
 import { sameName } from '../setupEdits';
 import type { AgentHealth, AgentMonitor, AgentStatus, Mode, ModeRunResult, Setup, StepResult, TvAction, TvStatus } from '../types';
 import { DEMO_INPUTS, DEMO_PC_ID, HEADSET, type DemoTv, type DemoWorld } from './montar';
@@ -105,9 +105,13 @@ export class DemoPc {
         const step = this.tvStep(data.action as TvAction);
         return ok({ status: step.status, message: step.message });
       }
+      case 'GET /tvs':
+        return ok(this.tvList());
     }
     const mode = /^\/modes\/([^/]+)\/apply$/.exec(path);
     if (method === 'POST' && mode) return this.apply(decodeURIComponent(mode[1]));
+    const tv = /^\/tvs\/([^/]+)(\/input|\/power)?$/.exec(path);
+    if (tv) return this.oneTv(method, decodeURIComponent(tv[1]), tv[2] ?? '', data);
     const monitor = /^\/monitors\/([^/]+)\/input$/.exec(path);
     if (method === 'POST' && monitor) return this.setInput(decodeURIComponent(monitor[1]), Number(data.input));
     return fail(404, 'Isso não existe na demonstração.');
@@ -179,7 +183,9 @@ export class DemoPc {
   private run(mode: Mode): ModeRunResult {
     const { setup } = this.world;
     const steps: StepResult[] = [];
-    if (mode.tv === 'on') steps.push(this.tvStep('on'));
+    const tvs = tvActions(mode).map((t) => ({ ...t, tv: t.id === null ? this.world.tvs[0] : this.world.tvs.find((x) => x.id === t.id) }));
+    const label = (tv: DemoTv | undefined) => (tvs.length > 1 && tv ? tv.name : 'TV');
+    for (const t of tvs.filter((x) => x.action === 'on')) steps.push({ ...this.tvStep('on', t.tv), label: label(t.tv) });
 
     const wanted = mode.screens?.on.filter((s) => this.world.displays.some((d) => d.id === s.id)).map((s) => s.id) ?? null;
     const switched: { id: string; toSelf: boolean }[] = [];
@@ -221,7 +227,7 @@ export class DemoPc {
     }
     if (mode.steam) steps.push({ kind: 'steam', label: 'Steam Big Picture', status: 'ok', message: mode.steam === 'open' ? 'abrindo' : 'fechado', reason: null });
     if (mode.hydra) steps.push({ kind: 'hydra', label: 'Hydra Big Picture', status: 'ok', message: mode.hydra === 'open' ? 'abrindo' : 'fechado', reason: null });
-    if (mode.tv === 'off') steps.push(this.tvStep('off'));
+    for (const t of tvs.filter((x) => x.action === 'off')) steps.push({ ...this.tvStep('off', t.tv), label: label(t.tv) });
 
     return { at: new Date().toISOString(), origin: 'app', modeId: mode.id, modeName: mode.name, ok: steps.every((s) => s.status !== 'fail'), locked: false, error: null, steps };
   }
@@ -276,7 +282,27 @@ export class DemoPc {
 
   private tvStatus(tv: DemoTv | undefined = this.world.tvs[0]): TvStatus {
     if (!tv?.paired) return { paired: false, name: null, input: null, detectedInput: null, reachable: null, needsPairing: false };
-    return { paired: true, name: tv.name, input: tv.input, detectedInput: 1, reachable: tv.on, needsPairing: false };
+    return { paired: true, name: tv.name, input: tv.input, detectedInput: 1, reachable: tv.on, needsPairing: false, id: tv.id, displayId: tv.displayId };
+  }
+
+  private tvList(): TvStatus[] {
+    return this.world.tvs.filter((t) => t.paired).map((t) => this.tvStatus(t));
+  }
+
+  private async oneTv(method: string, id: string, action: string, data: Record<string, unknown>): Promise<DemoReply> {
+    const tv = this.world.tvs.find((t) => t.id === id && t.paired);
+    if (!tv) return fail(404, 'Essa TV não está conectada.');
+    if (method === 'PUT' && action === '/input') return this.changeTv(id, { input: (data.input as number | null) ?? 1 });
+    if (method === 'POST' && action === '/power') {
+      await wait(this.pace.applyMs);
+      const step = this.tvStep(data.action as TvAction, tv);
+      return { status: 200, body: { status: step.status, message: step.message } };
+    }
+    if (method === 'DELETE' && !action) {
+      this.changeTv(id, { paired: false });
+      return { status: 200, body: this.tvList() };
+    }
+    return fail(404, 'Isso não existe na demonstração.');
   }
 
   private changeTv(id: string | undefined, change: Partial<DemoTv>): DemoReply {

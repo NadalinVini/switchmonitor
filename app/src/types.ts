@@ -163,6 +163,10 @@ export interface TvStatus {
   reachable: boolean | null;
   /** A TV não aceita mais a conexão guardada: é preciso conectar de novo. */
   needsPairing: boolean;
+  /** Agente 0.12.0 em diante. */
+  id?: string | null;
+  /** A tela dela no Windows. */
+  displayId?: string | null;
 }
 
 export interface TvFound {
@@ -207,6 +211,8 @@ export interface Mode {
   hydra?: BigPictureAction | null;
   /** TV (agente 0.10.0 em diante). Ausente num agente antigo, que ignora o campo. */
   tv?: TvAction | null;
+  /** Com mais de uma TV (agente 0.12.0 em diante): id da TV -> ação. Preenchido, vale no lugar de `tv`. */
+  tvs?: Record<string, TvAction> | null;
   /** Tecla de atalho global no PC, no formato canônico ("Ctrl+Alt+Shift+1", "F13"); null = sem tecla. */
   hotkey: string | null;
 }

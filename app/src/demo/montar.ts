@@ -32,7 +32,7 @@ export interface DemoWorld {
   history: ModeRunResult[];
 }
 
-export const LIMITS = { computers: 4, monitors: 4, tvs: 1 } as const;
+export const LIMITS = { computers: 4, monitors: 4, tvs: 2 } as const;
 export const DEFAULT_PARTS: DemoParts = { computers: ['windows', 'mac'], monitors: 2, tvs: 0 };
 
 const DEMO_URL = 'demo:pc';
@@ -66,7 +66,7 @@ export function buildWorld(parts: DemoParts): DemoWorld {
   }));
   const tvs: DemoTv[] = Array.from({ length: parts.tvs }, (_, i) => ({
     id: `demo-tv-${i + 1}`,
-    name: i === 0 ? 'TV da sala' : `TV ${i + 1}`,
+    name: i === 0 ? 'TV da sala' : 'TV do quarto',
     displayId: `DEMO-TV-${i + 1}`,
     input: 1,
     paired: true,
@@ -99,6 +99,13 @@ export function buildWorld(parts: DemoParts): DemoWorld {
 function readyModes(computers: string[], monitors: NamedRef[], tvs: DemoTv[]): Mode[] {
   const [pc, other] = computers;
   const [tv] = tvs;
+  /** Com uma TV, o campo de sempre; com mais, a ação de cada uma. `on` null = todas desligam. */
+  const tvField = (on: DemoTv | null): Partial<Mode> => {
+    if (tvs.length === 0) return {};
+    if (tvs.length === 1) return { tv: on ? 'on' : 'off' };
+    const order = [...tvs].sort((a, b) => Number(b === on) - Number(a === on));
+    return { tvs: Object.fromEntries(order.map((t) => [t.id, t === on ? 'on' : 'off'])) };
+  };
   const desk = (to: (i: number) => string) => Object.fromEntries(monitors.map((m, i) => [m.id, to(i)]));
   const mode = (id: string, name: string, computerId: string, over: Partial<Mode>): Mode => ({ ...emptyMode(computerId), id, name, ...over });
   const modes: Mode[] = [
@@ -107,21 +114,24 @@ function readyModes(computers: string[], monitors: NamedRef[], tvs: DemoTv[]): M
       screens: { on: monitors, primary: monitors[0].id },
       audio: [HEADSET],
       steam: 'open',
-      tv: tv ? 'off' : null,
+      ...tvField(null),
     }),
   ];
   if (tv) {
-    const screen = { id: tv.displayId, name: tv.name };
-    modes.push(
-      mode('jogar-na-tv', 'Jogar na TV', pc, {
-        desk: other ? desk(() => other) : {},
-        screens: { on: [screen], primary: screen.id },
-        audio: [hdmiSound(screen)],
-        steam: 'open',
-        tv: 'on',
-      }),
-    );
-    if (other) modes.push(mode('trabalhar', 'Trabalhar', other, { desk: desk(() => other), audio: [HEADSET], tv: 'off' }));
+    for (const one of tvs) {
+      const screen = { id: one.displayId, name: one.name };
+      const [id, name] = tvs.length === 1 ? ['jogar-na-tv', 'Jogar na TV'] : [`jogar-na-${one.name.toLowerCase().replace(/ /g, '-')}`, `Jogar na ${one.name}`];
+      modes.push(
+        mode(id, name, pc, {
+          desk: other ? desk(() => other) : {},
+          screens: { on: [screen], primary: screen.id },
+          audio: [hdmiSound(screen)],
+          steam: 'open',
+          ...tvField(one),
+        }),
+      );
+    }
+    if (other) modes.push(mode('trabalhar', 'Trabalhar', other, { desk: desk(() => other), audio: [HEADSET], ...tvField(null) }));
   }
   if (monitors.length >= 2) {
     if (other) modes.push(mode('dividir-a-mesa', 'Dividir a mesa', pc, { desk: desk((i) => computers[i % computers.length]) }));

@@ -1,4 +1,4 @@
-import { isDeskPosition, modeChangesNothing } from '../modes';
+import { isDeskPosition, modeChangesNothing, tvActions } from '../modes';
 import { addComputer, addModes } from '../setupEdits';
 import type { AgentAudioDevice, AgentDisplay, Mode, NamedRef, Setup } from '../types';
 import { buildWorld, HEADSET, LIMITS, type DemoWorld } from './montar';
@@ -10,6 +10,8 @@ export interface RealPc {
   setup: Setup;
   displays: AgentDisplay[];
   audio: AgentAudioDevice[];
+  /** TVs conectadas ao PC, quando o agente sabe lidar com mais de uma. */
+  tvs?: { id: string; displayId: string | null }[];
 }
 
 /** Aparelho do exemplo -> aparelho de verdade. `null` = "Não tenho"; `undefined` = falta escolher. */
@@ -37,6 +39,8 @@ export interface Conversion {
   created: string[];
   /** Dos criados, os que tinham som no exemplo e vieram sem: falta a pessoa escolher a saída. */
   silent: string[];
+  /** Dos criados, os que ligam ou desligam mais de uma TV e esperam elas serem conectadas ao PC. */
+  tvPending: string[];
   dropped: { name: string; reason: string }[];
 }
 
@@ -51,11 +55,11 @@ export function needsOf(demo: DemoWorld, modeIds: string[]): Needs {
     computers: new Set(modes.flatMap((m) => [m.computerId, ...Object.values(m.desk)])),
     audio: new Set(modes.flatMap((m) => m.audio?.map((a) => a.id) ?? [])),
   };
-  const usesTv = modes.some((m) => m.tv);
+  const tvIds = new Set(modes.flatMap((m) => tvActions(m).map((t) => t.id ?? demo.tvs[0]?.id)));
   return {
     monitors: demo.setup.monitors.map((m) => m.id).filter((id) => used.monitors.has(id)),
     computers: demo.setup.computers.map((c) => c.id).filter((id) => id !== demoSelf(demo) && used.computers.has(id)),
-    screens: demo.tvs.map((t) => t.displayId).filter((id, i) => used.monitors.has(id) || (usesTv && i === 0)),
+    screens: demo.tvs.map((t) => t.displayId).filter((id, i) => used.monitors.has(id) || tvIds.has(demo.tvs[i].id)),
     audio: demo.audio.map((a) => a.id).filter((id) => used.audio.has(id)),
   };
 }
@@ -63,11 +67,8 @@ export function needsOf(demo: DemoWorld, modeIds: string[]): Needs {
 /** Telas do PC que não são monitores do cadastro. */
 export const extraScreens = (pc: RealPc): AgentDisplay[] => pc.displays.filter((d) => !pc.setup.monitors.some((m) => m.id === d.id));
 
-/** A mesma regra do agente (TvRules.cs): LG e "TV" no nome, e uma candidata só. */
-function findTv(pc: RealPc): string | undefined {
-  const tvs = extraScreens(pc).filter((d) => d.manufacturer === 'GSM' && /(^|[ -])TV([ -]|$)/i.test(d.name));
-  return tvs.length === 1 ? tvs[0].id : undefined;
-}
+/** A mesma regra do agente (TvRules.cs): LG e "TV" no nome. */
+const tvScreens = (pc: RealPc) => extraScreens(pc).filter((d) => d.manufacturer === 'GSM' && /(^|[ -])TV([ -]|$)/i.test(d.name));
 
 /**
  * A saída de som de uma tela: o Windows põe o nome da tela na frente ("ACME TV (NVIDIA High Definition Audio)"). Com a tela
@@ -91,7 +92,10 @@ export function guessChoice(demo: DemoWorld, pc: RealPc): Choice {
     computers[c.id] = i < 0 ? 'add' : free.splice(i, 1)[0].id;
   }
 
-  const screens: Matches = Object.fromEntries(demo.tvs.map((t, i) => [t.displayId, i === 0 ? findTv(pc) : undefined]));
+  // Uma de cada lado: é ela. Com mais, só a pessoa sabe qual é qual.
+  const candidates = tvScreens(pc);
+  const only = demo.tvs.length === 1 && candidates.length === 1 ? candidates[0].id : undefined;
+  const screens: Matches = Object.fromEntries(demo.tvs.map((t) => [t.displayId, only]));
 
   // O som que está tocando agora, se não for o de uma tela.
   const fromScreen = new Set(pc.displays.map((d) => soundOf(pc, d.id)));
@@ -114,7 +118,7 @@ const unique = <T>(items: T[]): T[] => [...new Set(items)];
 export function convertModes(demo: DemoWorld, modeIds: string[], choice: Choice, pc: RealPc): Conversion {
   let setup = pc.setup;
   const dropped: Conversion['dropped'] = [];
-  const converted: { mode: Mode; silent: boolean }[] = [];
+  const converted: { mode: Mode; silent: boolean; tvPending: boolean }[] = [];
   /** Computadores acrescentados agora: id no exemplo -> id novo no cadastro. */
   const added: Record<string, string> = {};
   const demoMonitors = demo.setup.monitors.map((m) => m.id);
@@ -173,8 +177,24 @@ export function convertModes(demo: DemoWorld, modeIds: string[], choice: Choice,
       const device = pc.audio.find((a) => a.id === id);
       return device ? [{ id, name: device.name }] : [];
     });
-    const hasTv = demo.tvs.some((t) => !!choice.screens[t.displayId]);
-    const result: Mode = { ...mode, id: '', computerId: owner, desk, screens, audio: audio.length > 0 ? audio : null, tv: hasTv ? (mode.tv ?? null) : null };
+    const tvs = tvActions(mode).flatMap(({ id, action }) => {
+      const displayId = choice.screens[demo.tvs.find((t) => t.id === (id ?? demo.tvs[0].id))!.displayId];
+      return displayId ? [{ action, id: pc.tvs?.find((t) => t.displayId === displayId)?.id }] : [];
+    });
+    // Com uma TV só, o campo de sempre, que qualquer agente entende. Com mais, cada uma pelo id que tem no PC.
+    const several = tvs.length > 1 || (pc.tvs?.length ?? 0) > 1;
+    const tvPending = several && tvs.some((t) => !t.id);
+    const result: Mode = {
+      ...mode,
+      id: '',
+      computerId: owner,
+      desk,
+      screens,
+      audio: audio.length > 0 ? audio : null,
+      tv: tvs.length === 1 && !several ? tvs[0].action : null,
+    };
+    if (several && !tvPending && tvs.length > 0) result.tvs = Object.fromEntries(tvs.map((t) => [t.id!, t.action]));
+    else delete result.tvs;
 
     if (modeChangesNothing(result)) {
       dropped.push({ name: mode.name, reason: 'não mudaria nada' });
@@ -184,7 +204,7 @@ export function convertModes(demo: DemoWorld, modeIds: string[], choice: Choice,
       dropped.push({ name: mode.name, reason: 'faria o mesmo que o botão da Mesa' });
       continue;
     }
-    converted.push({ mode: result, silent: !!mode.audio?.length && !result.audio });
+    converted.push({ mode: result, silent: !!mode.audio?.length && !result.audio, tvPending });
     setup = next;
     Object.assign(added, fresh);
   }
@@ -192,7 +212,7 @@ export function convertModes(demo: DemoWorld, modeIds: string[], choice: Choice,
   const before = setup.modes.length;
   setup = addModes(setup, converted);
   const created = setup.modes.slice(before).map((m) => m.name);
-  return { setup, created, silent: created.filter((_, i) => converted[i].silent), dropped };
+  return { setup, created, silent: created.filter((_, i) => converted[i].silent), tvPending: created.filter((_, i) => converted[i].tvPending), dropped };
 }
 
 /** Um exemplo montado com o que o PC tem, para sugerir modos prontos a quem não fez a demonstração. */
@@ -202,6 +222,6 @@ export function suggestionFor(pc: RealPc): DemoWorld | null {
   return buildWorld({
     computers: ['windows', ...others.slice(0, LIMITS.computers - 1)],
     monitors: Math.min(pc.setup.monitors.length, LIMITS.monitors),
-    tvs: findTv(pc) ? 1 : 0,
+    tvs: Math.min(tvScreens(pc).length, LIMITS.tvs),
   });
 }

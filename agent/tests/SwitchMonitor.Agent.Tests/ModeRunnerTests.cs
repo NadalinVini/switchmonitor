@@ -39,7 +39,7 @@ sealed class FakeHardware : IModeHardware
     public (bool Ok, string? Message) Hydra(string action) { Calls.Add($"hydra:{action}"); return HydraResult; }
     public TvResult TvReply = new(StepStatus.Ok, null, Fixtures.Tv);
     public Exception? TvError;
-    public Task<TvResult> TvAsync(string action) { Calls.Add($"tv:{action}"); return TvError is { } e ? Task.FromException<TvResult>(e) : Task.FromResult(TvReply); }
+    public Task<TvResult> TvAsync(string action, string? tvId = null) { Calls.Add(tvId is null ? $"tv:{action}" : $"tv:{action}:{tvId}"); return TvError is { } e ? Task.FromException<TvResult>(e) : Task.FromResult(TvReply); }
     public Action? OnDelay;
     public Task DelayAsync(TimeSpan delay) { Calls.Add("delay"); OnDelay?.Invoke(); return Task.CompletedTask; }
 }

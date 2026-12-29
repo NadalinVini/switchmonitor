@@ -5,11 +5,11 @@ public static class TvRules
 {
     /// <summary>
     /// A tela da TV: fabricante GSM (LG) e "TV" no nome, porque um monitor LG também é GSM. Com duas candidatas não
-    /// adivinha (null): a pessoa escolhe a entrada no app.
+    /// adivinha (null): a pessoa escolhe a entrada no app. <c>taken</c>: telas que já são de outras TVs conectadas.
     /// </summary>
-    public static DisplayDto? FindDisplay(IReadOnlyList<DisplayDto> displays)
+    public static DisplayDto? FindDisplay(IReadOnlyList<DisplayDto> displays, IReadOnlyCollection<string>? taken = null)
     {
-        var tvs = displays.Where(d => d.Manufacturer == "GSM" && d.Name.Split(' ', '-').Contains("TV", StringComparer.OrdinalIgnoreCase)).ToList();
+        var tvs = displays.Where(d => taken?.Contains(d.Id) != true && d.Manufacturer == "GSM" && d.Name.Split(' ', '-').Contains("TV", StringComparer.OrdinalIgnoreCase)).ToList();
         return tvs.Count == 1 ? tvs[0] : null;
     }
 

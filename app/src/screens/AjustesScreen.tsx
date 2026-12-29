@@ -62,7 +62,7 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
           icon="tv-outline"
           iconColor={t.colors.tint}
           title="TV"
-          value={tv.kind !== 'ready' ? undefined : !tv.tv.paired ? 'Não conectada' : tv.tv.needsPairing ? 'Conectar de novo' : tvName(tv.tv)}
+          value={tv.kind !== 'ready' ? undefined : tv.tvs.length === 0 ? 'Não conectada' : tv.tvs.some((x) => x.needsPairing) ? 'Conectar de novo' : tv.tvs.length > 1 ? `${tv.tvs.length} TVs` : tvName(tv.tvs[0])}
           onPress={() => navigation.navigate('Tv')}
         />
         <Row icon="power" iconColor={t.colors.red} title="Ao desligar o PC" value={energy} onPress={() => navigation.navigate('Energia')} />

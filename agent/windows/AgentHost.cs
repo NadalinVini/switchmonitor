@@ -255,6 +255,24 @@ public static class AgentHost
 
         app.MapDelete("/tv", async (TvService tv) => { tv.Forget(); return await tv.StatusAsync(); });
 
+        // Com mais de uma TV (v0.12.0). As rotas /tv continuam valendo para a primeira.
+        app.MapGet("/tvs", async (TvService tv) => await tv.ListAsync());
+
+        app.MapPut("/tvs/{id}/input", (string id, TvInputRequest body, TvService tv) =>
+        {
+            if (body.Input is < 1 or > 4) return Results.BadRequest(new { error = "Escolha de HDMI 1 a HDMI 4." });
+            return tv.SetInput(body.Input, id) is { } status ? Results.Ok(status) : Results.NotFound(new { error = "Essa TV não está conectada." });
+        });
+
+        app.MapPost("/tvs/{id}/power", async (string id, TvPowerRequest body, TvService tv, ModeRunner runner) =>
+        {
+            if (body.Action is not (TvAction.On or TvAction.Off)) return Results.BadRequest(new { error = "Ação da TV inválida." });
+            var r = await runner.RunExclusiveAsync(() => tv.RunAsync(body.Action, id));
+            return Results.Ok(new { status = r.Status, message = r.Message });
+        });
+
+        app.MapDelete("/tvs/{id}", async (string id, TvService tv) => { tv.Forget(id); return await tv.ListAsync(); });
+
         return app;
     }
 

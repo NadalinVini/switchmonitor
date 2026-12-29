@@ -305,7 +305,7 @@ public sealed class TvServiceTests : IDisposable
         await _service.SearchAsync();
         var (status, error) = await _service.PairAsync("uuid:tv-1");
         Assert.Null(error);
-        Assert.Equal(new TvStatus(true, "ACME TV", 2, 2, true, false), status);
+        Assert.Equal(new TvStatus(true, "ACME TV", 2, 2, true, false, Id: "uuid:tv-1", DisplayId: "TV"), status);
         var saved = NewStore().Current!;
         Assert.Equal(("CHAVE", 2, "TV"), (saved.ClientKey, saved.DetectedInput, saved.DisplayId));
     }
@@ -359,7 +359,7 @@ public sealed class TvServiceTests : IDisposable
         _store.Save(Saved);
         _tv.Address = "192.168.1.30";
         _tv.Found = [Device with { Address = "192.168.1.30" }];
-        _tv.OnSearch = _service.Forget;   // bem no meio: a busca vai gravar o endereço novo
+        _tv.OnSearch = () => _service.Forget();   // bem no meio: a busca vai gravar o endereço novo
         await _service.RunAsync(TvAction.On);
         Assert.Null(_store.Current);
         Assert.Null(NewStore().Current);

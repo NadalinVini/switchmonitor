@@ -4,11 +4,12 @@ namespace SwitchMonitor.Agent;
 
 public static class TvAction { public const string On = "on", Off = "off"; }
 
-/// <summary><c>Status</c>: um dos <see cref="StepStatus"/>. <c>DisplayId</c>: a tela da TV no Windows, se conhecida.</summary>
-public sealed record TvResult(string Status, string? Message = null, string? DisplayId = null);
+/// <summary><c>Status</c>: um dos <see cref="StepStatus"/>. <c>DisplayId</c>: a tela da TV no Windows, se conhecida. <c>Name</c>: para dizer qual, quando há mais de uma.</summary>
+public sealed record TvResult(string Status, string? Message = null, string? DisplayId = null, string? Name = null);
 
 /// <summary>O que o app vê da TV: nunca a chave, o endereço nem os MACs. <c>Reachable</c>: ligada e respondendo; null = não consultado. <c>NeedsPairing</c>: a TV não aceita mais a chave.</summary>
-public sealed record TvStatus(bool Paired, string? Name, int? Input, int? DetectedInput, bool? Reachable, bool NeedsPairing = false);
+public sealed record TvStatus(bool Paired, string? Name, int? Input, int? DetectedInput, bool? Reachable, bool NeedsPairing = false,
+    string? Id = null, string? DisplayId = null);
 
 public interface IWakeOnLan { Task SendAsync(string[] macs); }
 
@@ -48,10 +49,12 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
     IReadOnlyList<TvDevice> _lastSearch = [];
 
     /// <summary>Não lança por causa da TV: a falha vem no resultado.</summary>
-    public async Task<TvResult> RunAsync(string action)
+    public async Task<TvResult> RunAsync(string action, string? id = null)
     {
-        if (store.Current is not { } saved) return new(StepStatus.Fail, NotPaired);
-        if (saved.KeyRefused) return new(StepStatus.Fail, KeyRefused, saved.DisplayId);
+        if (Find(id) is not { } saved) return new(StepStatus.Fail, NotPaired);
+        // O nome só interessa com mais de uma: com uma, o resultado continua o de sempre.
+        var name = store.All.Count > 1 ? saved.Name : null;
+        if (saved.KeyRefused) return new(StepStatus.Fail, KeyRefused, saved.DisplayId, name);
         var tv = await DetectAsync(saved);
         TvResult result;
         try { result = action == TvAction.On ? await TurnOnAsync(tv) : await TurnOffAsync(tv); }
@@ -62,8 +65,11 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
         }
         catch (TvException ex) { result = new(StepStatus.Fail, ex.Message); }
         log.LogInformation("TV ({Action}): {Status}{Message}", action, result.Status, result.Message is { } m ? $" ({m})" : "");
-        return result with { DisplayId = tv.DisplayId };
+        return result with { DisplayId = tv.DisplayId, Name = name };
     }
+
+    /// <summary>null = a primeira TV.</summary>
+    SavedTv? Find(string? id) => id is null ? store.Current : store.All.FirstOrDefault(t => t.Id == id);
 
     async Task<TvResult> TurnOnAsync(SavedTv tv)
     {
@@ -151,16 +157,30 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
     async Task<SavedTv> DetectAsync(SavedTv tv)
     {
         DisplayDto? screen;
-        try { screen = TvRules.FindDisplay(await displays.ListAsync()); }
+        try
+        {
+            var list = await displays.ListAsync();
+            var others = store.All.Where(t => t.Id != tv.Id).Select(t => t.DisplayId).OfType<string>().ToList();
+            // Com mais de uma TV, a tela já conhecida dela vale antes do palpite.
+            screen = (others.Count > 0 ? list.FirstOrDefault(d => d.Id == tv.DisplayId) : null) ?? TvRules.FindDisplay(list, others);
+        }
         catch (DisplayUnavailableException) { return tv; }
         if (screen is null) return tv;
         SavedTv With(SavedTv t) => t with { DisplayId = screen.Id, DetectedInput = screen.HdmiPort ?? t.DetectedInput };
         return store.Update(tv.Id, With) ?? With(tv);
     }
 
-    public async Task<TvStatus> StatusAsync()
+    /// <summary>Todas as TVs conectadas, consultadas ao mesmo tempo: uma desligada leva uns segundos.</summary>
+    public async Task<IReadOnlyList<TvStatus>> ListAsync()
     {
-        if (store.Current is not { } saved) return new(false, null, null, null, null);
+        // As telas primeiro, uma por vez: a tela de uma TV decide qual sobra para a outra.
+        foreach (var tv in store.All) await DetectAsync(tv);
+        return await Task.WhenAll(store.All.Select(t => StatusAsync(t.Id)));
+    }
+
+    public async Task<TvStatus> StatusAsync(string? id = null)
+    {
+        if (Find(id) is not { } saved) return new(false, null, null, null, null);
         if (saved.KeyRefused) return Describe(saved, null);
         var tv = await DetectAsync(saved);
         try
@@ -175,7 +195,7 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
         }
     }
 
-    static TvStatus Describe(SavedTv tv, bool? reachable) => new(true, tv.Name, tv.Input, tv.DetectedInput, reachable, tv.KeyRefused);
+    static TvStatus Describe(SavedTv tv, bool? reachable) => new(true, tv.Name, tv.Input, tv.DetectedInput, reachable, tv.KeyRefused, tv.Id, tv.DisplayId);
 
     public async Task<IReadOnlyList<TvDevice>> SearchAsync() => _lastSearch = await finder.SearchAsync();
 
@@ -189,7 +209,7 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
             await using var session = await link.ConnectAsync(device.Address, null, PairTimeout);
             if (session is null) return (null, "A TV não mostrou o pedido. Ligue-a com o controle e tente de novo.");
             // A mesma TV conectada de novo mantém a entrada escolhida à mão.
-            var manual = store.Current is { } old && old.Id == device.Id ? old.ManualInput : null;
+            var manual = Find(device.Id)?.ManualInput;
             var tv = new SavedTv(device.Id, device.Name, device.Address, device.Macs, session.ClientKey, null, manual, null);
             store.Save(tv);
             log.LogInformation("TV conectada");
@@ -201,8 +221,9 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
     }
 
     /// <summary>null = volta à entrada detectada. Devolve null se não há TV conectada.</summary>
-    public TvStatus? SetInput(int? hdmi) =>
-        store.Current is { } tv && store.Update(tv.Id, t => t with { ManualInput = hdmi }) is { } saved ? Describe(saved, null) : null;
+    public TvStatus? SetInput(int? hdmi, string? id = null) =>
+        Find(id) is { } tv && store.Update(tv.Id, t => t with { ManualInput = hdmi }) is { } saved ? Describe(saved, null) : null;
 
-    public void Forget() => store.Forget();
+    /// <summary>null = a primeira TV.</summary>
+    public void Forget(string? id = null) => store.Forget(id);
 }

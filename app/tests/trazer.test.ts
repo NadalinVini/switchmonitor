@@ -183,3 +183,39 @@ test('o som da TV some do Windows com ela fora de uso: o modo vem sem som, e a t
   assert.deepEqual(r.created, ['Jogar na mesa', 'Jogar na TV']);
   assert.deepEqual(r.silent, ['Jogar na TV']);
 });
+
+const comDuasTvs = (): RealPc => {
+  const pc = real();
+  pc.displays.push({ id: 'GSM-0002-UID4353', name: 'LG TV SSCR3', manufacturer: 'GSM', connection: 'HDMI', active: false, primary: false });
+  return pc;
+};
+
+test('duas TVs: não adivinha qual é qual', () => {
+  const c = completa(demo(['windows', 'mac'], 1, 2), comDuasTvs());
+  assert.deepEqual(c.screens, { 'DEMO-TV-1': undefined, 'DEMO-TV-2': undefined });
+});
+
+test('duas TVs conectadas ao PC: cada ação vai para a TV certa', () => {
+  const w = demo(['windows', 'mac'], 1, 2);
+  const pc = comDuasTvs();
+  pc.tvs = [{ id: 'uuid:sala', displayId: 'GSM-0001-UID4352' }, { id: 'uuid:quarto', displayId: 'GSM-0002-UID4353' }];
+  const c = { ...completa(w, pc), screens: { 'DEMO-TV-1': 'GSM-0002-UID4353', 'DEMO-TV-2': 'GSM-0001-UID4352' } };
+  const m = achar(convertModes(w, ['jogar-na-tv-da-sala'], c, pc).setup, 'Jogar na TV da sala');
+  assert.deepEqual(m.tvs, { 'uuid:quarto': 'on', 'uuid:sala': 'off' });
+  assert.equal(m.tv, null);
+});
+
+test('duas TVs ainda não conectadas: o modo vem, e a tela avisa que falta conectar', () => {
+  const w = demo(['windows', 'mac'], 1, 2);
+  const pc = comDuasTvs();
+  const c = { ...completa(w, pc), screens: { 'DEMO-TV-1': 'GSM-0001-UID4352', 'DEMO-TV-2': 'GSM-0002-UID4353' } };
+  const r = convertModes(w, ['jogar-na-tv-da-sala'], c, pc);
+  assert.deepEqual([r.created, r.tvPending], [['Jogar na TV da sala'], ['Jogar na TV da sala']]);
+});
+
+test('duas TVs no exemplo e uma no PC: vale a ação da que ficou', () => {
+  const w = demo(['windows', 'mac'], 1, 2);
+  const c = { ...completa(w, real()), screens: { 'DEMO-TV-1': 'GSM-0001-UID4352', 'DEMO-TV-2': null } };
+  const m = achar(convertModes(w, ['jogar-na-tv-da-sala'], c, real()).setup, 'Jogar na TV da sala');
+  assert.deepEqual([m.tv, m.tvs ?? null], ['on', null]);
+});

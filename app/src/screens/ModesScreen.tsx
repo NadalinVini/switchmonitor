@@ -5,13 +5,13 @@ import { ModeFacts, modeIcon } from '../components/ModeFacts';
 import { confirmDestructive } from '../confirm';
 import { isDemo } from '../demo/montar';
 import { error as hapticError, success, tapLight } from '../feedback';
-import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel } from '../modes';
+import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel, tvActions, tvSummary } from '../modes';
 import type { AjustesProps } from '../navigation';
 import { audioIcon, ChoiceTiles, kindIcon, KeyPicker, PickerBody, PickerLabel, RankBadge, screenIcon, UseNow } from '../pickers';
 import { nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
-import type { AgentAudioDevice, Mode, NamedRef, Setup } from '../types';
+import type { AgentAudioDevice, Mode, NamedRef, Setup, TvAction } from '../types';
 import {
   Cell,
   Disclosure,
@@ -26,7 +26,7 @@ import {
   useAccordion,
   type SaveState,
 } from '../ui';
-import { useTv } from '../useTv';
+import { tvName, useTv } from '../useTv';
 
 const BIG_PICTURE_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
 /** Chave do bloco "Não mexer". */
@@ -298,8 +298,20 @@ function ModeEditor({
   // O mesmo com a TV, antes da 0.10.0. Sem resposta sobre a TV, as opções continuam: quem decide é o PC.
   const { state: tv } = useTv(view.agent.id);
   const tvSupported = tv.kind !== 'unsupported' && setup.modes.every((m) => m.tv !== undefined);
-  const tvMissing = tv.kind === 'ready' && (!tv.tv.paired || tv.tv.needsPairing);
-  const tvRefused = tv.kind === 'ready' && tv.tv.paired && tv.tv.needsPairing;
+  const tvs = tv.kind === 'ready' ? tv.tvs : [];
+  const tvRefused = tvs.some((x) => x.needsPairing);
+  const tvMissing = tv.kind === 'ready' && (tvs.length === 0 || tvRefused);
+  // Com mais de uma TV, uma escolha para cada. O campo de uma TV só vale para a primeira da lista.
+  const manyTvs = tv.kind === 'ready' && tv.several && tvs.length > 1;
+  const tvAction = (id: string) => tvActions(mode).find((x) => (x.id ?? tvs[0]?.id) === id)?.action ?? null;
+  const chooseTv = (id: string, key: string) =>
+    commit((m) => {
+      const next = Object.fromEntries(tvActions(m).map((x) => [x.id ?? tvs[0].id!, x.action]));
+      if (key === KEEP) delete next[id];
+      else next[id] = key as TvAction;
+      return { ...m, tv: null, tvs: Object.keys(next).length > 0 ? next : null };
+    });
+  const tvValue = tvActions(mode).length > 1 ? tvSummary(mode)! : tvActions(mode).length === 1 ? TV_LABEL[tvActions(mode)[0].action] : 'Não mexer';
 
   const confirmRemove = async () => {
     if (!stored) return;
@@ -475,13 +487,20 @@ function ModeEditor({
           </Note>
         </Disclosure>
 
-        <Disclosure icon="power" iconColor={t.colors.green} title="TV" value={mode.tv ? TV_LABEL[mode.tv] : 'Não mexer'} open={open === 'tv'} onToggle={() => toggle('tv')}>
+        <Disclosure icon="power" iconColor={t.colors.green} title="TV" value={tvValue} open={open === 'tv'} onToggle={() => toggle('tv')}>
           <PickerBody>
             {!tvSupported ? (
               <Note style={{ marginTop: 0 }}>Atualize o SwitchMonitor do PC para usar a TV nos modos.</Note>
             ) : (
               <>
-                {(!tvMissing || mode.tv) && (
+                {manyTvs &&
+                  tvs.map((x) => (
+                    <View key={x.id} style={{ marginBottom: 16 }}>
+                      <PickerLabel>{tvName(x)}</PickerLabel>
+                      <ChoiceTiles tiles={TV_TILES} selected={[tvAction(x.id!) ?? KEEP]} onPress={(key) => chooseTv(x.id!, key)} />
+                    </View>
+                  ))}
+                {!manyTvs && (!tvMissing || mode.tv) && (
                   <ChoiceTiles
                     tiles={TV_TILES}
                     selected={[mode.tv ?? KEEP]}
@@ -497,7 +516,9 @@ function ModeEditor({
                   </>
                 ) : (
                   <Note style={styles.hint}>
-                    {mode.tv === 'on'
+                    {manyTvs
+                      ? 'As TVs que ligam são o primeiro passo do modo, e as que desligam, o último. Uma TV só desliga se estiver mostrando o PC.'
+                      : mode.tv === 'on'
                       ? 'É o primeiro passo do modo: liga a TV pela rede e a põe na entrada do PC.'
                       : mode.tv === 'off'
                         ? 'É o último passo do modo. A TV só desliga se estiver mostrando o PC.'

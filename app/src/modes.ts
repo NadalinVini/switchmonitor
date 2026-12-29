@@ -1,4 +1,4 @@
-import type { AgentStatus, Mode, ModeRunResult, NamedRef, Setup, SetupMonitor, StepResult } from './types';
+import type { AgentStatus, Mode, ModeRunResult, NamedRef, Setup, SetupMonitor, StepResult, TvAction } from './types';
 
 /**
  * Nome curto da saída de áudio: "ACME TV (NVIDIA High Definition Audio)" -> "ACME TV" e
@@ -8,6 +8,24 @@ export function audioShort(name: string): string {
   const device = /^(?:speakers?|headphones?|headset|alto-falantes?|fones? de ouvido)\s*\((.+)\)\s*$/i.exec(name)?.[1];
   if (device && !/^(NVIDIA|Realtek|Intel|AMD)\b/i.test(device)) return device.trim();
   return name.replace(/\s*\((NVIDIA|Realtek|Intel|AMD)[^)]*\)\s*$/i, '').trim() || name;
+}
+
+/** O que o modo faz com as TVs. `id` null = a primeira (o campo `tv`, de quem tem uma TV só). */
+export function tvActions(mode: Mode): { id: string | null; action: TvAction }[] {
+  const several = Object.entries(mode.tvs ?? {});
+  if (several.length > 0) return several.map(([id, action]) => ({ id, action }));
+  return mode.tv ? [{ id: null, action: mode.tv }] : [];
+}
+
+/** "Liga a TV", "Liga uma TV e desliga a outra"… o cadastro não guarda o nome das TVs. */
+export function tvSummary(mode: Mode): string | null {
+  const actions = tvActions(mode);
+  const n = (a: TvAction) => actions.filter((x) => x.action === a).length;
+  if (actions.length === 0) return null;
+  if (actions.length === 1) return n('on') ? 'Liga a TV pela rede' : 'Desliga a TV';
+  if (n('off') === 0) return `Liga ${n('on')} TVs pela rede`;
+  if (n('on') === 0) return `Desliga ${n('off')} TVs`;
+  return n('off') === 1 && n('on') === 1 ? 'Liga uma TV e desliga a outra' : `Liga ${n('on')} e desliga ${n('off')} TVs`;
 }
 
 export function emptyMode(computerId: string): Mode {
@@ -41,8 +59,9 @@ export function modeSummary(mode: Mode, setup: Setup): string {
   if (mode.hydra === 'open') parts.push('Hydra: abrir');
   else if (mode.hydra === 'close') parts.push('Hydra: fechar');
 
-  if (mode.tv === 'on') parts.push('TV: ligar');
-  else if (mode.tv === 'off') parts.push('TV: desligar');
+  const tvs = tvActions(mode);
+  if (tvs.length === 1) parts.push(tvs[0].action === 'on' ? 'TV: ligar' : 'TV: desligar');
+  else if (tvs.length > 1) parts.push(tvSummary(mode)!.toLowerCase().replace(/tvs?/g, (m) => m.replace('tv', 'TV')));
 
   return parts.length > 0 ? parts.join(' · ') : 'não muda nada';
 }
@@ -88,7 +107,7 @@ export function modeChangesNothing(mode: Mode): boolean {
     (mode.audio === null || mode.audio.length === 0) &&
     mode.steam === null &&
     !mode.hydra &&
-    !mode.tv
+    tvActions(mode).length === 0
   );
 }
 
@@ -141,7 +160,7 @@ export function modeWarnings(mode: Mode, setup: Setup, selfId: string, connected
  * computador, citando todos os que têm entrada para ele. Esses modos saem da grade de Telas (a Mesa faz o mesmo).
  */
 export function isDeskPosition(mode: Mode, setup: Setup): boolean {
-  if (mode.screens !== null || (mode.audio !== null && mode.audio.length > 0) || mode.steam !== null || mode.hydra || mode.tv) return false;
+  if (mode.screens !== null || (mode.audio !== null && mode.audio.length > 0) || mode.steam !== null || mode.hydra || tvActions(mode).length > 0) return false;
   const targets = Object.values(mode.desk);
   if (targets.length === 0 || targets.some((to) => to !== targets[0])) return false;
   const to = targets[0];

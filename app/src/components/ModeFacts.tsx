@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { audioShort, shortModel } from '../modes';
+import { audioShort, shortModel, tvActions, tvSummary } from '../modes';
 import { audioIcon, kindIcon, screenIcon } from '../pickers';
 import { useTheme } from '../theme';
 import type { Mode, Setup } from '../types';
@@ -12,7 +12,6 @@ interface Fact {
 }
 
 const BIG_PICTURE_VERB = { open: 'Abre', close: 'Fecha' } as const;
-const TV_FACT = { on: 'Liga a TV pela rede', off: 'Desliga a TV' } as const;
 
 /** O que o modo muda, um item por assunto: para onde vão os monitores, telas ligadas, som, TV, Steam, Hydra e tecla. */
 function modeFacts(mode: Mode, setup: Setup): Fact[] {
@@ -30,7 +29,8 @@ function modeFacts(mode: Mode, setup: Setup): Fact[] {
     facts.push({ icon: names.length === 1 ? screenIcon(names[0]) : 'desktop-outline', text: `Liga ${names.map(shortModel).join(' e ')}` });
   }
   if (mode.audio && mode.audio.length > 0) facts.push({ icon: audioIcon(mode.audio[0].name), text: audioShort(mode.audio[0].name) });
-  if (mode.tv) facts.push({ icon: 'power', text: TV_FACT[mode.tv] });
+  const tv = tvSummary(mode);
+  if (tv) facts.push({ icon: 'power', text: tv });
   if (mode.steam) facts.push({ icon: 'logo-steam', text: `${BIG_PICTURE_VERB[mode.steam]} o Steam Big Picture` });
   if (mode.hydra) facts.push({ icon: 'game-controller-outline', text: `${BIG_PICTURE_VERB[mode.hydra]} o Hydra Big Picture` });
   if (mode.hotkey) facts.push({ icon: 'keypad-outline', text: mode.hotkey });
@@ -39,7 +39,7 @@ function modeFacts(mode: Mode, setup: Setup): Fact[] {
 
 /** Ícone do modo, pelo que ele faz: TV, jogo, monitores, som ou, sem nada disso, camadas. */
 export function modeIcon(mode: Mode): IconName {
-  if (mode.screens?.on.some((s) => screenIcon(s.name) === 'tv-outline') || mode.tv === 'on') return 'tv';
+  if (mode.screens?.on.some((s) => screenIcon(s.name) === 'tv-outline') || tvActions(mode).some((t) => t.action === 'on')) return 'tv';
   if (mode.steam === 'open' || mode.hydra === 'open') return 'game-controller';
   if (mode.screens || Object.keys(mode.desk).length > 0) return 'desktop';
   if (mode.audio) return 'volume-high';

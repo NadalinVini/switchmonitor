@@ -111,6 +111,8 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
   }
 }
 
+const tvPath = (id?: string | null) => (id ? `/tvs/${encodeURIComponent(id)}` : '/tv');
+
 export const agent = {
   /** Nome, IP e MAC do PC. */
   info: (c: Computer) => request<AgentInfo>(c, '/info'),
@@ -152,11 +154,14 @@ export const agent = {
   tvSearch: (c: Computer) => request<TvFound[]>(c, '/tv/search', { method: 'POST' }, 15000),
   /** Espera a pessoa aceitar na TV (o PC desiste em 60 s). */
   tvPair: (c: Computer, id: string) => request<TvStatus>(c, '/tv/pair', { method: 'POST', body: JSON.stringify({ id }) }, 70000),
-  /** null = volta à entrada que a TV informa. */
-  tvInput: (c: Computer, input: number | null) => request<TvStatus>(c, '/tv/input', { method: 'PUT', body: JSON.stringify({ input }) }, 10000),
-  tvPower: (c: Computer, action: TvAction) =>
-    request<TvPowerResult>(c, '/tv/power', { method: 'POST', body: JSON.stringify({ action }) }, 40000),
-  tvForget: (c: Computer) => request<TvStatus>(c, '/tv', { method: 'DELETE' }),
+  /** Todas as TVs conectadas (agente 0.12.0 em diante; antes, 404). */
+  tvs: (c: Computer) => request<TvStatus[]>(c, '/tvs', {}, 15000),
+  // Sem `id`, as rotas de uma TV só, que valem para a primeira e existem desde o agente 0.10.0.
+  /** `input` null = volta à entrada que a TV informa. */
+  tvInput: (c: Computer, input: number | null, id?: string | null) => request<TvStatus>(c, `${tvPath(id)}/input`, { method: 'PUT', body: JSON.stringify({ input }) }, 10000),
+  tvPower: (c: Computer, action: TvAction, id?: string | null) =>
+    request<TvPowerResult>(c, `${tvPath(id)}/power`, { method: 'POST', body: JSON.stringify({ action }) }, 40000),
+  tvForget: (c: Computer, id?: string | null) => request<unknown>(c, tvPath(id), { method: 'DELETE' }),
   history: (c: Computer) => request<ModeRunResult[]>(c, '/history', {}, 8000),
   /** Só a saída de som padrão (POST /mode da v1, sem telas). O PC acha a saída pelo nome se o id mudou. */
   setAudio: (c: Computer, device: NamedRef) =>

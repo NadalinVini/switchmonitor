@@ -39,7 +39,7 @@ test('os modos prontos dependem do que a pessoa tem', () => {
 test('em qualquer combinação, todo modo pronto é válido e aparece na grade', () => {
   for (const extra of [[], ['mac'], ['windows'], ['mac', 'mac'], ['mac', 'windows', 'mac']] as const)
     for (const monitors of [1, 2, 3, 4])
-      for (const tvs of [0, 1]) {
+      for (const tvs of [0, 1, 2]) {
         const { setup } = buildWorld({ computers: ['windows', ...extra], monitors, tvs });
         for (const m of setup.modes) {
           assert.equal(modeProblem(m), null, `${m.name} com ${extra.length + 1} computadores e ${monitors} monitores`);
@@ -138,4 +138,23 @@ test('todas as rotas que o app usa respondem', async () => {
 test('rota desconhecida dá 404, como no PC', async () => {
   abrir(MESA_CHEIA);
   await assert.rejects(agent.runMode(demoComputer, 'nao-existe'), (e: AgentError) => e.status === 404);
+});
+
+test('com duas TVs, cada modo liga uma e desliga a outra', async () => {
+  abrir({ computers: ['windows', 'mac'], monitors: 1, tvs: 2 });
+  const { setup } = await agent.setup(demoComputer);
+  assert.deepEqual(setup.modes.map((m) => m.name), ['Jogar na mesa', 'Jogar na TV da sala', 'Jogar na TV do quarto', 'Trabalhar']);
+  const ligadas = async () => (await agent.tvs(demoComputer)).map((t) => t.reachable);
+  await agent.runMode(demoComputer, 'jogar-na-tv-da-sala');
+  assert.deepEqual(await ligadas(), [true, false]);
+  const r = await agent.runMode(demoComputer, 'jogar-na-tv-do-quarto');
+  assert.deepEqual(r.steps.filter((s) => s.kind === 'tv').map((s) => s.label), ['TV do quarto', 'TV da sala']);
+  assert.deepEqual(await ligadas(), [false, true]);
+  await agent.runMode(demoComputer, 'trabalhar');
+  assert.deepEqual(await ligadas(), [false, false]);
+  const [sala, quarto] = await agent.tvs(demoComputer);
+  await agent.tvInput(demoComputer, 4, quarto.id);
+  assert.deepEqual((await agent.tvs(demoComputer)).map((t) => t.input), [1, 4]);
+  await agent.tvForget(demoComputer, sala.id);
+  assert.deepEqual((await agent.tvs(demoComputer)).map((t) => t.name), ['TV do quarto']);
 });

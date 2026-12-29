@@ -13,7 +13,8 @@ public interface IModeHardware
     AudioApplyResult SetDefaultAudio(AudioDeviceDto device);
     (bool Ok, string? Message) Steam(string action);
     (bool Ok, string? Message) Hydra(string action);
-    Task<TvResult> TvAsync(string action);
+    /// <summary><c>tvId</c> null = a primeira TV.</summary>
+    Task<TvResult> TvAsync(string action, string? tvId = null);
     Task DelayAsync(TimeSpan delay);
 }
 
@@ -87,10 +88,11 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         var setup = store.Current ?? new Setup(1, 0, [], [], []);
 
         // A TV liga antes de tudo: desligada, ela pode nem aparecer na lista de telas do Windows.
-        if (mode.Tv == TvAction.On)
+        var tvs = TvActions(mode);
+        if (tvs.Any(t => t.Action == TvAction.On) && await LockScreenAsync()) return LockedResult(mode, origin, steps);
+        foreach (var (tvId, _) in tvs.Where(t => t.Action == TvAction.On))
         {
-            if (await LockScreenAsync()) return LockedResult(mode, origin, steps);
-            var tv = await TvStepAsync(TvAction.On);
+            var tv = await TvStepAsync(TvAction.On, tvId, tvs.Count > 1);
             steps.Add(tv.Step);
             if (tv.Step.Status == StepStatus.Ok && tv.DisplayId is { } id && mode.Screens?.On.Any(s => Cmp.Equals(s.Id, id)) == true)
                 await WaitForScreenAsync(id);
@@ -157,10 +159,10 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         if (mode.Hydra is { } hydra) steps.Add(await BigPictureAsync(StepKind.Hydra, "Hydra Big Picture", () => hw.Hydra(hydra)));
 
         // A TV desliga por último, quando a imagem e o som já saíram dela. Se as telas falharam, ela pode ser a única que sobrou.
-        if (mode.Tv == TvAction.Off)
+        foreach (var (tvId, _) in tvs.Where(t => t.Action == TvAction.Off))
             steps.Add(steps.Any(s => s.Kind == StepKind.Screens && s.Status == StepStatus.Fail)
                 ? new StepResult(StepKind.Tv, "TV", StepStatus.Skip, "continua ligada, porque as telas não mudaram")
-                : (await TvStepAsync(TvAction.Off)).Step);
+                : (await TvStepAsync(TvAction.Off, tvId, tvs.Count > 1)).Step);
 
         return Result(mode, origin, steps, locked: false);
     }
@@ -174,14 +176,19 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         return false;
     }
 
-    async Task<(StepResult Step, string? DisplayId)> TvStepAsync(string action)
+    /// O que o modo faz com cada TV. Id null = a primeira (o campo Tv, de quem tem uma TV só).
+    static List<(string? Id, string Action)> TvActions(Mode mode) =>
+        mode.Tvs is { Count: > 0 } tvs ? tvs.Select(t => ((string?)t.Key, t.Value)).ToList() : mode.Tv is { } action ? [(null, action)] : [];
+
+    /// named: o passo leva o nome da TV, porque o modo mexe em mais de uma.
+    async Task<(StepResult Step, string? DisplayId)> TvStepAsync(string action, string? tvId, bool named)
     {
         string? displayId = null;
         var step = await RunStepAsync(StepKind.Tv, "TV", async () =>
         {
-            var r = await hw.TvAsync(action);
+            var r = await hw.TvAsync(action, tvId);
             displayId = r.DisplayId;
-            return new StepResult(StepKind.Tv, "TV", r.Status, r.Message);
+            return new StepResult(StepKind.Tv, named ? r.Name ?? "TV" : "TV", r.Status, r.Message);
         });
         return (step, displayId);
     }

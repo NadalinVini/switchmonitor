@@ -24,7 +24,7 @@ public sealed class WindowsModeHardware(DisplayService displays, InputSwitcher s
 
     public (bool Ok, string? Message) Hydra(string action) => HydraControl.Run(action);
 
-    public Task<TvResult> TvAsync(string action) => tv.RunAsync(action);
+    public Task<TvResult> TvAsync(string action, string? tvId = null) => tv.RunAsync(action, tvId);
 
     public Task DelayAsync(TimeSpan delay) => Task.Delay(delay);
 }

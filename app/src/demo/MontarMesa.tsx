@@ -83,7 +83,7 @@ export function MontarMesa() {
         <Group header="TV">
           <Cell>
             <SegmentedControl
-              segments={upTo(0, LIMITS.tvs).map((n) => ({ key: n, label: n === '0' ? 'Não tenho' : n === '1' ? 'Tenho uma' : `Tenho ${n}` }))}
+              segments={upTo(0, LIMITS.tvs).map((n) => ({ key: n, label: n === '0' ? 'Não tenho' : n === '1' ? 'Tenho uma' : 'Tenho duas' }))}
               selected={String(parts.tvs)}
               onSelect={(n) => {
                 tapLight();

@@ -4,7 +4,7 @@ import { useDemo } from '../demo/demo';
 import type { DemoWorld } from '../demo/montar';
 import { convertModes, extraScreens, guessChoice, needsOf, soundOf, suggestionFor, type Choice, type RealPc } from '../demo/trazer';
 import { error as hapticError, success } from '../feedback';
-import { audioShort, shortModel } from '../modes';
+import { audioShort, shortModel, tvActions } from '../modes';
 import type { AjustesProps } from '../navigation';
 import { audioIcon, kindIcon } from '../pickers';
 import { useStore, type AgentView } from '../store';
@@ -36,16 +36,18 @@ function mergeChoice(source: DemoWorld, pc: RealPc, touched: Partial<Choice>): C
   return { monitors, computers: { ...guess.computers, ...touched.computers }, screens, audio: { ...audio, ...touched.audio } };
 }
 
-function Trazer({ view, pc, source, fromDemo, navigation }: { view: AgentView; pc: RealPc; source: DemoWorld; fromDemo: boolean; navigation: AjustesProps<'Trazer'>['navigation'] }) {
+function Trazer({ view, pc: read, source, fromDemo, navigation }: { view: AgentView; pc: RealPc; source: DemoWorld; fromDemo: boolean; navigation: AjustesProps<'Trazer'>['navigation'] }) {
   const t = useTheme();
   const { editSetup, refresh, views } = useStore();
   const { open, toggle } = useAccordion();
   const { state: tv } = useTv(view.agent.id);
+  // As TVs que o PC controla: com mais de uma, os modos guardam o id de cada.
+  const pc = useMemo<RealPc>(() => (tv.kind === 'ready' && tv.several ? { ...read, tvs: tv.tvs.map((x) => ({ id: x.id ?? '', displayId: x.displayId ?? null })) } : read), [read, tv]);
   const [wanted, setWanted] = useState<string[]>(() => source.setup.modes.map((m) => m.id));
   const [touched, setTouched] = useState<Partial<Choice>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ names: string[]; silent: string[]; needsTv: boolean } | null>(null);
+  const [created, setCreated] = useState<{ names: string[]; silent: string[]; tvPending: string[]; needsTv: boolean } | null>(null);
 
   const choice = useMemo(() => mergeChoice(source, pc, touched), [source, pc, touched]);
   const needs = useMemo(() => needsOf(source, wanted), [source, wanted]);
@@ -93,11 +95,13 @@ function Trazer({ view, pc, source, fromDemo, navigation }: { view: AgentView; p
     setError(null);
     let names: string[] = [];
     let silent: string[] = [];
+    let tvPending: string[] = [];
     // Sobre o cadastro que o PC tem na hora de gravar: se ele mudou, a conta é refeita.
     const r = await editSetup(view.agent.id, (setup) => {
       const result = convertModes(source, wanted, choice, { ...pc, setup });
       names = result.created;
       silent = result.silent;
+      tvPending = result.tvPending;
       return result.setup;
     });
     setBusy(false);
@@ -107,12 +111,12 @@ function Trazer({ view, pc, source, fromDemo, navigation }: { view: AgentView; p
       return;
     }
     success();
-    setCreated({ names, silent, needsTv: source.setup.modes.some((m) => wanted.includes(m.id) && !!m.tv) && needs.screens.some((id) => !!choice.screens[id]) });
+    setCreated({ names, silent, tvPending, needsTv: source.setup.modes.some((m) => wanted.includes(m.id) && tvActions(m).length > 0) && needs.screens.some((id) => !!choice.screens[id]) });
   };
 
   if (created) {
     const others = views.filter((v) => v.agent.id !== view.agent.id && v.agent.kind === 'windows');
-    const tvMissing = created.needsTv && tv.kind === 'ready' && (!tv.tv.paired || tv.tv.needsPairing);
+    const tvMissing = created.needsTv && tv.kind === 'ready' && (tv.tvs.length === 0 || tv.tvs.some((x) => x.needsPairing));
     return (
       <>
         <Group header={`${count(created.names.length)} no ${view.agent.name}`} footer="Nada foi aplicado ainda. Os modos já estão na aba Telas.">
@@ -122,7 +126,11 @@ function Trazer({ view, pc, source, fromDemo, navigation }: { view: AgentView; p
         </Group>
         <Group header="Antes de usar" footer="Uma entrada errada deixa o monitor sem imagem.">
           <Row icon="desktop-outline" title="Conferir as entradas dos monitores" onPress={() => navigation.navigate('Monitores')} />
-          {tvMissing && <Row icon="tv-outline" title="Conectar a TV" subtitle="Para o PC ligar e desligar a TV pela rede" onPress={() => navigation.navigate('Tv')} />}
+          {created.tvPending.length > 0 ? (
+            <Row icon="tv-outline" title="Conectar as TVs" subtitle={`Depois, escolha o que ${created.tvPending.length === 1 ? `"${created.tvPending[0]}" faz` : 'esses modos fazem'} com cada uma, em Modos`} onPress={() => navigation.navigate('Tv')} />
+          ) : (
+            tvMissing && <Row icon="tv-outline" title="Conectar a TV" subtitle="Para o PC ligar e desligar a TV pela rede" onPress={() => navigation.navigate('Tv')} />
+          )}
           {created.silent.length > 0 && (
             <Row
               icon="volume-high-outline"

@@ -24,7 +24,7 @@ function powerFeedback(action: TvAction, r: TvPowerResult): Feedback {
  * Sem TV, ou com uma que não aceita mais a conexão (`again`): o que ativar nela, a busca e a escolha.
  * `onLost`: o pedido ficou sem resposta (o celular bloqueou enquanto a pessoa aceitava na TV); o PC pode ter conectado.
  */
-function Connect({ agentId, again, onPaired, onLost }: { agentId: string; again: boolean; onPaired: (tv: TvStatus) => void; onLost: () => Promise<void> }) {
+function Connect({ agentId, again, onPaired, onLost }: { agentId: string; again: boolean; onPaired: () => void; onLost: () => Promise<void> }) {
   const t = useTheme();
   const { callTv } = useStore();
   const [searching, setSearching] = useState(false);
@@ -50,9 +50,9 @@ function Connect({ agentId, again, onPaired, onLost }: { agentId: string; again:
     setError(null);
     setPairing(tv.id);
     try {
-      const status = await callTv(agentId, (c) => agent.tvPair(c, tv.id));
+      await callTv(agentId, (c) => agent.tvPair(c, tv.id));
       success();
-      onPaired(status);
+      onPaired();
     } catch (e) {
       errorHaptic();
       setError((e as Error).message);
@@ -98,8 +98,9 @@ function Connect({ agentId, again, onPaired, onLost }: { agentId: string; again:
   );
 }
 
-/** Com a TV conectada: em que entrada o PC está, o teste e o esquecer. */
-function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; onChange: (tv: TvStatus) => void }) {
+/** Com a TV conectada: em que entrada o PC está, o teste e o esquecer. `several`: o agente recebe o id da TV em cada pedido. */
+function Connected({ agentId, tv, several, onChange, onForgotten }: { agentId: string; tv: TvStatus; several: boolean; onChange: (tv: TvStatus) => void; onForgotten: () => Promise<void> }) {
+  const id = several ? tv.id : null;
   const { callTv } = useStore();
   const [busy, setBusy] = useState<TvAction | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -113,7 +114,7 @@ function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; o
     setSaving(key);
     try {
       // A detectada não fica fixa: se o cabo mudar de entrada, o PC percebe.
-      const saved = await callTv(agentId, (c) => agent.tvInput(c, Number(key) === tv.detectedInput ? null : Number(key)));
+      const saved = await callTv(agentId, (c) => agent.tvInput(c, Number(key) === tv.detectedInput ? null : Number(key), id));
       onChange({ ...saved, reachable: tv.reachable });
     } catch (e) {
       setInputError((e as Error).message);
@@ -127,7 +128,7 @@ function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; o
     setFeedback(null);
     setBusy(action);
     try {
-      const r = await callTv(agentId, (c) => agent.tvPower(c, action));
+      const r = await callTv(agentId, (c) => agent.tvPower(c, action, id));
       if (r.status === 'fail') errorHaptic();
       else success();
       setFeedback(powerFeedback(action, r));
@@ -142,13 +143,14 @@ function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; o
 
   const forget = async () => {
     const yes = await confirmDestructive({
-      title: 'Esquecer a TV?',
+      title: `Esquecer ${tvName(tv)}?`,
       message: 'Os modos que ligam ou desligam a TV vão mostrar uma falha nessa parte. O resto deles continua funcionando.',
       action: 'Esquecer',
     });
     if (!yes) return;
     try {
-      onChange(await callTv(agentId, agent.tvForget));
+      await callTv(agentId, (c) => agent.tvForget(c, id));
+      await onForgotten();
     } catch (e) {
       setFeedback({ tone: 'red', text: (e as Error).message });
     }
@@ -196,12 +198,27 @@ function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; o
 function AgentTv({ view, showName }: { view: AgentView; showName: boolean }) {
   const { state, set, reload } = useTv(view.agent.id);
   const header = showName ? view.agent.name : undefined;
+  const [adding, setAdding] = useState(false);
   if (state.kind === 'ready') {
-    const { tv } = state;
-    return tv.paired && !tv.needsPairing ? (
-      <Connected agentId={view.agent.id} tv={tv} onChange={set} />
-    ) : (
-      <Connect agentId={view.agent.id} again={tv.paired} onPaired={set} onLost={reload} />
+    const { tvs, several } = state;
+    const refused = tvs.some((tv) => tv.needsPairing);
+    const paired = () => {
+      setAdding(false);
+      void reload();
+    };
+    return (
+      <>
+        {tvs.map((tv) => !tv.needsPairing && <Connected key={tv.id ?? 'tv'} agentId={view.agent.id} tv={tv} several={several} onChange={set} onForgotten={reload} />)}
+        {tvs.length === 0 || refused || adding ? (
+          <Connect agentId={view.agent.id} again={refused} onPaired={paired} onLost={reload} />
+        ) : (
+          several && (
+            <Group>
+              <Row icon="add" title="Conectar outra TV" accessory="none" onPress={() => setAdding(true)} />
+            </Group>
+          )
+        )}
+      </>
     );
   }
   return (
