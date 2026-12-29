@@ -12,7 +12,11 @@ sealed class FakeTv : ITvLink, ITvFinder, IWakeOnLan, ITvClock, ITvDisplays, ITv
     public string? App = "com.webos.app.hdmi2";
     /// <summary>Quantos comandos de entrada a TV aceita sem obedecer.</summary>
     public int IgnoreInputs;
-    public bool Refuses;
+    public bool Refuses, Unanswered;
+    /// <summary>Busca que não termina enquanto não for liberada.</summary>
+    public TaskCompletionSource? HoldSearch;
+    /// <summary>Quantas conexões falham antes de dar certo.</summary>
+    public int DropConnections;
     public List<TvDevice> Found = [];
     public List<DisplayDto> Displays = [new("TV", "LG TV", "GSM", "HDMI", true, false, 2)];
     public Exception? DisplaysError;
@@ -28,9 +32,11 @@ sealed class FakeTv : ITvLink, ITvFinder, IWakeOnLan, ITvClock, ITvDisplays, ITv
     {
         Connections++;
         if (Refuses) throw new TvRefusedException("403");
+        if (Unanswered) throw new TvUnansweredException("ninguém");
+        if (DropConnections-- > 0) return Task.FromResult<ITvSession?>(null);
         return Task.FromResult<ITvSession?>(address == Address && State(Elapsed) != "" ? this : null);
     }
-    public Task<IReadOnlyList<TvDevice>> SearchAsync() { OnSearch?.Invoke(); return Task.FromResult<IReadOnlyList<TvDevice>>(Found); }
+    public async Task<IReadOnlyList<TvDevice>> SearchAsync() { OnSearch?.Invoke(); if (HoldSearch is { } hold) await hold.Task; return Found; }
     public Task SendAsync(string[] macs) { Calls.Add("wol"); return Task.CompletedTask; }
     public Task<IReadOnlyList<DisplayDto>> ListAsync() => DisplaysError is { } e
         ? Task.FromException<IReadOnlyList<DisplayDto>>(e) : Task.FromResult<IReadOnlyList<DisplayDto>>(Displays);
@@ -128,6 +134,37 @@ public sealed class TvServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task On_SlowSearch_DoesNotHoldTheWakeUp()   // a TV acorda enquanto a busca ainda roda
+    {
+        _store.Save(Saved);
+        _tv.HoldSearch = new();
+        _tv.State = s => s < 9 ? "" : "Active";
+        Assert.Equal(StepStatus.Ok, (await _service.RunAsync(TvAction.On).WaitAsync(TimeSpan.FromSeconds(5))).Status);
+        Assert.Equal(["wol", "wol", "wol", "input:2"], _tv.Calls);
+        Assert.InRange(_tv.Elapsed, 9, 10);
+    }
+
+    [Fact]
+    public async Task KeyRefused_IsRemembered_AndTheTvIsLeftAlone()   // cada tentativa poderia abrir um pedido na tela dela
+    {
+        _store.Save(Saved with { ManualInput = 3 });
+        _tv.Refuses = true;
+        Assert.True((await _service.StatusAsync()).NeedsPairing);
+        Assert.Equal(1, _tv.Connections);
+        Assert.True((await _service.StatusAsync()).NeedsPairing);
+        Assert.Equal(Refused, (await _service.RunAsync(TvAction.On)).Message);
+        Assert.Equal(Refused, (await _service.RunAsync(TvAction.Off)).Message);
+        Assert.Equal(1, _tv.Connections);
+        Assert.True(NewStore().Current!.KeyRefused);
+
+        (_tv.Refuses, _tv.Found) = (false, [Device]);
+        await _service.SearchAsync();
+        var status = (await _service.PairAsync("uuid:tv-1")).Status!;
+        Assert.False(status.NeedsPairing);
+        Assert.Equal(3, status.Input);   // a entrada escolhida à mão continua
+    }
+
+    [Fact]
     public async Task On_KeyRefused_FailsAtOnce()
     {
         _store.Save(Saved);
@@ -210,14 +247,23 @@ public sealed class TvServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Suspend")]
-    [InlineData("")]
-    public async Task Off_AlreadyOff_IsFine(string state)
+    [InlineData("Suspend", "já estava desligada")]
+    [InlineData("", "não respondeu; deve estar desligada")]
+    public async Task Off_AlreadyOff_IsFine(string state, string message)
     {
         _store.Save(Saved);
         _tv.State = _ => state;
-        Assert.Equal((StepStatus.Ok, "já estava desligada"), await Off());
+        Assert.Equal((StepStatus.Ok, message), await Off());
         Assert.Empty(_tv.Calls);
+    }
+
+    [Fact]
+    public async Task Off_OneFailedConnection_TriesAgain()
+    {
+        _store.Save(Saved);
+        _tv.DropConnections = 1;
+        Assert.Equal((StepStatus.Ok, null), await Off());
+        Assert.Equal(["off"], _tv.Calls);
     }
 
     [Fact]
@@ -259,7 +305,7 @@ public sealed class TvServiceTests : IDisposable
         await _service.SearchAsync();
         var (status, error) = await _service.PairAsync("uuid:tv-1");
         Assert.Null(error);
-        Assert.Equal(new TvStatus(true, "ACME TV", 2, 2, true), status);
+        Assert.Equal(new TvStatus(true, "ACME TV", 2, 2, true, false), status);
         var saved = NewStore().Current!;
         Assert.Equal(("CHAVE", 2, "TV"), (saved.ClientKey, saved.DetectedInput, saved.DisplayId));
     }
@@ -271,8 +317,18 @@ public sealed class TvServiceTests : IDisposable
         await _service.SearchAsync();
         _tv.Refuses = true;
         Assert.Equal("A TV recusou a conexão.", (await _service.PairAsync("uuid:tv-1")).Error);
-        (_tv.Refuses, _tv.State) = (false, _ => "");
+        (_tv.Refuses, _tv.Unanswered) = (false, true);
         Assert.Equal("Ninguém aceitou o pedido na TV a tempo.", (await _service.PairAsync("uuid:tv-1")).Error);
+        Assert.Null(NewStore().Current);
+    }
+
+    [Fact]
+    public async Task Pair_TvInStandby_SaysToTurnItOn()   // ela aparece na busca, mas não mostra o pedido
+    {
+        _tv.Found = [Device];
+        await _service.SearchAsync();
+        _tv.State = _ => "";
+        Assert.Equal("A TV não mostrou o pedido. Ligue-a com o controle e tente de novo.", (await _service.PairAsync("uuid:tv-1")).Error);
         Assert.Null(NewStore().Current);
     }
 
@@ -286,7 +342,7 @@ public sealed class TvServiceTests : IDisposable
     [Fact]
     public async Task Status_SetInput_AndForget()
     {
-        Assert.Equal(new TvStatus(false, null, null, null, null), await _service.StatusAsync());
+        Assert.Equal(new TvStatus(false, null, null, null, null, false), await _service.StatusAsync());
         Assert.Null(_service.SetInput(3));
         _store.Save(Saved);
         Assert.Equal(3, _service.SetInput(3)!.Input);

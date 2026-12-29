@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { agent } from '../api';
+import { agent, AgentError } from '../api';
 import { confirmDestructive } from '../confirm';
 import { error as errorHaptic, success, tapLight } from '../feedback';
 import { useStore, type AgentView } from '../store';
@@ -20,8 +20,11 @@ function powerFeedback(action: TvAction, r: TvPowerResult): Feedback {
   return { tone: 'green', text: action === 'on' ? 'A TV está ligada na entrada do PC.' : 'A TV foi desligada.' };
 }
 
-/** Sem TV: o que ativar nela, a busca e a escolha. */
-function Connect({ agentId, onPaired }: { agentId: string; onPaired: (tv: TvStatus) => void }) {
+/**
+ * Sem TV, ou com uma que não aceita mais a conexão (`again`): o que ativar nela, a busca e a escolha.
+ * `onLost`: o pedido ficou sem resposta (o celular bloqueou enquanto a pessoa aceitava na TV); o PC pode ter conectado.
+ */
+function Connect({ agentId, again, onPaired, onLost }: { agentId: string; again: boolean; onPaired: (tv: TvStatus) => void; onLost: () => Promise<void> }) {
   const t = useTheme();
   const { callTv } = useStore();
   const [searching, setSearching] = useState(false);
@@ -54,12 +57,18 @@ function Connect({ agentId, onPaired }: { agentId: string; onPaired: (tv: TvStat
       errorHaptic();
       setError((e as Error).message);
       setPairing(null);
+      if (e instanceof AgentError && e.status === null) await onLost();
     }
   };
 
   return (
     <>
       <Group footer="Funciona com TVs LG com webOS, na mesma rede do PC.">
+        {again && (
+          <Cell>
+            <Note tone="orange" style={{ marginTop: 0 }}>A TV não aceita mais a conexão com o PC. Conecte de novo; a entrada escolhida continua.</Note>
+          </Cell>
+        )}
         <Cell>
           <Text style={[t.type.body, { color: t.colors.label }]}>Antes, deixe a TV ligar pela rede</Text>
           <Note>
@@ -134,7 +143,7 @@ function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; o
   const forget = async () => {
     const yes = await confirmDestructive({
       title: 'Esquecer a TV?',
-      message: 'Os modos que ligam ou desligam a TV continuam funcionando, mas sem essa parte.',
+      message: 'Os modos que ligam ou desligam a TV vão mostrar uma falha nessa parte. O resto deles continua funcionando.',
       action: 'Esquecer',
     });
     if (!yes) return;
@@ -185,10 +194,15 @@ function Connected({ agentId, tv, onChange }: { agentId: string; tv: TvStatus; o
 }
 
 function AgentTv({ view, showName }: { view: AgentView; showName: boolean }) {
-  const { state, set } = useTv(view.agent.id);
+  const { state, set, reload } = useTv(view.agent.id);
   const header = showName ? view.agent.name : undefined;
   if (state.kind === 'ready') {
-    return state.tv.paired ? <Connected agentId={view.agent.id} tv={state.tv} onChange={set} /> : <Connect agentId={view.agent.id} onPaired={set} />;
+    const { tv } = state;
+    return tv.paired && !tv.needsPairing ? (
+      <Connected agentId={view.agent.id} tv={tv} onChange={set} />
+    ) : (
+      <Connect agentId={view.agent.id} again={tv.paired} onPaired={set} onLost={reload} />
+    );
   }
   return (
     <Group header={header}>

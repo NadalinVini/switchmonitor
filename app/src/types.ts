@@ -151,6 +151,8 @@ export interface TvStatus {
   input: number | null;
   detectedInput: number | null;
   reachable: boolean | null;
+  /** A TV não aceita mais a conexão guardada: é preciso conectar de novo. */
+  needsPairing: boolean;
 }
 
 export interface TvFound {

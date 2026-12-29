@@ -5,9 +5,10 @@ namespace SwitchMonitor.Agent;
 /// <summary>
 /// A TV conectada. <c>DetectedInput</c>: HDMI em que a própria TV diz que o PC está; <c>ManualInput</c>: o escolhido no app, que
 /// vale mais. <c>DisplayId</c>: a tela dela no Windows, guardada porque uma TV desligada pode sumir da lista.
+/// <c>KeyRefused</c>: a TV não aceita mais a chave; até conectar de novo, o agente não a procura, para não abrir pedidos na tela dela.
 /// </summary>
 public sealed record SavedTv(string Id, string Name, string Address, string[] Macs, string ClientKey,
-    int? DetectedInput, int? ManualInput, string? DisplayId)
+    int? DetectedInput, int? ManualInput, string? DisplayId, bool KeyRefused = false)
 {
     [JsonIgnore]
     public int? Input => ManualInput ?? DetectedInput;

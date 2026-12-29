@@ -128,6 +128,17 @@ public class ModeRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task TvOn_ScreenListBreaksWhileWaiting_ModeContinues()
+    {
+        var hw = new FakeHardware { Displays = [Fixtures.Display(Fixtures.Mon1, true, primary: true)] };
+        hw.OnDelay = () => hw.DisplaysError = new InvalidOperationException("quebrou");
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(JogarLigandoATv with { Audio = null }, "app");
+        Assert.Contains("steam:open", hw.Calls);
+        Assert.Null(r.Error);
+    }
+
+    [Fact]
     public async Task TvOn_OtherScreenMissing_DoesNotWait()   // Monitor2 sem cabo não segura o modo
     {
         var hw = new FakeHardware();

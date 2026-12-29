@@ -110,7 +110,7 @@ export const agent = {
     request<SetupResponse>(c, '/setup/import', { method: 'POST', body: JSON.stringify(body) }, 20000),
   status: (c: Computer) => request<AgentStatus>(c, '/status', {}, 15000),
   /**
-   * Aplica o modo inteiro no PC: uns 40 s no pior caso, mais a fila de pedidos. Sem resposta em 60 s, o app procura
+   * Aplica o modo inteiro no PC: uns 40 s no pior caso (mais uns 35 s se a TV demorar a ligar), mais a fila de pedidos. Sem resposta em 60 s, o app procura
    * o resultado no histórico do PC (store.tsx, applyMode).
    */
   runMode: (c: Computer, modeId: string, origin = 'app') =>

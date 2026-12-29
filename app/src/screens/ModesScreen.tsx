@@ -297,7 +297,8 @@ function ModeEditor({
   // O mesmo com a TV, antes da 0.10.0. Sem resposta sobre a TV, as opções continuam: quem decide é o PC.
   const { state: tv } = useTv(view.agent.id);
   const tvSupported = tv.kind !== 'unsupported' && setup.modes.every((m) => m.tv !== undefined);
-  const tvMissing = tv.kind === 'ready' && !tv.tv.paired;
+  const tvMissing = tv.kind === 'ready' && (!tv.tv.paired || tv.tv.needsPairing);
+  const tvRefused = tv.kind === 'ready' && tv.tv.paired && tv.tv.needsPairing;
 
   const confirmRemove = async () => {
     if (!stored) return;
@@ -489,7 +490,7 @@ function ModeEditor({
                 {tvMissing ? (
                   <>
                     <Note tone={mode.tv ? 'orange' : 'secondary'} style={mode.tv ? styles.hint : { marginTop: 0 }}>
-                      Nenhuma TV conectada. Conecte uma TV LG para o modo ligá-la ou desligá-la.
+                      {tvRefused ? 'A TV não aceita mais a conexão com o PC. Conecte de novo.' : 'Nenhuma TV conectada. Conecte uma TV LG para o modo ligá-la ou desligá-la.'}
                     </Note>
                     <SecondaryButton title="Conectar a TV" onPress={onOpenTv} style={{ marginTop: 10 }} />
                   </>

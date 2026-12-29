@@ -51,7 +51,7 @@ public sealed class LgTvLinkTests : IAsyncLifetime
         _noTls = new TcpListener(IPAddress.Loopback, 0);
         _noTls.Start();
         _ = Task.Run(async () => { try { while (true) (await _noTls.AcceptTcpClientAsync()).Dispose(); } catch (Exception e) when (e is SocketException or ObjectDisposedException) { } });
-        _link = new LgTvLink(((IPEndPoint)_noTls.LocalEndpoint).Port, new Uri(_app.Urls.First()).Port, TimeSpan.FromMilliseconds(500));
+        _link = new LgTvLink(((IPEndPoint)_noTls.LocalEndpoint).Port, new Uri(_app.Urls.First()).Port, TimeSpan.FromMilliseconds(500), promptTimeout: TimeSpan.FromMilliseconds(500));
     }
 
     public async Task DisposeAsync()
@@ -92,6 +92,32 @@ public sealed class LgTvLinkTests : IAsyncLifetime
     {
         _reply = _ => """{"type":"error","id":"register_0","error":"403 User denied access"}""";
         await Assert.ThrowsAsync<TvRefusedException>(() => _link.ConnectAsync("127.0.0.1", null, Long));
+    }
+
+    [Fact]
+    public async Task Pair_SilentTv_DoesNotWaitForThePerson()   // desligada: o pedido nem aparece
+    {
+        var sw = Stopwatch.StartNew();
+        Assert.Null(await _link.ConnectAsync("127.0.0.1", null, Long));
+        Assert.InRange(sw.Elapsed.TotalSeconds, 0.3, 3);
+    }
+
+    [Fact]
+    public async Task Pair_NobodyAnswersThePrompt_Throws()
+    {
+        _reply = _ => Prompt;
+        await Assert.ThrowsAsync<TvUnansweredException>(() => _link.ConnectAsync("127.0.0.1", null, TimeSpan.FromSeconds(1)));
+    }
+
+    [Theory]
+    [InlineData("403 forbidden", true)]
+    [InlineData("401 unauthorized", true)]
+    [InlineData("500 internal error", false)]   // a TV ainda está subindo: não é motivo para esquecer a chave
+    public async Task Connect_ErrorWithKey_OnlyAccessErrorsAreRefusals(string error, bool refused)
+    {
+        _reply = _ => $$"""{"type":"error","id":"register_0","error":"{{error}}"}""";
+        if (refused) await Assert.ThrowsAsync<TvRefusedException>(() => _link.ConnectAsync("127.0.0.1", "CHAVE", Long));
+        else Assert.Null(await _link.ConnectAsync("127.0.0.1", "CHAVE", Long));
     }
 
     [Fact]

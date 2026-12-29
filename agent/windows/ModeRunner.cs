@@ -192,7 +192,7 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         for (var i = 0; i < TvScreenPolls; i++)
         {
             try { if ((await hw.ListDisplaysAsync()).Any(d => Cmp.Equals(d.Id, id))) return; }
-            catch (DisplayUnavailableException) { return; }
+            catch (Exception) { return; }   // a leitura do modo, logo depois, explica
             await hw.DelayAsync(TvScreenPoll);
         }
     }

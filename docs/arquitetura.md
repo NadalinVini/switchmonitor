@@ -81,7 +81,7 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
 | `GET /modes` | Lista curta para o comando, a caixa e os Atalhos: `[{ "id", "name", "computerId", "computerName", "active" }]`. Sem cadastro: `[]`. |
 | `GET /status` | `{ "locked", "activeModes", "displays", "displaysError", "audio", "monitors", "desk" }` (abaixo). `desk` (desde a v0.8.0): `[{ "monitorId", "input", "at" }]`, a última entrada que o PC mandou com sucesso a cada monitor (troca avulsa, `/switch`, modo ou regra ao desligar), guardada em `desk.json` ao lado do `agent.json`. O app usa quando o DDC não lê o monitor (o PC desliga no Windows a tela que foi para o Mac). |
 | `POST /modes/{chave}/apply?origin=<origem>` | Aplica o modo e responde no fim, com um `ModeRunResult`. Sem cadastro: `409 { "error": "O PC ainda não tem cadastro: abra o app SwitchMonitor no celular uma vez." }`. Modo que não existe: `404 { "error": "Modo \"<chave>\" não existe." }`. |
-| `GET /tv` | TV conectada: `{ "paired", "name", "input", "detectedInput", "reachable" }` (v0.10.0, abaixo). |
+| `GET /tv` | TV conectada: `{ "paired", "name", "input", "detectedInput", "reachable", "needsPairing" }` (v0.10.0, abaixo). |
 | `POST /tv/search` | Procura TVs LG na rede (uns 4 s): `[{ "id", "name" }]`. |
 | `POST /tv/pair` | `{ "id" }` de uma TV da última busca. Espera até 60 s a pessoa aceitar na TV e devolve o mesmo que `GET /tv`; `400 { "error" }` se ela recusou ou ninguém aceitou. |
 | `PUT /tv/input` | `{ "input": 1 a 4 }` escolhe o HDMI do PC; `null` volta ao detectado. |
@@ -181,7 +181,7 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 ### Como o PC aplica um modo
 
 - Um pedido de modo de cada vez: os que chegam no meio esperam a vez, em ordem, e os passos não se misturam. Aplicar o mesmo modo duas vezes não estraga nada. A fila é só de `POST /modes/{chave}/apply`: as rotas v1 que mexem em telas, entradas e som (`POST /switch`, `POST /monitors/{id}/input` e `POST /mode`) não passam por ela.
-- A resposta vem no fim: alguns segundos; no pior caso, uns 40 s (dois monitores lentos para responder DDC, uns 12 s cada, duas rodadas de `SetDisplayConfig` e até 8 s de espera pelo som), mais a espera na fila. Se o celular desistir no meio (bloqueou, app em segundo plano, ou passaram os 60 s que o app espera), o PC termina o modo inteiro mesmo assim e o grava no histórico. O app então procura o resultado em `GET /history`: a aplicação mais recente do mesmo modo, terminada a partir de 30 s antes do toque. Sem ela, mostra um aviso neutro (não uma falha) e procura de novo uma vez, depois de reler o estado.
+- A resposta vem no fim: alguns segundos; no pior caso, uns 40 s, ou uns 75 s se o modo também ligar uma TV que demora (sem a TV: dois monitores lentos para responder DDC, uns 12 s cada, duas rodadas de `SetDisplayConfig` e até 8 s de espera pelo som), mais a espera na fila. Se o celular desistir no meio (bloqueou, app em segundo plano, ou passaram os 60 s que o app espera), o PC termina o modo inteiro mesmo assim e o grava no histórico. O app então procura o resultado em `GET /history`: a aplicação mais recente do mesmo modo, terminada a partir de 30 s antes do toque. Sem ela, mostra um aviso neutro (não uma falha) e procura de novo uma vez, depois de reler o estado.
 - Se o PC responde com erro (400, 401, 404, 409, 500), o app mostra a falha com a mensagem e relê o PC inteiro (cadastro e estado).
 - Ordem: liga a TV, se o modo pedir (até 20 s, mais até 10 s para a tela dela aparecer no Windows); liga as telas que o modo usa (e as dos monitores que vão trocar de entrada), troca as entradas, desliga as telas que sobram, muda o som, abre ou fecha o Steam e o Hydra e, por último, desliga a TV, se o modo pedir. No som, espera até 8 s por uma saída mais preferida que ainda está desconectada, como a HDMI de uma tela que acabou de ligar.
 - Cada monitor recebe o código explícito do cadastro; o PC nunca lê a entrada atual para alternar.
@@ -193,6 +193,7 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 - **Ligar:** manda o Wake-on-LAN (cabo e Wi-Fi) a cada 3 s até a TV responder que está ativa, manda a entrada explícita e confere o que ficou na tela; sem confirmação, manda mais uma vez.
 - **Desligar:** só se a TV estiver mostrando a entrada do PC. Em outra entrada ou aplicativo, ou sem conseguir saber, o passo é pulado (`skip`). Também é pulado se o passo das telas falhou, porque a TV pode ser a única tela que sobrou.
 - **Entrada do PC:** vem do endereço físico HDMI no EDID da TV (`2.0.0.0` = HDMI 2; `hdmiPort` em `GET /displays`). Com duas TVs LG no PC, o agente não adivinha: a pessoa escolhe no app.
+- **Chave recusada:** se a TV deixa de aceitar a chave, o agente guarda isso (`needsPairing`) e não tenta mais, para não abrir pedidos na tela dela; o app oferece conectar de novo.
 - **IP trocado:** o agente procura de novo por SSDP e reconhece a TV pelo `UDN`.
 - A TV não conta para o modo ativo.
 
