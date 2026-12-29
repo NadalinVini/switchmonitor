@@ -18,6 +18,7 @@ import { PonteMacScreen } from './screens/PonteMacScreen';
 import { DemoScreen } from './screens/DemoScreen';
 import { EnergiaScreen } from './screens/PowerSection';
 import { TelasScreen } from './screens/TelasScreen';
+import { TrazerScreen } from './screens/TrazerScreen';
 import { TvScreen } from './screens/TvScreen';
 import { useTheme } from './theme';
 import { Alvo } from './tutorial/tutorial';
@@ -40,6 +41,8 @@ export type AjustesStack = {
   Historico: undefined;
   Avancado: undefined;
   Demonstracao: undefined;
+  /** Criar no PC `agentId` os modos da demonstração, ou os modos prontos para o que ele tem. */
+  Trazer: { agentId: string; source: 'demo' | 'pronto' };
 };
 export type RootTabs = { TelasTab: undefined; AjustesTab: NavigatorScreenParams<AjustesStack> | undefined };
 
@@ -99,6 +102,7 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Historico" component={HistoricoScreen} options={{ title: 'Histórico' }} />
       <AjustesNav.Screen name="Avancado" component={AvancadoScreen} options={{ title: 'Avançado' }} />
       <AjustesNav.Screen name="Demonstracao" component={DemoScreen} options={{ title: 'Demonstração' }} />
+      <AjustesNav.Screen name="Trazer" component={TrazerScreen} options={({ route }) => ({ title: route.params.source === 'demo' ? 'Trazer da demonstração' : 'Modos prontos' })} />
     </AjustesNav.Navigator>
   );
 }

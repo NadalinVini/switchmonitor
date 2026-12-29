@@ -16,6 +16,8 @@ type RelocateResult = { kind: 'moved'; computer: Computer } | { kind: 'same' } |
 export interface PairResult {
   ok: boolean;
   message: string;
+  /** Id local do PC quando ele acabou de entrar neste celular. */
+  newAgentId?: string;
 }
 
 /** Conexão com o agente. `outdated`: agente que não prova quem é (anterior à v0.11.0). */
@@ -640,7 +642,7 @@ export function StoreProvider({ demo = false, children }: { demo?: boolean; chil
         return { ok: false, message: `Não consegui falar com ${info.name}: ${(e as Error).message.replace(/^[^:]+: /, '')}` };
       }
 
-      let isNew = false;
+      let newAgentId: string | undefined;
       update((s) => {
         const existing = s.agents.find(
           (c) => (info.agentId && c.agentId === info.agentId) || c.agentUrl.replace(/\/+$/, '') === info.agentUrl,
@@ -655,9 +657,9 @@ export function StoreProvider({ demo = false, children }: { demo?: boolean; chil
             ),
           };
         }
-        isNew = true;
+        newAgentId = newId();
         const paired: Computer = {
-          id: newId(),
+          id: newAgentId,
           name: info.name,
           kind: info.kind,
           agentUrl: info.agentUrl,
@@ -669,7 +671,7 @@ export function StoreProvider({ demo = false, children }: { demo?: boolean; chil
       });
 
       await refresh();
-      return { ok: true, message: isNew ? `${info.name} pareado.` : `${info.name} atualizado.` };
+      return { ok: true, message: newAgentId ? `${info.name} pareado.` : `${info.name} atualizado.`, newAgentId };
     },
     [refresh, update],
   );

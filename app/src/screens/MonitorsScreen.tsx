@@ -41,6 +41,9 @@ function MonitorCard({ view, monitor, open, onToggle }: { view: AgentView; monit
       await run((s) => removeMonitor(s, monitor.id));
   };
 
+  // Computador sem entrada escolhida nem sugerida: nenhum modo consegue mandar este monitor para ele.
+  const missing = setup.computers.filter((c) => monitor.inputs[c.id] === undefined);
+
   const options = [{ key: NONE, label: 'Nenhuma' }, ...codes.map((code) => ({ key: String(code), label: inputShort(code) }))];
 
   return (
@@ -48,7 +51,9 @@ function MonitorCard({ view, monitor, open, onToggle }: { view: AgentView; monit
       <Disclosure
         icon="desktop-outline"
         title={shortModel(monitor.model)}
-        subtitle={open ? undefined : summary || 'Nenhuma entrada escolhida'}
+        subtitle={open ? undefined : [summary || 'Nenhuma entrada escolhida', ...missing.map((c) => `Falta escolher a entrada do ${c.name}`)].join('\n')}
+        value={!open && missing.length > 0 ? 'Falta' : undefined}
+        valueTone="orange"
         open={open}
         onToggle={onToggle}
       >

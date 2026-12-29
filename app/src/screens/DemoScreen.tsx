@@ -1,9 +1,12 @@
 import { confirmDestructive } from '../confirm';
 import { useDemo } from '../demo/demo';
+import type { AjustesProps } from '../navigation';
+import { useStore } from '../store';
 import { Group, Row, Screen } from '../ui';
 
 /** Ajustes → Demonstração. */
-export function DemoScreen() {
+export function DemoScreen({ navigation }: AjustesProps<'Demonstracao'>) {
+  const { views } = useStore();
   const { open, saved, build, resume, exit, erase } = useDemo();
   const confirmErase = async () => {
     const yes = await confirmDestructive({
@@ -23,6 +26,18 @@ export function DemoScreen() {
         )}
         <Row icon="construct-outline" title={saved ? 'Montar outra mesa' : 'Montar a mesa'} onPress={build} accessory="none" />
       </Group>
+      {saved && !open && views.length > 0 && (
+        <Group footer="Os modos da demonstração, com o que você mudou, viram modos do seu PC.">
+          {views.map((v) => (
+            <Row
+              key={v.agent.id}
+              icon="download-outline"
+              title={views.length > 1 ? `Trazer os modos para ${v.agent.name}` : 'Trazer os modos para o PC'}
+              onPress={() => navigation.navigate('Trazer', { agentId: v.agent.id, source: 'demo' })}
+            />
+          ))}
+        </Group>
+      )}
       {saved && (
         <Group>
           <Row title="Apagar demonstração" destructive accessory="none" onPress={() => void confirmErase()} />

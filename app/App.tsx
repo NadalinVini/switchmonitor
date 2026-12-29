@@ -10,6 +10,7 @@ import { confirmAction } from './src/confirm';
 import { DemoProvider, useDemo } from './src/demo/demo';
 import { MontarMesa } from './src/demo/MontarMesa';
 import { identify } from './src/identity';
+import { isDeskPosition } from './src/modes';
 import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation';
 import { compareLink, parsePairingLink, type PairingInfo } from './src/pairing';
 import { StoreProvider, useStore } from './src/store';
@@ -28,6 +29,8 @@ function Main() {
   const { pronto, apresentando } = useTutorial();
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<ToastMessage | null>(null);
+  /** PC que acabou de ser pareado, à espera do convite para criar os primeiros modos. */
+  const [invited, setInvited] = useState<string | null>(null);
   const url = useURL();
 
   const pair = useCallback(
@@ -37,6 +40,7 @@ function Main() {
       const result = await pairComputer(info);
       setNotice({ text: result.message, tone: result.ok ? 'ok' : 'error' });
       if (result.ok && navigationRef.isReady()) navigationRef.navigate('TelasTab');
+      if (result.newAgentId) setInvited(result.newAgentId);
     },
     [pairComputer],
   );
@@ -82,6 +86,16 @@ function Main() {
     if (change === 'moved') void pairComputer(info);
     else if (change !== 'same') void pairFromLink(info, change === 'replaces');
   }, [ready, url, views, pairComputer, pairFromLink, demo]);
+
+  // Primeiro pareamento: com uma demonstração guardada, oferece trazer os modos dela; sem ela e sem modos no PC, os prontos.
+  const invitedView = invited ? views.find((v) => v.agent.id === invited) : undefined;
+  useEffect(() => {
+    if (apresentando || !invitedView?.setup || !invitedView.status) return;
+    setInvited(null);
+    const { setup } = invitedView;
+    const source = demo.saved ? 'demo' : setup.monitors.length > 0 && setup.modes.every((m) => isDeskPosition(m, setup)) ? 'pronto' : null;
+    if (source && navigationRef.isReady()) navigationRef.navigate('AjustesTab', { screen: 'Trazer', params: { agentId: invitedView.agent.id, source }, initial: false });
+  }, [apresentando, invitedView, demo.saved]);
 
   const openScanner = useCallback(() => (demo.open ? demo.exit(true) : setScanning(true)), [demo]);
   useEffect(() => {

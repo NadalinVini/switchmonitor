@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ModeFacts, modeIcon } from '../components/ModeFacts';
 import { confirmDestructive } from '../confirm';
+import { isDemo } from '../demo/montar';
 import { error as hapticError, success, tapLight } from '../feedback';
 import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel } from '../modes';
 import type { AjustesProps } from '../navigation';
@@ -656,7 +657,7 @@ export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
   );
 }
 
-function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showName: boolean; onOpen: (modeId: string) => void; onNew: () => void }) {
+function AgentModes({ view, showName, onOpen, onNew, onReady }: { view: AgentView; showName: boolean; onOpen: (modeId: string) => void; onNew: () => void; /** Ausente na demonstração, que já vem com eles. */ onReady?: () => void }) {
   const t = useTheme();
   const setup = view.setup;
   const header = showName ? view.agent.name : undefined;
@@ -690,6 +691,7 @@ function AgentModes({ view, showName, onOpen, onNew }: { view: AgentView; showNa
       )}
       <Group footer="Um modo deixa tudo pronto num toque: monitores, telas, som, TV, Steam e Hydra.">
         <Row icon="add" title="Novo modo" onPress={onNew} accessory="none" />
+        {onReady && setup.monitors.length > 0 && <Row icon="sparkles-outline" title="Modos prontos" subtitle="Montados com o que o seu PC tem" onPress={onReady} />}
       </Group>
       {positions.length > 0 && (
         <Group header="Posições da Mesa" footer="São os botões da Mesa, na aba Telas. Ficam aqui para você dar uma tecla a eles ou usá-los nos Atalhos.">
@@ -725,6 +727,7 @@ export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
           showName={views.length > 1}
           onOpen={(modeId) => navigation.navigate('Modo', { agentId: v.agent.id, modeId })}
           onNew={() => navigation.navigate('Modo', { agentId: v.agent.id, modeId: null })}
+          onReady={isDemo(v.agent) ? undefined : () => navigation.navigate('Trazer', { agentId: v.agent.id, source: 'pronto' })}
         />
       ))}
     </Screen>
