@@ -19,7 +19,7 @@ export function ShutdownPc({ computer, disabled }: { computer: Computer; disable
 
   const run = async () => {
     warning();
-    if (!(await confirmDestructive({ title: 'Desligar o PC agora?', message: 'Programas abertos serão fechados.', action: 'Desligar' }))) return;
+    if (!(await confirmDestructive({ title: 'Desligar o PC agora?', message: 'Os programas fecham sem salvar. Salve antes o que estiver aberto.', action: 'Desligar' }))) return;
     setBusy(true);
     const r = await shutdownComputer(computer.id);
     if (r.ok) success();

@@ -45,7 +45,7 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
   const pc = views.find((v) => v.agent.kind === 'windows' && v.setup);
   const pcSetup = pc?.setup;
   const { state: tv } = useTv(pc?.agent.id ?? null);
-  const energy = pcSetup ? (powerOf(pcSetup).deskToMacOnShutdown ? 'Mesa no Mac' : 'Não mexer') : undefined;
+  const energy = pcSetup ? (powerOf(pcSetup).deskToMacOnShutdown ? 'Telas no Mac' : 'Não mexer') : undefined;
 
   return (
     <Screen>

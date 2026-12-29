@@ -1,3 +1,5 @@
+import { BAIXAR_ARQUIVO, BAIXAR_NA_TELA } from '../baixar';
+
 /** Imagens em assets/ajuda, tiradas do app na demonstração por scripts/imagens-ajuda.mjs. */
 export type Imagem = 'mesa' | 'segurar' | 'editor' | 'som' | 'monitores' | 'tv' | 'energia' | 'montar' | 'ligar';
 
@@ -45,7 +47,7 @@ export const PERGUNTAS: Pergunta[] = [
     pergunta: 'O que eu preciso para usar?',
     resposta: [
       passos(
-        'Um PC com Windows 11 e o programa SwitchMonitor aberto. É ele que troca as telas.',
+        'Um PC com Windows 11 e o programa SwitchMonitor aberto. É ele que troca as telas. Veja "Onde baixo o programa do PC?".',
         'Monitores com DDC/CI, ligados direto no PC, sem dock nem hub.',
         'Outro computador nos mesmos monitores, em outra entrada. Ele não precisa de programa.',
         'O celular na mesma rede do PC.',
@@ -55,12 +57,29 @@ export const PERGUNTAS: Pergunta[] = [
     palavras: 'requisitos instalar windows mac',
   },
   {
+    id: 'baixar',
+    secao: 'comecar',
+    pergunta: 'Onde baixo o programa do PC?',
+    resposta: [
+      passos(
+        `No PC, abra ${BAIXAR_NA_TELA} e baixe o arquivo ${BAIXAR_ARQUIVO}.`,
+        'Guarde-o numa pasta que você não vai apagar, como Documentos. Ele passa a abrir com o Windows a partir dali.',
+        'Abra o arquivo. Se o Windows perguntar sobre a rede, permita.',
+        'Aparece uma janela com o QR code. Escaneie-o pelo app.',
+      ),
+      texto('O Windows pode mostrar "O Windows protegeu o computador", porque o programa ainda não tem uma assinatura paga. Se você baixou desse endereço, clique em Mais informações e em Executar assim mesmo.'),
+      aviso('Baixe só desse endereço. Um arquivo vindo de outro lugar pode ter sido alterado.'),
+      texto('Para atualizar: clique no ícone perto do relógio, em Sair, troque o arquivo pelo novo e abra. Seus modos continuam.'),
+    ],
+    palavras: 'download instalar exe atualizar versao desatualizado github smartscreen protegeu',
+  },
+  {
     id: 'parear',
     secao: 'comecar',
     pergunta: 'Como conecto o app ao PC?',
     resposta: [
       passos(
-        'No PC, clique no ícone do SwitchMonitor, perto do relógio, e em Parear celular.',
+        'Abra o SwitchMonitor no PC. Se a janela com o QR code não aparecer, clique no ícone dele, perto do relógio, e em Parear celular.',
         'No app, toque em Parear com o PC e aponte para o QR code.',
         'Se o celular perguntar sobre a rede local, permita.',
       ),
@@ -96,22 +115,22 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: 'mesa',
     secao: 'telas',
-    pergunta: 'Para que serve a Mesa?',
+    pergunta: 'Como passo os monitores de um computador para outro?',
     resposta: [
-      texto('A Mesa manda todos os monitores para um computador com um toque. Para mudar um monitor só, toque na linha embaixo dos botões.'),
-      imagem('mesa', 'Cartão Mesa, com um botão para cada computador'),
+      texto('No alto da aba Telas, em Monitores, toque no nome do computador. Todos os monitores vão para ele. Para mudar um monitor só, toque na linha embaixo dos botões.'),
+      imagem('mesa', 'Cartão Monitores, com um botão para cada computador'),
     ],
-    palavras: 'trocar tela entrada monitor',
+    palavras: 'mesa trocar tela entrada monitor',
   },
   {
     id: 'mesa-estado',
     secao: 'telas',
-    pergunta: 'O que querem dizer "última troca", "Misto" e "Sem leitura"?',
+    pergunta: 'O que quer dizer "última troca"?',
     resposta: [
       passos(
         '"(última troca)": o monitor não deixou o PC ler a entrada agora. O app mostra a última que o PC mandou.',
-        '"Misto": os monitores estão em computadores diferentes.',
-        '"Sem leitura": o PC ainda não sabe em que entrada o monitor está. Toque num computador para mandar de novo.',
+        '"Não sei o que os monitores mostram agora": o PC ainda não conseguiu ler nem mandar uma entrada. Toque num computador para mandar de novo.',
+        '"Em outra entrada": o monitor está numa entrada que não é de nenhum computador de Ajustes → Monitores.',
       ),
     ],
   },
@@ -129,13 +148,13 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: 'estado-pc',
     secao: 'telas',
-    pergunta: 'O que significam Ligado, Sem resposta e Desatualizado?',
+    pergunta: 'O que significam Conectado, Sem resposta e Desatualizado?',
     resposta: [
       passos(
-        'Ligado: o PC respondeu e recebe seus pedidos.',
+        'Conectado: o PC respondeu e recebe seus pedidos.',
         'Sem resposta: ele está desligado, suspenso ou fora da rede.',
         'Procurando…: o endereço mudou, e o app está procurando o PC na rede.',
-        'Desatualizado: o programa do PC é antigo para este app. Atualize o SwitchMonitor no PC.',
+        'Desatualizado: o programa do PC é antigo para este app. Baixe o novo (veja "Onde baixo o programa do PC?").',
       ),
     ],
     palavras: 'offline procurando status',
@@ -144,7 +163,7 @@ export const PERGUNTAS: Pergunta[] = [
     id: 'historico',
     secao: 'telas',
     pergunta: 'Onde vejo o que cada modo fez?',
-    resposta: [texto('Em Ajustes → Histórico. Aparecem as 50 últimas vezes, com cada passo e de onde veio o pedido: app, tecla, comando, Atalhos do iPhone, caixa ou bandeja.')],
+    resposta: [texto('Em Ajustes → Histórico. Aparecem as 50 últimas vezes, com cada passo e de onde veio o pedido: o app, uma tecla, os Atalhos do iPhone ou o ícone no PC, por exemplo.')],
     palavras: 'log falha erro passos',
     cobre: ['Histórico'],
   },
@@ -175,29 +194,29 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: 'aparece-em',
     secao: 'modos',
-    pergunta: 'O que é "Aparece em"?',
-    resposta: [texto('É o computador dono do modo: em que parte da aba Telas ele fica, e qual botão da Mesa acende quando ele está em uso. Não muda o que o modo faz.')],
-    cobre: ['Aparece em'],
+    pergunta: 'O que é "Mostrar o modo junto de"?',
+    resposta: [texto('É em que parte da aba Telas o modo fica: junto do PC ou do outro computador. Num modo do PC, os monitores marcados em Telas do Windows já passam para o PC, sem você escolher.')],
+    cobre: ['Mostrar o modo junto de'],
   },
   {
     id: 'modo-monitores',
     secao: 'modos',
-    pergunta: 'O que é "Cada monitor mostra"?',
+    pergunta: 'O que é "Qual computador aparece em cada monitor"?',
     resposta: [
       texto('É para qual computador o modo vira cada monitor. Em "Não mexer", o monitor continua onde está.'),
-      aviso('Se um monitor vai para o outro computador, tire-o também de Telas. Senão, o Windows continua usando uma tela que você não vê.'),
+      aviso('Se um monitor vai para o outro computador, tire-o também de Telas do Windows. Senão, o Windows continua usando uma tela que você não vê.'),
     ],
   },
   {
     id: 'modo-telas',
     secao: 'modos',
-    pergunta: 'O que é "Telas", no modo?',
+    pergunta: 'O que é "Telas do Windows"?',
     resposta: [
       texto('São as telas que ficam ligadas no Windows, e qual é a principal. As outras desligam para o PC, como no atalho Win+P. É assim que um modo deixa só a TV ligada para jogar.'),
-      texto('"Cada monitor mostra" muda a entrada do monitor. "Telas" muda o que o Windows usa.'),
+      texto('A parte de cima do editor troca a entrada do monitor, como o botão atrás dele. "Telas do Windows" muda só o que o PC usa.'),
     ],
     palavras: 'win+p principal estender',
-    cobre: ['Telas'],
+    cobre: ['Telas do Windows'],
   },
   {
     id: 'modo-som',
@@ -217,13 +236,13 @@ export const PERGUNTAS: Pergunta[] = [
     pergunta: 'O que o modo faz com a TV?',
     resposta: [
       passos(
-        'Ligar no PC: acende a TV pela rede e a põe na entrada do PC, no começo do modo.',
+        'Ligar: acende a TV pela rede e a põe na entrada do PC, no começo do modo.',
         'Desligar: apaga a TV no fim. Só acontece se ela estiver mostrando o PC, para não atrapalhar quem assiste.',
         'Não mexer: a TV fica como está.',
       ),
       texto('Com mais de uma TV conectada, você escolhe para cada uma.'),
     ],
-    cobre: ['TV'],
+    cobre: ['TV', 'Ligar ou desligar a TV'],
   },
   {
     id: 'steam',
@@ -238,11 +257,11 @@ export const PERGUNTAS: Pergunta[] = [
     secao: 'modos',
     pergunta: 'O que é a tecla de atalho?',
     resposta: [
-      texto('É uma combinação no teclado do PC que aplica o modo sem o celular, em qualquer programa. Escolha de Ctrl+Alt+Shift+1 a 9 ou de F13 a F24.'),
+      texto('É a opção "Tecla no PC": uma combinação no teclado do PC que aplica o modo sem o celular, em qualquer programa. Escolha de Ctrl+Alt+Shift+1 a 9 ou de F13 a F24.'),
       texto('Se o app disser que outro programa já usa a tecla, escolha outra.'),
     ],
     palavras: 'teclado hotkey',
-    cobre: ['Tecla de atalho'],
+    cobre: ['Tecla no PC'],
   },
   {
     id: 'modo-falhou',
@@ -346,8 +365,8 @@ export const PERGUNTAS: Pergunta[] = [
       texto('Em outras marcas os nomes mudam. Procure por Wake on LAN ou PCI-E.'),
       texto('2. No Windows, confira se a placa de rede aceita o pacote mágico:'),
       caminho('No Windows', 'Gerenciador de Dispositivos', 'Adaptadores de rede', 'Sua placa', 'Avançado', 'Wake on Magic Packet: Enabled'),
-      texto('3. Deixe o PC ligado na rede por cabo e abra o app uma vez com ele ligado, para o app guardar o endereço da placa.'),
-      texto('4. Diga quem manda o sinal: a Ponte no Mac ou um atalho do iPhone.'),
+      texto('3. Deixe o PC ligado na rede por cabo e abra o app uma vez com ele ligado, para o app guardar o endereço da placa de rede.'),
+      texto('4. Escolha quem manda o sinal. Veja "O que é a Ponte no Mac?" ou, sem um Mac sempre ligado, "Como crio o atalho que liga o PC?".'),
       imagem('ligar', 'Botão "Ligar o PC" quando o PC não responde'),
     ],
     palavras: 'wake on lan wol acordar bios desligado magic packet',
@@ -358,17 +377,34 @@ export const PERGUNTAS: Pergunta[] = [
     pergunta: 'O que é a Ponte no Mac?',
     resposta: [
       texto('É um programa pequeno num Mac que fica sempre ligado. O app pede, e ele manda o sinal que acorda o PC. Com ela configurada, o botão "Ligar o PC" funciona sem outro app.'),
+      texto('O passo a passo da instalação está em Ajustes → Ponte no Mac → Como instalar a ponte.'),
       texto('O endereço e o token aparecem no Terminal do Mac no fim da instalação. Digite-os em Ajustes → Ponte no Mac e toque em Testar a ponte.'),
     ],
     palavras: 'bridge wol',
     cobre: ['Ponte no Mac'],
   },
   {
+    id: 'atalho-ligar',
+    secao: 'energia',
+    pergunta: 'Como crio o atalho que liga o PC?',
+    resposta: [
+      texto('Serve para quem não tem um Mac sempre ligado. O app Atalhos não manda esse sinal sozinho: ele precisa de outro app que mande.'),
+      passos(
+        'Instale no iPhone um app de Wake-on-LAN que tenha uma ação para o app Atalhos.',
+        'Com o PC ligado, copie o endereço da placa de rede (MAC) em Ajustes → Atalhos do iPhone → Endereços do PC.',
+        'No app Atalhos, crie um atalho chamado Ligar o PC. Ponha nele só a ação de Wake-on-LAN, com o endereço copiado.',
+        'Desligue o PC e toque em Ligar o PC, na aba Telas.',
+      ),
+      texto('Deu outro nome ao atalho? Escreva o mesmo nome em Ajustes → Atalhos do iPhone.'),
+    ],
+    palavras: 'wake on lan wol acordar atalho sinal',
+  },
+  {
     id: 'atalhos',
     secao: 'energia',
     pergunta: 'Posso usar a Siri, um widget ou um adesivo NFC?',
     resposta: [
-      texto('Pode, pelo app Atalhos do iPhone. Em Ajustes → Atalhos do iPhone estão o endereço do PC, o token e a URL pronta de cada modo.'),
+      texto('Pode, pelo app Atalhos do iPhone. Em Ajustes → Atalhos do iPhone estão os endereços do PC, o token e a URL pronta de cada modo.'),
       passos('No app Atalhos, crie um atalho com a ação Obter Conteúdo do URL.', 'Cole a URL do modo e escolha o método POST.', 'Acrescente o cabeçalho X-Switch-Token com o token.'),
       aviso('O token dá acesso ao PC. Não compartilhe o atalho nem mande print dele.'),
     ],
@@ -413,7 +449,7 @@ export const PERGUNTAS: Pergunta[] = [
     pergunta: 'O que é "Ao desligar o PC"?',
     resposta: [
       texto('Com a regra ligada, os monitores que estavam no Windows passam para o Mac antes de o PC desligar. Assim você não fica com telas sem imagem.'),
-      imagem('energia', 'A regra "Passar a mesa para o Mac" e a tecla de desligar'),
+      imagem('energia', 'A regra "Passar os monitores para o Mac" e a tecla de desligar'),
       texto('A tecla de desligar é opcional: aperte duas vezes em 3 segundos no teclado do PC. Reiniciar não conta.'),
       aviso('Desligar pelo app fecha os programas sem salvar.'),
     ],
@@ -435,12 +471,12 @@ export const PERGUNTAS: Pergunta[] = [
   {
     id: 'token-mudou',
     secao: 'conexao',
-    pergunta: 'O app diz que o token mudou. O que é isso?',
+    pergunta: 'O app diz que o PC não reconhece este celular. E agora?',
     resposta: [
-      texto('O token é a chave que o seu celular usa para falar com o PC. Ele muda quando alguém toca em Gerar novo token no PC, e aí todos os celulares precisam ler o QR code de novo.'),
+      texto('O celular fala com o PC usando uma chave de acesso, o token. Ela muda quando alguém toca em Gerar novo token no PC, e aí todos os celulares precisam ler o QR code de novo.'),
       texto('Vá em Ajustes → Computadores e escaneie o QR code da janela Parear celular.'),
     ],
-    palavras: 'invalido 401 qr code novo',
+    palavras: 'token mudou invalido 401 qr code novo',
   },
   {
     id: 'trocar-celular',
@@ -473,7 +509,7 @@ export const PERGUNTAS: Pergunta[] = [
     secao: 'seguranca',
     pergunta: 'Alguém da minha rede consegue mexer no meu PC?',
     resposta: [
-      texto('Só com o token, que está no QR code. O app confere se é mesmo o seu PC antes de cada pedido e nunca manda o token pela rede.'),
+      texto('Só com a chave de acesso (o token), que está no QR code. O app confere se é mesmo o seu PC antes de cada pedido e nunca manda o token pela rede.'),
       passos('Não mostre o QR code nem o token a ninguém.', 'Para cortar o acesso de todos os celulares, toque em ↻ na janela Parear celular do PC.', 'Neste celular, os pareamentos se apagam em Ajustes → Avançado.'),
     ],
     palavras: 'seguranca token hacker invadir',

@@ -109,7 +109,8 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Historico" component={HistoricoScreen} options={{ title: 'Histórico' }} />
       <AjustesNav.Screen name="Avancado" component={AvancadoScreen} options={{ title: 'Avançado' }} />
       <AjustesNav.Screen name="Demonstracao" component={DemoScreen} options={{ title: 'Demonstração' }} />
-      <AjustesNav.Screen name="Ajuda" component={AjudaScreen} options={{ title: 'Perguntas frequentes' }} />
+      {/* Uma lista por pergunta pedida: a que já estava aberta não mostraria a nova. */}
+      <AjustesNav.Screen name="Ajuda" component={AjudaScreen} getId={({ params }) => params?.id ?? 'lista'} options={{ title: 'Perguntas frequentes' }} />
       <AjustesNav.Screen name="Ticket" component={TicketScreen} options={{ title: 'Falar com o suporte' }} />
       <AjustesNav.Screen name="Privacidade" component={PrivacidadeScreen} options={{ title: 'Privacidade' }} />
       <AjustesNav.Screen name="Trazer" component={TrazerScreen} options={({ route }) => ({ title: route.params.source === 'demo' ? 'Trazer da demonstração' : 'Modos prontos' })} />

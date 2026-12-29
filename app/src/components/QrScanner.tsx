@@ -30,7 +30,7 @@ export function QrScanner({ visible, onClose, onPaired }: { visible: boolean; on
               if (handled.current) return;
               const info = parsePairingLink(data);
               if (!info) {
-                setHint('Esse QR code não é do SwitchMonitor. Use o da janela "Parear celular" no computador.');
+                setHint('Esse QR code não é do SwitchMonitor. Use o da janela "Parear celular", no PC.');
                 return;
               }
               handled.current = true;
@@ -39,14 +39,14 @@ export function QrScanner({ visible, onClose, onPaired }: { visible: boolean; on
           />
         ) : (
           <View style={styles.center}>
-            <Text style={[t.type.body, styles.text]}>O app precisa da câmera para ler o QR code do computador.</Text>
+            <Text style={[t.type.body, styles.text]}>O app precisa da câmera para ler o QR code do PC.</Text>
             <PrimaryButton title="Permitir câmera" onPress={requestPermission} style={{ marginTop: 16 }} />
           </View>
         )}
 
         <View style={styles.overlay} pointerEvents="box-none">
           <Text style={[t.type.title, styles.title]}>Aponte para o QR code</Text>
-          <Text style={[t.type.footnote, styles.subtitle]}>No computador: ícone do SwitchMonitor na bandeja → "Parear celular".</Text>
+          <Text style={[t.type.footnote, styles.subtitle]}>No PC: ícone do SwitchMonitor, perto do relógio → "Parear celular".</Text>
           {hint && <Text style={[t.type.footnote, styles.hint, { color: t.colors.orange }]}>{hint}</Text>}
           <View style={{ flex: 1 }} />
           <SecondaryButton title="Cancelar" onPress={onClose} />

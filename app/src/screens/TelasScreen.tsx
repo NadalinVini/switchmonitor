@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BAIXAR_NA_TELA } from '../baixar';
 import { AudioPicker } from '../components/AudioPicker';
+import { BaixarPc } from '../components/BaixarPc';
 import { ModeSelectionBar, SELECTION_BAR_SPACE } from '../components/ModeSelectionBar';
 import { ModeTile } from '../components/ModeTile';
 import { RestartPc } from '../components/RestartPc';
@@ -9,7 +11,7 @@ import { ShutdownPc } from '../components/ShutdownPc';
 import { WakePc } from '../components/WakePc';
 import { error as hapticError, success, tapLight, useReduceMotion } from '../feedback';
 import { ModeSelectionProvider, useModeSelection } from '../modeSelection';
-import { activeModeOwner, isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
+import { isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
 import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
 import { RADIUS, useTheme } from '../theme';
@@ -197,10 +199,9 @@ function AgentSection({ view, primeiro }: { view: AgentView; primeiro: boolean }
 
       {/* O PC respondeu, mas com erro (401 depois de "Gerar novo token", 500…): ele não está desligado. */}
       {link === 'offline' && view.errorStatus != null && (
-        <Group header={`${agentName(view)} respondeu com erro`} footer="Puxe a tela para baixo para atualizar.">
+        <Group header={view.errorStatus === 401 ? 'Celular não reconhecido' : `${agentName(view)} respondeu com erro`} footer="Puxe a tela para baixo para atualizar.">
           <Cell>
             {!!view.error && <Message text={view.error} tone="label" />}
-            {view.errorStatus === 401 && <Message text="O token mudou. Escaneie o QR code de novo em Ajustes → Computadores." />}
           </Cell>
         </Group>
       )}
@@ -314,8 +315,9 @@ function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; se
 }
 
 /**
- * Card "Mesa": marca o computador dono do modo ativo ou, sem modo ativo, aquele para o qual os monitores estão virados (a linha
- * embaixo sempre diz o que eles mostram). Um toque vira todos os monitores (códigos explícitos por monitor).
+ * Card "Monitores" (a mesa, no código): marca o computador que os monitores mostram, ou nenhum se estiverem divididos ou sem
+ * leitura (a linha embaixo diz o que há em cada um). O modo em uso não conta: quem o mostra é a borda verde dele. Um toque vira
+ * todos os monitores (códigos explícitos por monitor).
  */
 function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; primeiro: boolean }) {
   const t = useTheme();
@@ -334,9 +336,9 @@ function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; pr
   const noReading = owners.some((o) => o === null);
   const current = !noReading && owners.length > 0 && owners.every((o) => o !== undefined && o === owners[0]) ? (owners[0] as string) : null;
   const currentName = current ? setup.computers.find((c) => c.id === current)?.name : undefined;
-  const modeOwner = asleep ? null : activeModeOwner(setup, view.status?.activeModes ?? []);
-  const marked = modeOwner && computers.some((c) => c.id === modeOwner) ? modeOwner : current;
-  const line = currentName ? `${joinModels(monitors)} mostrando o ${currentName}` : noReading ? 'Sem leitura' : 'Misto';
+  // Divididos: diz onde está cada um (undefined = numa entrada que não é de nenhum computador do cadastro).
+  const split = monitors.map((m, i) => `${shortModel(m.model)} ${owners[i] ? `no ${setup.computers.find((c) => c.id === owners[i])?.name}` : 'em outra entrada'}`).join(', ');
+  const line = currentName ? `${joinModels(monitors)} mostrando o ${currentName}` : noReading ? 'Não sei o que os monitores mostram agora' : split;
 
   const choose = async (computerId: string) => {
     tapLight();
@@ -359,13 +361,13 @@ function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; pr
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <Text style={[t.type.title, { color: t.colors.label }]}>Mesa</Text>
+        <Text style={[t.type.title, { color: t.colors.label }]}>Monitores</Text>
       </View>
       <Alvo id={primeiro ? 'mesa' : undefined}>
         <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
           <SegmentedControl
             segments={computers.map((c) => ({ key: c.id, label: c.name }))}
-            selected={busy ?? marked}
+            selected={busy ?? current}
             busy={busy}
             disabled={disabled}
             onSelect={choose}
@@ -382,7 +384,7 @@ function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; pr
           </Pressable>
           {open && monitors.map((m) => <MonitorSwitch key={m.id} view={view} setup={setup} monitor={m} disabled={disabled} />)}
           {!!message && <Message text={message} tone="red" />}
-          {asleep && <Message text="O PC troca as entradas: ligue o PC para mudar a mesa." />}
+          {asleep && <Message text="É o PC que troca os monitores. Ligue-o para mudar." />}
         </View>
       </Alvo>
     </View>
@@ -424,10 +426,12 @@ function Telas() {
         <EmptyState
           icon="tv-outline"
           title="Vamos começar"
-          message="Abra o SwitchMonitor no computador e escaneie o QR code que aparece na tela."
+          message={`O app precisa do programa SwitchMonitor aberto no seu PC com Windows. Baixe em ${BAIXAR_NA_TELA}, abra e escaneie o QR code que aparece.`}
           action={{ title: 'Parear com o PC', onPress: openScanner }}
           secondary={{ title: 'Experimentar sem o PC', onPress: build }}
-        />
+        >
+          <BaixarPc />
+        </EmptyState>
       )}
 
       {views.map((view) => (

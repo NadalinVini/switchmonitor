@@ -56,7 +56,7 @@ O agente fala com a TV pela rede local, sem nuvem. O PC precisa estar num HDMI d
 
 1. Na TV, abra Geral → Dispositivos → Dispositivos externos → Ligar TV com o celular e ative **Ligar via Wi-Fi**. Vale também para quem usa cabo de rede, e o nome muda conforme a versão.
 2. No app, vá em **Ajustes → TV → Procurar TV**, toque na TV e aceite o pedido com o controle remoto.
-3. Em **Ajustes → Modos**, escolha em cada modo o que ele faz com a TV: *Ligar no PC*, *Desligar* ou *Não mexer*.
+3. Em **Ajustes → Modos**, escolha em cada modo o que ele faz com a TV: *Ligar*, *Desligar* ou *Não mexer*.
 
 Para mais de uma TV, toque em **Conectar outra TV** e escolha a ação de cada uma no modo. Com duas TVs LG novas no mesmo PC, o agente não adivinha em qual HDMI está cada uma: a pessoa escolhe.
 

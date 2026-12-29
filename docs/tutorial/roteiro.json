@@ -1,5 +1,5 @@
 {
-  "meta": {"titulo": "Tutorial guiado do SwitchMonitor", "modo": "replica", "app": "0.17.0"},
+  "meta": {"titulo": "Tutorial guiado do SwitchMonitor", "modo": "replica", "app": "0.18.0"},
   "storageKey": "switchmonitor-tutorial",
   "dockMount": "#gt-dock",
   "startView": "telas",
@@ -55,7 +55,7 @@
     },
     "vazio": {
       "view": "inicio", "kind": "Tela inicial", "title": "Vamos começar", "click": false,
-      "body": "Aparece quando o app ainda não conhece nenhum computador. Depois de parear, some e dá lugar às suas telas."
+      "body": "Aparece quando o app ainda não conhece nenhum computador e diz onde baixar o programa do PC. Depois de parear, some e dá lugar às suas telas."
     },
     "parear-botao": {
       "view": "inicio", "kind": "Botão", "title": "Parear com o PC",
@@ -67,18 +67,18 @@
       "body": "<b>Telas</b> é o dia a dia: trocar, ligar e desligar. <b>Ajustes</b> é para preparar as coisas, e depois você quase não volta lá."
     },
     "mesa": {
-      "view": "telas", "kind": "Área", "title": "Mesa", "click": false,
-      "body": "Qual computador está em uso e o que os monitores da mesa mostram agora. É o que você mais vai usar."
+      "view": "telas", "kind": "Área", "title": "Monitores", "click": false,
+      "body": "Qual computador os monitores mostram agora. É o que você mais vai usar."
     },
     "mesa-troca": {
-      "view": "telas", "kind": "Seletor", "title": "Trocar a mesa inteira",
-      "body": "Um botão por computador. Um toque passa todos os monitores da mesa para ele. Com um modo ativo, fica marcado o computador dono do modo.",
+      "view": "telas", "kind": "Seletor", "title": "Trocar todos os monitores",
+      "body": "Um botão por computador. Um toque passa todos os monitores para ele. Fica marcado o que eles mostram agora; com os monitores divididos, nenhum.",
       "steps": ["Toque em <b>Mac</b> para trabalhar ou em <b>PC</b> para voltar ao Windows.", "Espere os monitores trocarem de entrada."],
       "notes": [["req", "O PC precisa estar ligado, mesmo para ir para o Mac: é ele que manda a troca."]]
     },
     "mesa-linha": {
-      "view": "telas", "kind": "Indicador", "title": "O que a mesa mostra",
-      "body": "Diz em qual computador estão os monitores. “Misto” quer dizer que eles não estão todos no mesmo.",
+      "view": "telas", "kind": "Indicador", "title": "O que os monitores mostram",
+      "body": "Diz em qual computador estão os monitores. Se não estiverem todos no mesmo, diz onde está cada um.",
       "steps": ["Toque na linha para abrir o controle de cada monitor.", "Toque de novo para fechar."]
     },
     "mesa-monitor": {
@@ -88,7 +88,7 @@
     },
     "estado-pc": {
       "view": "telas", "kind": "Indicador", "title": "Estado do PC",
-      "body": "<b>Ligado</b>: pronto para receber pedidos. <b>Conectando…</b> ou <b>Procurando…</b>: espere um pouco. <b>Sem resposta</b>: desligado ou fora da rede.",
+      "body": "<b>Conectado</b>: pronto para receber pedidos. <b>Conectando…</b> ou <b>Procurando…</b>: espere um pouco. <b>Sem resposta</b>: desligado ou fora da rede.",
       "notes": [["tip", "Puxe a tela para baixo para atualizar na hora."]]
     },
     "modos-grade": {
@@ -107,7 +107,7 @@
     },
     "estado-mac": {
       "view": "telas", "kind": "Indicador", "title": "Estado do Mac",
-      "body": "Diz se os monitores estão com ele: <b>Na mesa</b>, <b>Parte da mesa</b> ou <b>Fora da mesa</b>. Não diz se o Mac está ligado."
+      "body": "Diz se os monitores estão com ele: <b>Nos monitores</b>, <b>Em parte dos monitores</b> ou <b>Fora dos monitores</b>. Não diz se o Mac está ligado."
     },
     "desligar": {
       "view": "telas", "kind": "Botão", "title": "Desligar o PC",
@@ -117,18 +117,18 @@
     },
     "sem-resposta": {
       "view": "desligado", "kind": "Indicador", "title": "Sem resposta",
-      "body": "O PC está desligado ou fora da rede. A Mesa e os modos ficam parados até ele voltar, porque é ele que troca as telas."
+      "body": "O PC está desligado ou fora da rede. A troca dos monitores e os modos ficam parados até ele voltar, porque é ele que troca as telas."
     },
     "ligar": {
       "view": "desligado", "kind": "Botão", "title": "Ligar o PC",
       "body": "Liga o PC pela rede. Só aparece quando ele não responde.",
       "steps": ["Toque em <b>Ligar o PC</b>.", "Deixe o app aberto até a barra terminar.", "Quando os modos voltarem, escolha um: o PC não aplica nenhum sozinho."],
-      "notes": [["req", "Precisa da ponte no Mac configurada, com o Mac ligado, ou de um atalho no app Atalhos. O PC também precisa ter sido preparado uma vez para ligar pela rede."]]
+      "notes": [["req", "Precisa da ponte no Mac configurada, com o Mac ligado, ou de um atalho no app Atalhos. O PC também precisa ter sido preparado uma vez para ligar pela rede."], ["tip", "Se ainda não configurou, o app mostra o botão <b>Ver como configurar</b>."]]
     },
     "espera": {
       "view": "desligado", "kind": "Progresso", "title": "Quanto falta",
       "body": "A estimativa vem da última vez que o PC ligou. Se passar do previsto, o app avisa e espera pelo menos 3 minutos.",
-      "notes": [["tip", "Se aparecer “O PC não respondeu a tempo”, veja se ele ligou e puxe a tela para baixo."]]
+      "notes": [["tip", "Se aparecer “O PC não respondeu”, veja se ele ligou. Se não, toque em <b>Ver como configurar</b>."]]
     },
     "aj-monitores": {
       "view": "ajustes", "kind": "Ajuste", "title": "Monitores",
@@ -216,8 +216,8 @@
       "body": "O app monta modos com os monitores, a TV e o som que o seu PC tem. Você marca os que quer; nada do que já existe muda."
     },
     "modos-posicoes": {
-      "view": "modos", "kind": "Lista", "title": "Posições da Mesa",
-      "body": "Modos que só passam todos os monitores para um computador. Como a Mesa já faz isso, eles não viram botão na aba Telas, mas podem ter tecla."
+      "view": "modos", "kind": "Lista", "title": "Troca dos monitores",
+      "body": "Modos que só passam todos os monitores para um computador. Como os botões de Monitores já fazem isso, eles não viram modo na aba Telas, mas podem ter tecla."
     },
     "ed-nome": {
       "view": "modo", "kind": "Campo", "title": "Nome do modo",
@@ -228,11 +228,11 @@
       "body": "Não há botão de salvar: cada mudança vai para o PC na hora e aparece “Salvo”. Se o PC recusar, o motivo aparece no topo e o modo volta ao que estava guardado."
     },
     "ed-monitores": {
-      "view": "modo", "kind": "Área", "title": "Cada monitor mostra",
+      "view": "modo", "kind": "Área", "title": "Qual computador aparece em cada monitor",
       "body": "Para qual computador cada monitor vai quando o modo for aplicado. “Não mexer” deixa como está."
     },
     "ed-telas": {
-      "view": "modo", "kind": "Seletor", "title": "Telas ligadas no PC",
+      "view": "modo", "kind": "Seletor", "title": "Telas do Windows",
       "body": "Quais telas o Windows usa neste modo. As que você marcar ligam; as outras desligam.",
       "steps": ["Toque em cada tela que deve ficar ligada.", "Com duas ou mais, escolha qual é a principal."],
       "notes": [["tip", "Sem nenhuma marcada, o modo não mexe nas telas."]]
@@ -244,9 +244,9 @@
       "notes": [["tip", "Se a primeira não estiver disponível, o PC usa a próxima."]]
     },
     "ed-tv": {
-      "view": "modo", "kind": "Seletor", "title": "TV",
+      "view": "modo", "kind": "Seletor", "title": "Ligar ou desligar a TV",
       "body": "Liga a TV pela rede e a põe na entrada do PC, antes de tudo; ou a desliga, no fim. Assim você troca de modo e já encontra a TV pronta.",
-      "steps": ["Conecte a TV uma vez em <b>Ajustes → TV</b>.", "Aqui, escolha <b>Ligar no PC</b> ou <b>Desligar</b>."],
+      "steps": ["Conecte a TV uma vez em <b>Ajustes → TV</b>.", "Aqui, escolha <b>Ligar</b> ou <b>Desligar</b>."],
       "notes": [["tip", "A TV só desliga se estiver mostrando o PC. Funciona com TVs LG com webOS."]]
     },
     "ed-steam": {
@@ -258,16 +258,16 @@
       "body": "O mesmo para o Hydra Launcher: abre ou fecha a tela cheia dele, sem fechar o Hydra."
     },
     "ed-tecla": {
-      "view": "modo", "kind": "Seletor", "title": "Tecla de atalho",
+      "view": "modo", "kind": "Seletor", "title": "Tecla no PC",
       "body": "Aplica o modo pelo teclado do PC, também dentro de jogos.",
       "notes": [["tip", "Se o valor ficar vermelho, outro programa já usa essa tecla. Escolha outra."]]
     },
     "ed-remover": {
-      "view": "modo", "kind": "Botão", "title": "Remover modo",
-      "body": "Apaga o modo do PC, depois de confirmar. Os Atalhos do iPhone e os botões da caixa da sala que usam este modo param de funcionar."
+      "view": "modo", "kind": "Botão", "title": "Excluir modo",
+      "body": "Apaga o modo do PC, depois de confirmar. A tecla, os Atalhos do iPhone e os botões que usam este modo deixam de funcionar. Aqui não dá para desfazer."
     },
     "en-mesa": {
-      "view": "energia", "kind": "Chave", "title": "Passar a mesa para o Mac",
+      "view": "energia", "kind": "Chave", "title": "Passar os monitores para o Mac",
       "body": "Com ela ligada, os monitores vão para o Mac antes de o PC desligar, e você não fica com tela preta. Reiniciar não conta."
     },
     "en-tecla": {
@@ -285,13 +285,13 @@
     },
     "co-adicionar": {
       "view": "computadores", "kind": "Área", "title": "Adicionar um computador",
-      "body": "Só para outro computador ligado por cabo aos mesmos monitores. Ele passa a aparecer na Mesa.",
+      "body": "Só para outro computador ligado por cabo aos mesmos monitores. Ele passa a aparecer em Monitores, na aba Telas.",
       "steps": ["Escolha <b>Mac</b> ou <b>Windows</b> e dê um nome.", "Em Ajustes → Monitores, confira a entrada dele."]
     },
     "co-qr": {
       "view": "computadores", "kind": "Botão", "title": "Escanear outro QR code",
-      "body": "Refaz o pareamento. Use quando o app disser que o token mudou.",
-      "steps": ["No PC, clique no ícone da bandeja e em <b>Parear celular</b>.", "Toque aqui e aponte para o QR code."]
+      "body": "Refaz o pareamento. Use quando o app disser que o PC não reconhece este celular.",
+      "steps": ["No PC, clique no ícone do SwitchMonitor, perto do relógio, e em <b>Parear celular</b>.", "Toque aqui e aponte para o QR code."]
     },
     "po-campos": {
       "view": "ponte", "kind": "Campos", "title": "Endereço e token da ponte",
@@ -307,7 +307,7 @@
       "body": "Sem a ponte no Mac, o botão Ligar o PC abre um atalho com este nome no app Atalhos. O nome precisa ser igual nos dois lugares."
     },
     "at-endereco": {
-      "view": "atalhos", "kind": "Dados", "title": "Endereço e MAC",
+      "view": "atalhos", "kind": "Dados", "title": "Endereços do PC",
       "body": "Onde o PC está na rede e o código usado para ligá-lo. Abra a linha e toque em <b>Copiar</b> no que o atalho pedir."
     },
     "at-modos": {
@@ -321,11 +321,11 @@
     },
     "hi-lista": {
       "view": "historico", "kind": "Lista", "title": "O que foi aplicado",
-      "body": "Os modos mais recentes (o PC guarda 50), com a hora e a origem: app, tecla, bandeja, iPhone ou caixa. Verde deu certo; vermelho traz o passo que falhou.",
+      "body": "Os modos mais recentes (o PC guarda 50), com a hora e a origem: o app, uma tecla, os Atalhos do iPhone ou o ícone no PC, por exemplo. Verde deu certo; vermelho traz o passo que falhou.",
       "notes": [["tip", "Puxe a tela para baixo para atualizar."]]
     },
     "av-restaurar": {
-      "view": "avancado", "kind": "Botão", "title": "Restaurar app",
+      "view": "avancado", "kind": "Botão", "title": "Apagar os pareamentos",
       "body": "Apaga os pareamentos deste celular, depois de confirmar. Os modos e monitores continuam no PC, e basta ler o QR code para voltar."
     }
   },

@@ -92,7 +92,7 @@ test('modo que vira só uma posição da mesa não é criado', () => {
   c.audio = { ...c.audio, [HEADSET.id]: null };
   const r = convertModes(w, ['trabalhar'], c, real());
   assert.deepEqual(r.created, []);
-  assert.match(r.dropped[0].reason, /Mesa/);
+  assert.match(r.dropped[0].reason, /Monitores/);
 });
 
 test('"Não tenho" o computador: os modos dele não vêm', () => {

@@ -89,7 +89,8 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
           <View style={[styles.led, { backgroundColor: active ? t.colors.green : t.colors.fill }]} />
         )}
       </View>
-      <Text style={[t.type.caption, { color: failed ? t.colors.redText : t.colors.secondary }]} numberOfLines={large ? undefined : 2}>
+      {/* Altura fixa de 3 linhas: os botões da mesma fileira ficam iguais. */}
+      <Text style={[t.type.caption, { color: failed ? t.colors.redText : t.colors.secondary }, !large && styles.hint]} numberOfLines={large ? undefined : 3}>
         {hint}
       </Text>
       {!!mode.hotkey && (
@@ -105,5 +106,6 @@ const styles = StyleSheet.create({
   tile: { flex: 1, minHeight: 96, borderRadius: RADIUS.large, borderCurve: 'continuous', borderWidth: 2, padding: 14 },
   top: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
   name: { flex: 1, marginRight: 8 },
+  hint: { minHeight: 54 },
   led: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
 });

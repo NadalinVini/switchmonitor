@@ -38,12 +38,12 @@ function AgentPower({ view, showName }: { view: AgentView; showName: boolean }) 
     <>
       <Group
         header={header}
-        footer="Antes de desligar, os monitores que estão no Windows passam para o Mac. Vale para desligar pelo app, pela tecla, pela bandeja e pelo menu Iniciar; reiniciar não conta."
+        footer="Antes de desligar, os monitores que estão no Windows passam para o Mac. Vale para desligar pelo app, pela tecla, pelo ícone perto do relógio e pelo menu Iniciar. Reiniciar não conta."
       >
         <View style={styles.switchRow}>
-          <Text style={[t.type.body, { color: t.colors.label, flex: 1, marginRight: 12 }]}>Passar a mesa para o Mac</Text>
+          <Text style={[t.type.body, { color: t.colors.label, flex: 1, marginRight: 12 }]}>Passar os monitores para o Mac</Text>
           <Switch
-            accessibilityLabel="Passar a mesa para o Mac"
+            accessibilityLabel="Passar os monitores para o Mac"
             value={power.deskToMacOnShutdown}
             disabled={saving}
             trackColor={{ true: t.colors.green }}

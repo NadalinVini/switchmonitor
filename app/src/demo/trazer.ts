@@ -201,7 +201,7 @@ export function convertModes(demo: DemoWorld, modeIds: string[], choice: Choice,
       continue;
     }
     if (isDeskPosition(result, next)) {
-      dropped.push({ name: mode.name, reason: 'faria o mesmo que o botão da Mesa' });
+      dropped.push({ name: mode.name, reason: 'faria o mesmo que os botões de Monitores, na aba Telas' });
       continue;
     }
     converted.push({ mode: result, silent: !!mode.audio?.length && !result.audio, tvPending });

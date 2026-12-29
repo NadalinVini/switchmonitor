@@ -91,14 +91,14 @@ export async function bridgeWake(b: MacBridge, mac: string | null): Promise<{ ok
   } catch {
     return { ok: false, error: 'A ponte no Mac não respondeu.' };
   }
-  if (res.status === 401) return { ok: false, error: 'A ponte no Mac recusou o token. Confira em Ajustes > Ponte no Mac.' };
+  if (res.status === 401) return { ok: false, error: 'A ponte no Mac recusou o token. Confira em Ajustes → Ponte no Mac.' };
   let body: { ok?: boolean; error?: string | null } = {};
   try {
     body = await res.json();
   } catch {
     // sem corpo
   }
-  if (res.status === 400) return { ok: false, error: body.error === 'MAC inválido.' ? 'O MAC do PC é inválido.' : 'A ponte não sabe o MAC do PC. Abra o app com o PC ligado uma vez.' };
+  if (res.status === 400) return { ok: false, error: body.error === 'MAC inválido.' ? 'O endereço da placa de rede do PC está errado. Abra o app uma vez com o PC ligado.' : 'A ponte ainda não sabe qual PC ligar. Abra o app uma vez com o PC ligado.' };
   if (!res.ok || !body.ok) return { ok: false, error: body.error || `A ponte no Mac falhou (${res.status}).` };
   return { ok: true, error: null };
 }

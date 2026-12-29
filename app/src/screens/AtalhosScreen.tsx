@@ -4,11 +4,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { agent } from '../api';
 import { useDemo } from '../demo/demo';
 import { OnlyForReal } from '../demo/DemoBanner';
+import type { AjustesProps } from '../navigation';
 import { shortcutInfo } from '../shortcuts';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
 import type { AgentInfo } from '../types';
-import { ButtonRow, Cell, Disclosure, Field, Group, Note, Screen, SecondaryButton, useAccordion } from '../ui';
+import { ButtonRow, Cell, Disclosure, Field, Group, Note, Row, Screen, SecondaryButton, useAccordion } from '../ui';
 import { DEFAULT_WAKE_SHORTCUT, loadWakeShortcutName, saveWakeShortcutName } from '../wakeShortcut';
 
 /** Uma linha com o rótulo, o valor e o botão "Copiar". */
@@ -77,15 +78,15 @@ function AgentShortcuts({ view, showName }: { view: AgentView; showName: boolean
   return (
     <>
       <Group header={showName ? view.agent.name : 'PC'}>
-        <Disclosure title="Endereço e MAC" value={info.host} open={open === k('pc')} onToggle={() => toggle(k('pc'))}>
+        <Disclosure title="Endereços do PC" value={info.host} open={open === k('pc')} onToggle={() => toggle(k('pc'))}>
           {row('Endereço do PC', info.host, 'host')}
           {row('IP atual', info.ip, 'ip')}
           {row('Porta', String(info.port), 'port')}
           {info.mac ? (
-            row('MAC (Wake-on-LAN)', info.mac, 'mac')
+            row('Endereço da placa de rede (MAC)', info.mac, 'mac')
           ) : (
             <Cell>
-              <Note style={{ marginTop: 0 }}>MAC indisponível: o PC não respondeu agora.</Note>
+              <Note style={{ marginTop: 0 }}>Endereço da placa de rede indisponível: o PC não respondeu agora.</Note>
             </Cell>
           )}
         </Disclosure>
@@ -119,17 +120,17 @@ function AgentShortcuts({ view, showName }: { view: AgentView; showName: boolean
 }
 
 /** Ajustes → Atalhos do iPhone: o atalho de ligar o PC e os dados para os Atalhos e a caixa da sala. */
-export function AtalhosScreen() {
+export function AtalhosScreen({ navigation }: AjustesProps<'Atalhos'>) {
   return useDemo().open ? (
     <Screen>
-      <OnlyForReal>Com o PC de verdade, aqui ficam o endereço, o MAC, o token e a URL pronta de cada modo, para usar o PC pela Siri, por um widget ou por um adesivo NFC.</OnlyForReal>
+      <OnlyForReal>Com o PC de verdade, aqui ficam os endereços do PC, o token e a URL pronta de cada modo, para usar o PC pela Siri, por um widget ou por um adesivo NFC.</OnlyForReal>
     </Screen>
   ) : (
-    <Atalhos />
+    <Atalhos onHelp={(id) => navigation.navigate('Ajuda', { id })} />
   );
 }
 
-function Atalhos() {
+function Atalhos({ onHelp }: { onHelp: (id: string) => void }) {
   const { views } = useStore();
   const windows = views.filter((v) => !v.agent.kind || v.agent.kind === 'windows');
   const [wakeName, setWakeName] = useState(DEFAULT_WAKE_SHORTCUT);
@@ -158,7 +159,7 @@ function Atalhos() {
         </Disclosure>
       </Group>
       <Note style={{ marginHorizontal: 16, marginBottom: 16, marginTop: 0 }}>
-        Use estes dados nos Atalhos do iPhone e na caixa da sala. O token dá acesso ao PC: não compartilhe.
+        Use estes dados no app Atalhos. O token dá acesso ao PC: não compartilhe.
       </Note>
       {windows.length === 0 && (
         <Group>
@@ -170,7 +171,10 @@ function Atalhos() {
       {windows.map((v) => (
         <AgentShortcuts key={v.agent.id} view={v} showName={windows.length > 1} />
       ))}
-      <Note style={{ marginHorizontal: 16 }}>O passo a passo para montar cada atalho está na documentação do projeto, no PC.</Note>
+      <Group header="Passo a passo">
+        <Row icon="help-circle-outline" title="Criar o atalho que liga o PC" onPress={() => onHelp('atalho-ligar')} />
+        <Row icon="help-circle-outline" title="Usar a Siri, um widget ou um adesivo NFC" onPress={() => onHelp('atalhos')} />
+      </Group>
     </Screen>
   );
 }

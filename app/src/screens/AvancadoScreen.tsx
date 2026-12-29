@@ -12,7 +12,7 @@ export function AvancadoScreen() {
     const yes = await confirmDestructive({
       title: 'Apagar os pareamentos deste celular?',
       message: 'Para usar o app de novo, você precisa escanear o QR code do PC.',
-      action: 'Apagar tudo',
+      action: 'Apagar',
     });
     if (yes) resetAll();
   };
@@ -24,8 +24,8 @@ export function AvancadoScreen() {
     );
   return (
     <Screen>
-      <Group footer="Apaga os pareamentos deste celular. Os modos e monitores continuam guardados no PC.">
-        <Row title="Restaurar app" destructive accessory="none" onPress={() => void reset()} />
+      <Group footer="Este celular deixa de controlar o PC. Os modos e monitores continuam guardados nele.">
+        <Row title="Apagar os pareamentos" destructive accessory="none" onPress={() => void reset()} />
       </Group>
     </Screen>
   );

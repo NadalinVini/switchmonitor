@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { agent, AgentError, identityError } from './api';
+import { agent, AgentError, identityError, unreachable } from './api';
 import { demoComputer } from './demo/montar';
 import { findAgent } from './discovery';
 import { identify, keepNonce } from './identity';
@@ -109,6 +109,7 @@ interface AgentRuntime {
   status: AgentStatus | null;
 }
 
+const notFound = (name: string) => `Não achei ${name} na rede. Veja se ele está ligado e na mesma rede do celular.`;
 const EMPTY_RUNTIME: AgentRuntime = { checked: false, outdated: false, error: null, errorStatus: null, setup: null, status: null };
 
 /** Status HTTP de um erro do agente; null em tempo esgotado, falha de conexão ou erro que não é do agente. */
@@ -286,17 +287,17 @@ export function StoreProvider({ demo = false, children }: { demo?: boolean; chil
           if (r.kind === 'moved' || r.kind === 'same') refreshAfterMove.current();
           // Só se o agente ainda está com erro: uma leitura que deu certo durante a busca vale mais.
           else if (r.kind === 'notFound' && runtimeRef.current[c.id]?.error) {
-            patchRuntime(c.id, { error: `${name}: não respondeu e não foi achado na rede`, errorStatus: null });
+            patchRuntime(c.id, { error: notFound(name), errorStatus: null });
           }
         });
         const searching = !!searches.current[target.id];
-        throw new AgentError(`${name}: sem resposta no endereço salvo${searching ? '; procurando na rede…' : ''}`);
+        throw new AgentError(`${name} não respondeu.${searching ? ' Procurando na rede…' : ''}`);
       }
       if (!same) {
         const r = await relocate(target);
         if (r.kind === 'moved') target = r.computer;
-        else if (r.kind === 'notFound') throw new AgentError(`${target.name}: não respondeu e não foi achado na rede`);
-        else if (r.kind === 'skipped') throw new AgentError(`${target.name}: não foi possível conectar`);
+        else if (r.kind === 'notFound') throw new AgentError(notFound(target.name));
+        else if (r.kind === 'skipped') throw new AgentError(unreachable(target));
         // 'same': respondeu na segunda tentativa, segue no mesmo endereço.
       }
       return fn(target);
@@ -574,7 +575,7 @@ export function StoreProvider({ demo = false, children }: { demo?: boolean; chil
       const c = persistedRef.current.agents.find((a) => a.id === agentLocalId);
       if (!c) return { ok: false, message: 'Computador não encontrado.' };
       const base = runtimeRef.current[agentLocalId]?.setup;
-      if (!base) return { ok: false, message: `${c.name}: o cadastro do PC ainda não foi lido. Atualize e tente de novo.` };
+      if (!base) return { ok: false, message: `Ainda estou lendo os dados de ${c.name}. Tente de novo em instantes.` };
       const key = `setup:${agentLocalId}`;
       try {
         let ticket = nextTicket(tickets.current, key);
@@ -639,7 +640,7 @@ export function StoreProvider({ demo = false, children }: { demo?: boolean; chil
       try {
         await agent.audio(probe); // valida endereço e token antes de salvar (rota v1 autenticada e rápida)
       } catch (e) {
-        return { ok: false, message: `Não consegui falar com ${info.name}: ${(e as Error).message.replace(/^[^:]+: /, '')}` };
+        return { ok: false, message: (e as Error).message };
       }
 
       let newAgentId: string | undefined;

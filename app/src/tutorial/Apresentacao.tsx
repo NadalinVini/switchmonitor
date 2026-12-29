@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BaixarPc } from '../components/BaixarPc';
 import { tapLight, useReduceMotion } from '../feedback';
 import { navigationRef } from '../navigation';
 import { useStore } from '../store';
@@ -137,7 +138,10 @@ export function Apresentacao({ onParear, onExperimentar }: { onParear: () => voi
                   <View style={[styles.numero, { backgroundColor: t.colors.tint }]}>
                     <Text style={[t.type.footnote, { color: t.colors.onTint, fontWeight: '600' }]}>{i + 1}</Text>
                   </View>
-                  <Text style={[t.type.body, { color: t.colors.label, flex: 1 }]}>{p}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[t.type.body, { color: t.colors.label }]}>{p}</Text>
+                    {i === 0 && <BaixarPc />}
+                  </View>
                 </View>
               ))}
             </View>

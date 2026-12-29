@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
 import { useDemo } from '../demo/demo';
 import { OnlyForReal } from '../demo/DemoBanner';
 import { bridgeHealth, loadBridge, saveBridge } from '../macBridge';
-import { ButtonRow, Cell, Field, Group, Note, Screen, SecondaryButton } from '../ui';
+import { PONTE_URL } from '../suporte/config';
+import { ButtonRow, Cell, Field, Group, Note, Row, Screen, SecondaryButton } from '../ui';
 
 /** Ajustes → Ponte no Mac (agent/mac-bridge): com ela configurada, o botão "Ligar o PC" pede o Wake-on-LAN ao Mac. */
 export function PonteMacScreen() {
@@ -46,7 +48,7 @@ export function PonteMacScreen() {
     <Screen>
       <Group
         footer={
-          'Com endereço e token preenchidos, o botão "Ligar o PC" pede ao Mac para mandar o Wake-on-LAN, sem precisar do app Atalhos. Fica guardado só neste celular. As instruções para instalar a ponte estão na documentação do projeto.'
+          'Um Mac sempre ligado acorda o seu PC quando você toca em "Ligar o PC". Preencha com o que apareceu no fim da instalação da ponte. Fica guardado só neste celular.'
         }
       >
         <Cell>
@@ -76,8 +78,11 @@ export function PonteMacScreen() {
             <SecondaryButton title={testing ? 'Testando…' : 'Testar a ponte'} disabled={testing} onPress={runTest} style={{ flex: 1 }} />
           </ButtonRow>
           {test && <Note tone={test.ok ? 'green' : 'red'} style={{ marginTop: 10 }}>{test.text}</Note>}
-          {test?.ok && <Note>{test.mac ? `MAC do PC guardado na ponte: ${test.mac}` : 'A ponte ainda não guardou o MAC do PC: o app manda o que viu por último.'}</Note>}
+          {test?.ok && <Note>{test.mac ? `Placa de rede do PC guardada na ponte: ${test.mac}` : 'A ponte ainda não guardou qual PC ligar. O app manda o último que viu.'}</Note>}
         </Cell>
+      </Group>
+      <Group footer="Abre a página do projeto, com o passo a passo.">
+        <Row icon="document-text-outline" title="Como instalar a ponte" onPress={() => void Linking.openURL(PONTE_URL).catch(() => {})} />
       </Group>
     </Screen>
   );

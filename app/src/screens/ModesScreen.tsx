@@ -31,10 +31,10 @@ import { tvName, useTv } from '../useTv';
 const BIG_PICTURE_LABEL = { open: 'Abrir', close: 'Fechar' } as const;
 /** Chave do bloco "Não mexer". */
 const KEEP = 'keep';
-const TV_LABEL = { on: 'Ligar no PC', off: 'Desligar' } as const;
+const TV_LABEL = { on: 'Ligar', off: 'Desligar' } as const;
 const TV_TILES = [
   { key: KEEP, label: 'Não mexer', icon: 'remove-outline' as const },
-  { key: 'on', label: TV_LABEL.on, icon: 'tv-outline' as const },
+  { key: 'on', label: TV_LABEL.on, detail: 'e mostrar o PC', icon: 'tv-outline' as const },
   { key: 'off', label: TV_LABEL.off, icon: 'power-outline' as const },
 ];
 const BIG_PICTURE_TILES = [
@@ -245,7 +245,9 @@ function ModeEditor({
       return { ...m, screens: { on, primary } };
     });
   const screensValue = screens
-    ? `${screens.on.length} de ${Math.max(displays.length, screens.on.length)} ligada${screens.on.length === 1 ? '' : 's'}`
+    ? screens.on.length === 1
+      ? `Só ${shortModel(screens.on[0].name)}`
+      : `${screens.on.length} ligadas`
     : 'Não mexer';
 
   // Som: tocar numa saída põe no fim da ordem; tocar de novo tira. Sem nenhuma, o modo não mexe no som.
@@ -314,15 +316,15 @@ function ModeEditor({
   const confirmRemove = async () => {
     if (!stored) return;
     const yes = await confirmDestructive({
-      title: `Remover o modo "${stored.name}"?`,
-      message: 'Os Atalhos do iPhone e os botões da caixa da sala que usam este modo param de funcionar.',
-      action: 'Remover',
+      title: `Excluir o modo "${stored.name}"?`,
+      message: 'A tecla, os Atalhos do iPhone e os botões que usam este modo deixam de funcionar. Aqui não dá para desfazer.',
+      action: 'Excluir',
     });
     if (!yes) return;
     setRemoveError(null);
     const result = await editSetup(view.agent.id, (s) => removeMode(s, mode.id));
     if (result.ok) onRemoved();
-    else setRemoveError(result.message ?? 'Não foi possível remover o modo.');
+    else setRemoveError(result.message ?? 'Não foi possível excluir o modo.');
   };
 
   return (
@@ -353,7 +355,7 @@ function ModeEditor({
             style={[t.type.title, styles.nameInput, { color: t.colors.label }]}
           />
         </Cell>
-        <Disclosure title="Aparece em" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
+        <Disclosure title="Mostrar o modo junto de" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
           <PickerBody>
             <ChoiceTiles
               tiles={setup.computers.map((c) => ({ key: c.id, label: c.name, icon: kindIcon(c.kind) }))}
@@ -365,7 +367,7 @@ function ModeEditor({
       </Group>
       <SaveStatus state={save.kind === 'error' ? { kind: 'idle' } : save} />
 
-      <Group header="Cada monitor mostra">
+      <Group header="Qual computador aparece em cada monitor">
         {setup.monitors.map((mon) => {
           const to = mode.desk[mon.id];
           // Mesma regra do agente: tela da mesa ligada por um modo do PC mostra o PC, mesmo sem escolha aqui.
@@ -405,7 +407,7 @@ function ModeEditor({
       </Group>
 
       <Group header="No PC" footer={problem && !empty && mode.name.trim() ? problem : undefined}>
-        <Disclosure icon="tv-outline" title="Telas" value={screensValue} open={open === 'screens'} onToggle={() => toggle('screens')}>
+        <Disclosure icon="logo-windows" title="Telas do Windows" value={screensValue} open={open === 'screens'} onToggle={() => toggle('screens')}>
           <PickerBody>
             {displays.length === 0 ? (
               <Note style={{ marginTop: 0 }}>O PC não informou as telas agora.</Note>
@@ -485,7 +487,7 @@ function ModeEditor({
           </Note>
         </Disclosure>
 
-        <Disclosure icon="power" iconColor={t.colors.green} title="TV" value={tvValue} open={open === 'tv'} onToggle={() => toggle('tv')}>
+        <Disclosure icon="power" iconColor={t.colors.green} title="Ligar ou desligar a TV" value={tvValue} open={open === 'tv'} onToggle={() => toggle('tv')}>
           <PickerBody>
             {!tvSupported ? (
               <Note style={{ marginTop: 0 }}>Atualize o SwitchMonitor do PC para usar a TV nos modos.</Note>
@@ -520,7 +522,7 @@ function ModeEditor({
                       ? 'É o primeiro passo do modo: liga a TV pela rede e a põe na entrada do PC.'
                       : oneAction === 'off'
                         ? 'É o último passo do modo. A TV só desliga se estiver mostrando o PC.'
-                        : 'Liga ou desliga a TV em si. As telas que o Windows usa ficam em Telas.'}
+                        : 'Liga ou desliga a TV em si. Para usá-la como tela do PC, marque-a em Telas do Windows.'}
                   </Note>
                 )}
               </>
@@ -571,7 +573,7 @@ function ModeEditor({
         <Disclosure
           icon="keypad"
           iconColor={t.colors.gray}
-          title="Tecla de atalho"
+          title="Tecla no PC"
           value={mode.hotkey ?? 'Nenhuma'}
           valueTone={hotkeyError ? 'red' : undefined}
           open={open === 'hotkey'}
@@ -618,7 +620,7 @@ function ModeEditor({
 
       {stored && (
         <Group footer={removeError ?? undefined}>
-          <Row title="Remover modo" destructive onPress={() => void confirmRemove()} accessory="none" />
+          <Row title="Excluir modo" destructive onPress={() => void confirmRemove()} accessory="none" />
         </Group>
       )}
     </>
@@ -668,7 +670,7 @@ export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
       ) : (
         <Group>
           <Cell>
-            <Note style={{ marginTop: 0 }}>{removed.current ? 'Modo removido.' : (view?.error ?? 'Este modo não está mais no cadastro do PC.')}</Note>
+            <Note style={{ marginTop: 0 }}>{removed.current ? 'Modo excluído.' : (view?.error ?? 'Este modo não está mais no cadastro do PC.')}</Note>
           </Cell>
         </Group>
       )}
@@ -713,7 +715,7 @@ function AgentModes({ view, showName, onOpen, onNew, onReady }: { view: AgentVie
         {onReady && setup.monitors.length > 0 && <Row icon="sparkles-outline" title="Modos prontos" subtitle="Montados com o que o seu PC tem" onPress={onReady} />}
       </Group>
       {positions.length > 0 && (
-        <Group header="Posições da Mesa" footer="São os botões da Mesa, na aba Telas. Ficam aqui para você dar uma tecla a eles ou usá-los nos Atalhos.">
+        <Group header="Troca dos monitores" footer="São os botões de Monitores, na aba Telas. Ficam aqui para você dar uma tecla a eles ou usá-los nos Atalhos.">
           {positions.map((m) => {
             const to = setup.computers.find((c) => c.id === Object.values(m.desk)[0]);
             return (

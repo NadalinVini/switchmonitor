@@ -15,4 +15,6 @@ export const SUPORTE = {
 };
 export const VERSAO: string = app.expo.version;
 // TODO(publicar): preencher o responsável e o contato na política antes de enviar à App Store (docs/antes-de-publicar.md).
-export const POLITICA_URL = 'https://github.com/NadalinVini/switchmonitor/blob/main/docs/privacidade.md';
+const REPO = 'https://github.com/NadalinVini/switchmonitor/blob/main';
+export const POLITICA_URL = `${REPO}/docs/privacidade.md`;
+export const PONTE_URL = `${REPO}/agent/mac-bridge/README.md`;

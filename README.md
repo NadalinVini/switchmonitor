@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/imagens/troca.gif" width="820" alt="No iPhone, a Mesa passa de PC para Mac e os dois monitores trocam de entrada juntos">
+  <img src="docs/imagens/troca.gif" width="820" alt="No iPhone, um toque passa de PC para Mac e os dois monitores trocam de entrada juntos">
 </p>
 
 Você tem dois computadores ligados aos mesmos monitores, cada um numa entrada. Para mudar de um para o outro, precisa caçar o botão atrás de cada monitor. O SwitchMonitor faz isso por você: o app pede, e um agente no PC manda cada monitor trocar de entrada pelo **DDC/CI**, um canal de controle que já existe no cabo de vídeo.
@@ -46,7 +46,7 @@ Você tem dois computadores ligados aos mesmos monitores, cada um numa entrada. 
 > Ele troca só o vídeo (e o som do PC). Para compartilhar teclado e mouse, use junto algo como o [Deskflow](https://github.com/deskflow/deskflow).
 
 <p align="center">
-  <img src="docs/imagens/telas-escuro.png" width="200" alt="Aba Telas no tema escuro, com a Mesa e os modos">
+  <img src="docs/imagens/telas-escuro.png" width="200" alt="Aba Telas no tema escuro, com os monitores e os modos">
   <img src="docs/imagens/modos.png" width="200" alt="Lista de modos com o resumo do que cada um muda">
   <img src="docs/imagens/editor-de-modo.png" width="200" alt="Editor de um modo que joga na TV">
   <img src="docs/imagens/pc-desligado.png" width="200" alt="PC desligado, com o botão Ligar o PC">
@@ -145,7 +145,7 @@ switchmonitor estado                # mostra o que está ativo
 
 O projeto está em desenvolvimento. A troca já foi testada com dois monitores, nos dois sentidos, pedida pelo iPhone. Ainda não há:
 
-- **instalador:** o agente é compilado a partir do código;
+- **instalador:** o programa do PC é um arquivo só, `SwitchMonitor.exe`, sem instalador nem assinatura digital. As versões publicadas ficam em [Releases](https://github.com/NadalinVini/switchmonitor/releases);
 - **app na App Store:** ele roda no Expo Go;
 - **agente para Mac:** quem troca as entradas é sempre o PC, que precisa estar ligado;
 - **teste no Android**.
@@ -163,7 +163,7 @@ agent/tests/         testes do agente e da ponte
 app/                 app do iPhone (Expo, React Native)
 devices/caixa-sala/  caixa com botões (ESP32)
 docs/                arquitetura, guias, tutorial e imagens
-scripts/             teste de DDC, app na web e imagens do README e da ajuda
+scripts/             teste de DDC, programa do PC para baixar, app na web e imagens
 ```
 
 </details>

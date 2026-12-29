@@ -27,7 +27,7 @@ function useDeleteModes() {
   return async (agentId: string, modes: Mode[]): Promise<{ removed: ModeToAdd[] | null; error: string | null }> => {
     const yes = await confirmDestructive({
       title: modes.length === 1 ? `Excluir o modo ${quoted(modes)}?` : `Excluir ${count(modes.length)}?`,
-      message: `${modes.length === 1 ? '' : `${quoted(modes)}. `}Teclas de atalho, Atalhos do iPhone e botões da caixa que usam ${modes.length === 1 ? 'esse modo' : 'esses modos'} deixam de funcionar.`,
+      message: `${modes.length === 1 ? '' : `${quoted(modes)}. `}Teclas, Atalhos do iPhone e botões que usam ${modes.length === 1 ? 'esse modo' : 'esses modos'} deixam de funcionar.`,
       action: 'Excluir',
     });
     if (!yes) return { removed: null, error: null };

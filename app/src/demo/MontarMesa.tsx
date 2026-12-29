@@ -91,7 +91,7 @@ export function MontarMesa() {
           </Group>
         )}
         <Search onFound={({ tvs }) => tvs > 0 && setParts((p) => ({ ...p, tvs: Math.min(tvs, LIMITS.tvs) }))} />
-        <Group header="Computadores" footer="O PC com Windows é quem troca as telas, por isso está sempre na mesa.">
+        <Group header="Computadores" footer="O PC com Windows é quem troca as telas, por isso não dá para tirá-lo.">
           <Row icon={kindIcon('windows')} title="Windows" value="Troca as telas" />
           {others.map((kind, i) => (
             <Row

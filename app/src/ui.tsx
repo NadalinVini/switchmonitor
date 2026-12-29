@@ -415,13 +415,13 @@ export function DestructiveButton(props: ButtonProps) {
 export type PillState = 'online' | 'offline' | 'outdated' | 'checking' | 'desk' | 'partDesk' | 'offDesk';
 
 const PILL: Record<PillState, { text: string; color: (c: ThemeColors) => string }> = {
-  online: { text: 'Ligado', color: (c) => c.green },
+  online: { text: 'Conectado', color: (c) => c.green },
   offline: { text: 'Sem resposta', color: (c) => c.secondary },
   outdated: { text: 'Desatualizado', color: (c) => c.orange },
   checking: { text: 'Conectando…', color: (c) => c.tertiary },
-  desk: { text: 'Na mesa', color: (c) => c.green },
-  partDesk: { text: 'Parte da mesa', color: (c) => c.orange },
-  offDesk: { text: 'Fora da mesa', color: (c) => c.secondary },
+  desk: { text: 'Nos monitores', color: (c) => c.green },
+  partDesk: { text: 'Em parte dos monitores', color: (c) => c.orange },
+  offDesk: { text: 'Fora dos monitores', color: (c) => c.secondary },
 };
 
 /** Ponto colorido + estado do computador. */
@@ -530,12 +530,15 @@ export function EmptyState({
   icon,
   title,
   message,
+  children,
   action,
   secondary,
 }: {
   icon: IconName;
   title: string;
   message: string;
+  /** Entre o texto e os botões. */
+  children?: ReactNode;
   action?: { title: string; onPress: () => void };
   secondary?: { title: string; onPress: () => void };
 }) {
@@ -545,6 +548,7 @@ export function EmptyState({
       <Ionicons name={icon} size={56} color={t.colors.tertiary} />
       <Text style={[t.type.title, { color: t.colors.label, marginTop: 16, textAlign: 'center' }]}>{title}</Text>
       <Text style={[t.type.footnote, { color: t.colors.secondary, marginTop: 8, textAlign: 'center' }]}>{message}</Text>
+      {children}
       {action && <PrimaryButton title={action.title} onPress={action.onPress} style={{ marginTop: 24, alignSelf: 'stretch' }} />}
       {secondary && <SecondaryButton title={secondary.title} onPress={secondary.onPress} style={{ marginTop: 12, alignSelf: 'stretch' }} />}
     </View>

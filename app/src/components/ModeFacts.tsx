@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { audioShort, shortModel, tvActions, tvSummary } from '../modes';
+import { audioShort, screensSummary, shortModel, tvActions, tvSummary } from '../modes';
 import { audioIcon, kindIcon, screenIcon } from '../pickers';
 import { useTheme } from '../theme';
 import type { Mode, Setup } from '../types';
@@ -26,9 +26,9 @@ function modeFacts(mode: Mode, setup: Setup): Fact[] {
   }
   if (mode.screens && mode.screens.on.length > 0) {
     const names = mode.screens.on.map((s) => s.name);
-    facts.push({ icon: names.length === 1 ? screenIcon(names[0]) : 'desktop-outline', text: `Liga ${names.map(shortModel).join(' e ')}` });
+    facts.push({ icon: names.length === 1 ? screenIcon(names[0]) : 'desktop-outline', text: screensSummary(mode.screens.on) });
   }
-  if (mode.audio && mode.audio.length > 0) facts.push({ icon: audioIcon(mode.audio[0].name), text: audioShort(mode.audio[0].name) });
+  if (mode.audio && mode.audio.length > 0) facts.push({ icon: audioIcon(mode.audio[0].name), text: `Som em ${audioShort(mode.audio[0].name)}` });
   const tv = tvSummary(mode);
   if (tv) facts.push({ icon: 'power', text: tv });
   if (mode.steam) facts.push({ icon: 'logo-steam', text: `${BIG_PICTURE_VERB[mode.steam]} o Steam Big Picture` });

@@ -85,7 +85,7 @@ export function ComputersScreen({ navigation }: AjustesProps<'Computadores'>) {
           onOpen={(computerId) => navigation.navigate('Computador', { agentId: v.agent.id, computerId })}
         />
       ))}
-      <Group header="Pareamento" footer="No PC, clique no ícone do SwitchMonitor na bandeja e escolha &quot;Parear celular&quot;.">
+      <Group header="Pareamento" footer="No PC, clique no ícone do SwitchMonitor, perto do relógio, e escolha &quot;Parear celular&quot;.">
         <Row icon="qr-code-outline" title={views.length > 0 ? 'Escanear outro QR code' : 'Parear com o PC'} onPress={openScanner} accessory="none" />
       </Group>
     </Screen>

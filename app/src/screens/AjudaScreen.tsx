@@ -7,7 +7,7 @@ import type { AjustesProps } from '../navigation';
 import { useTheme } from '../theme';
 import { Cell, Disclosure, Group, Note, Row, Screen, useAccordion } from '../ui';
 
-/** Ajustes → Perguntas frequentes. `route.params.id` abre uma pergunta direto. */
+/** Ajustes → Perguntas frequentes. `route.params.id` abre uma pergunta direto, no alto da lista. */
 export function AjudaScreen({ route, navigation }: AjustesProps<'Ajuda'>) {
   const t = useTheme();
   const wanted = route.params?.id;
@@ -16,6 +16,7 @@ export function AjudaScreen({ route, navigation }: AjustesProps<'Ajuda'>) {
   const [first, setFirst] = useState(wanted ?? null);
   const current = open ?? first;
   const found = buscar(text);
+  const asked = found.find((p) => p.id === wanted);
   const searching = text.trim().length > 0;
 
   const question = (p: (typeof found)[number]) => (
@@ -61,11 +62,14 @@ export function AjudaScreen({ route, navigation }: AjustesProps<'Ajuda'>) {
           </Group>
         )
       ) : (
-        SECOES.map((s) => (
-          <Group key={s.id} header={s.titulo}>
-            {found.filter((p) => p.secao === s.id).map(question)}
-          </Group>
-        ))
+        <>
+          {asked && <Group>{question(asked)}</Group>}
+          {SECOES.map((s) => (
+            <Group key={s.id} header={s.titulo}>
+              {found.filter((p) => p.secao === s.id && p !== asked).map(question)}
+            </Group>
+          ))}
+        </>
       )}
       <Group footer="Conte o que aconteceu ou o que falta no app.">
         <Row icon="chatbubble-ellipses-outline" iconColor={t.colors.green} title="Não achei o que preciso" onPress={() => navigation.navigate('Ticket', searching ? { assunto: text.trim() } : undefined)} />

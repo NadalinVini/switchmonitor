@@ -63,25 +63,29 @@ async function nonceFor(computer: Computer): Promise<string> {
   throw identityError(computer, who);
 }
 
+/** As duas falhas mais comuns, com o que fazer. */
+export const unreachable = (c: Pick<Computer, 'name'>) => `Não consegui falar com ${c.name}. Veja se ele está ligado e na mesma rede do celular.`;
+const notRecognized = (c: Pick<Computer, 'name'>) => `${c.name} não reconhece este celular. Escaneie o QR code de novo em Ajustes → Computadores.`;
+
 /** Por que o app não fala com quem respondeu naquele endereço. */
 export function identityError(computer: Pick<Computer, 'name'>, who: Identity | null): AgentError {
-  if (who?.kind === 'refused') return new AgentError(`${computer.name}: token inválido`, 401);
-  if (who?.kind === 'other') return new AgentError(`${computer.name}: outro computador respondeu no endereço salvo`);
+  if (who?.kind === 'refused') return new AgentError(notRecognized(computer), 401);
+  if (who?.kind === 'other') return new AgentError(`Outro aparelho respondeu no endereço de ${computer.name}. Escaneie o QR code dele de novo em Ajustes → Computadores.`);
   if (who?.kind === 'outdated')
-    return new AgentError(`O SwitchMonitor do PC está desatualizado (v${who.health.version}). Feche o launcher, atualize e abra de novo.`, null, false, true);
-  return new AgentError(`${computer.name}: não foi possível conectar`);
+    return new AgentError(`O SwitchMonitor do PC está desatualizado (v${who.health.version}). Baixe o novo: veja como em Ajustes → Perguntas frequentes.`, null, false, true);
+  return new AgentError(unreachable(computer));
 }
 
 /** Na demonstração, quem responde é o PC de mentira (demo/pc.ts): nenhum pedido chega à rede. */
 async function demoRequest<T>(computer: Computer, path: string, init: RequestInit): Promise<T> {
   const reply = await demoPc()?.handle(init.method ?? 'GET', path, typeof init.body === 'string' ? init.body : undefined);
-  if (!reply) throw new AgentError(`${computer.name}: não foi possível conectar`);
+  if (!reply) throw new AgentError(unreachable(computer));
   if (reply.status !== 200) throw new AgentError(`${computer.name}: ${(reply.body as { error: string }).error}`, reply.status);
   return reply.body as T;
 }
 
 async function request<T>(computer: Computer, path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<T> {
-  if (!computer.agentUrl.trim()) throw new AgentError(`${computer.name}: sem agente configurado`);
+  if (!computer.agentUrl.trim()) throw new AgentError(`Falta parear ${computer.name}. Escaneie o QR code dele em Ajustes → Computadores.`);
   if (isDemo(computer)) return demoRequest<T>(computer, path, init);
   const nonce = await nonceFor(computer);
   const controller = new AbortController();
@@ -96,16 +100,16 @@ async function request<T>(computer: Computer, path: string, init: RequestInit = 
         ...(init.headers ?? {}),
       },
     });
-    if (res.status === 401) throw new AgentError(`${computer.name}: token inválido`, 401);
+    if (res.status === 401) throw new AgentError(notRecognized(computer), 401);
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      throw new AgentError(`${computer.name}: ${body?.error ?? `HTTP ${res.status}`}`, res.status);
+      throw new AgentError(body?.error ? `${computer.name}: ${body.error}` : `${computer.name} teve um erro (código ${res.status}). Tente de novo ou fale com o suporte.`, res.status);
     }
     return (await res.json()) as T;
   } catch (e) {
     if (e instanceof AgentError) throw e;
-    if (e instanceof Error && e.name === 'AbortError') throw new AgentError(`${computer.name}: sem resposta (tempo esgotado)`, null, true);
-    throw new AgentError(`${computer.name}: não foi possível conectar`);
+    if (e instanceof Error && e.name === 'AbortError') throw new AgentError(`${computer.name} demorou para responder. Tente de novo.`, null, true);
+    throw new AgentError(unreachable(computer));
   } finally {
     clearTimeout(timer);
   }

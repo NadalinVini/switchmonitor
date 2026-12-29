@@ -30,7 +30,7 @@ Você liga e desliga isso em **Ajustes → Privacidade**. O app funciona igual s
 
 - Os erros guardados no celular são trocados pelos mais novos. Você apaga todos em Ajustes → Privacidade.
 - Relatórios enviados: só os 1.000 mais recentes. Os mais antigos são apagados.
-- Para apagar os pareamentos: Ajustes → Avançado → Restaurar app. Para apagar os dados do PC: desinstale o programa e apague a pasta `.switchmonitor` do seu usuário.
+- Para apagar os pareamentos: Ajustes → Avançado → Apagar os pareamentos. Para apagar os dados do PC: desinstale o programa e apague a pasta `.switchmonitor` do seu usuário.
 
 ## Seus direitos
 

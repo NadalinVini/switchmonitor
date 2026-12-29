@@ -37,8 +37,8 @@ export function tvSummary(mode: Mode): string | null {
   const actions = tvActions(mode);
   const n = (a: TvAction) => actions.filter((x) => x.action === a).length;
   if (actions.length === 0) return null;
-  if (actions.length === 1) return n('on') ? 'Liga a TV pela rede' : 'Desliga a TV';
-  if (n('off') === 0) return `Liga ${n('on')} TVs pela rede`;
+  if (actions.length === 1) return n('on') ? 'Liga a TV' : 'Desliga a TV';
+  if (n('off') === 0) return `Liga ${n('on')} TVs`;
   if (n('on') === 0) return `Desliga ${n('off')} TVs`;
   return n('off') === 1 && n('on') === 1 ? 'Liga uma TV e desliga a outra' : `Liga ${n('on')} e desliga ${n('off')} TVs`;
 }
@@ -47,38 +47,40 @@ export function emptyMode(computerId: string): Mode {
   return { id: '', name: '', computerId, desk: {}, screens: null, audio: null, steam: null, hydra: null, tv: null, hotkey: null };
 }
 
-/** Resumo de uma linha do que o modo muda. */
+/** "A", "A e B", "A, B e C". */
+const listed = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`);
+
+/** Onde o Windows aparece: "Windows só em TV da sala", "Windows em Monitor 1 e Monitor 2". */
+export const screensSummary = (on: NamedRef[]) => `Windows ${on.length === 1 ? 'só ' : ''}em ${listed(on.map((s) => shortModel(s.name)))}`;
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** O que o modo muda, em uma frase curta. O mais importante vem primeiro: o botão do modo corta o fim. */
 export function modeSummary(mode: Mode, setup: Setup): string {
   const parts: string[] = [];
 
   const computerName = (id: string) => setup.computers.find((c) => c.id === id)?.name ?? id;
-  const desk = setup.monitors.filter((m) => mode.desk[m.id] !== undefined).map((m) => ({ model: m.model, to: mode.desk[m.id] }));
-  if (desk.length > 0) {
-    if (desk.every((d) => d.to === desk[0].to)) {
-      parts.push(`mesa → ${computerName(desk[0].to)}`);
-    } else {
-      parts.push(desk.map((d) => `${d.model} → ${computerName(d.to)}`).join(', '));
-    }
+  const desk = setup.monitors.filter((m) => mode.desk[m.id] !== undefined).map((m) => ({ id: m.id, model: shortModel(m.model), to: mode.desk[m.id] }));
+  const together = desk.length > 1 && desk.every((d) => d.to === desk[0].to);
+  if (together) parts.push(`monitores no ${computerName(desk[0].to)}`);
+  else if (desk.length > 0) parts.push(desk.map((d) => `${d.model} no ${computerName(d.to)}`).join(', '));
+
+  if (mode.screens) {
+    const on = mode.screens.on;
+    // As telas ligadas são todos os monitores, que o modo já põe no computador dele: a parte de cima já diz.
+    const implied = on.length === setup.monitors.length && desk.length === on.length && desk.every((d) => d.to === mode.computerId && on.some((s) => s.id === d.id));
+    if (!implied && on.length > 0) parts.push(screensSummary(on));
   }
 
-  if (mode.screens) parts.push(`telas: ${mode.screens.on.map((s) => s.name).join(' + ')}`);
+  const tv = tvSummary(mode);
+  if (tv) parts.push(lowerFirst(tv));
 
-  if (mode.audio && mode.audio.length > 0) {
-    const extra = mode.audio.length - 1;
-    parts.push(`som: ${audioShort(mode.audio[0].name)}${extra > 0 ? ` (+${extra})` : ''}`);
-  }
+  if (mode.steam) parts.push(`${mode.steam === 'open' ? 'abre' : 'fecha'} o Steam`);
+  if (mode.hydra) parts.push(`${mode.hydra === 'open' ? 'abre' : 'fecha'} o Hydra`);
+  if (mode.audio && mode.audio.length > 0) parts.push(`som em ${audioShort(mode.audio[0].name)}`);
 
-  if (mode.steam === 'open') parts.push('Steam: abrir');
-  else if (mode.steam === 'close') parts.push('Steam: fechar');
-
-  if (mode.hydra === 'open') parts.push('Hydra: abrir');
-  else if (mode.hydra === 'close') parts.push('Hydra: fechar');
-
-  const tvs = tvActions(mode);
-  if (tvs.length === 1) parts.push(tvs[0].action === 'on' ? 'TV: ligar' : 'TV: desligar');
-  else if (tvs.length > 1) parts.push(tvSummary(mode)!.toLowerCase().replace(/tvs?/g, (m) => m.replace('tv', 'TV')));
-
-  return parts.length > 0 ? parts.join(' · ') : 'não muda nada';
+  if (parts.length === 0) return 'Não muda nada';
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
@@ -98,19 +100,19 @@ export function stepLine(step: StepResult): string {
 export function originLabel(origin: string): string {
   switch (origin) {
     case 'app':
-      return 'app';
+      return 'pelo app';
     case 'hotkey':
-      return 'tecla';
+      return 'pela tecla';
     case 'cli':
-      return 'comando';
+      return 'pelo comando';
     case 'box':
-      return 'caixa';
+      return 'pela caixa de botões';
     case 'iphone':
-      return 'iPhone';
+      return 'pelos Atalhos do iPhone';
     case 'tray':
-      return 'bandeja';
+      return 'pelo ícone no PC';
     default:
-      return 'outro';
+      return 'outra origem';
   }
 }
 
@@ -180,20 +182,6 @@ export function isDeskPosition(mode: Mode, setup: Setup): boolean {
   if (targets.length === 0 || targets.some((to) => to !== targets[0])) return false;
   const to = targets[0];
   return setup.monitors.filter((m) => m.inputs[to] != null).every((m) => mode.desk[m.id] === to);
-}
-
-/**
- * Computador dono ("Aparece em") do modo ativo: é ele que a Mesa marca, mesmo que o modo mande os monitores para outro
- * (ex.: "Jogar na TV", do PC, com os monitores no Mac). Só contam modos da grade que mexem em telas ou monitores: um modo
- * só de som não diz quem está em uso. null = nenhum modo ativo, ou ativos de computadores diferentes.
- */
-export function activeModeOwner(setup: Setup, activeModes: string[]): string | null {
-  const owners = new Set(
-    setup.modes
-      .filter((m) => activeModes.includes(m.id) && !isDeskPosition(m, setup) && (m.screens !== null || Object.keys(m.desk).length > 0))
-      .map((m) => m.computerId),
-  );
-  return owners.size === 1 ? [...owners][0] : null;
 }
 
 /** Os dois modos mexem no mesmo assunto (telas ou monitores, ou som): aplicar um tira o outro do ar. */
