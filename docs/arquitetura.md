@@ -102,6 +102,8 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
 | `PUT /tv/input` | `{ "input": 1 a 4 }` escolhe o HDMI do PC; `null` volta ao detectado. |
 | `POST /tv/power` | `{ "action": "on" \| "off" }`, na fila dos modos. Devolve `{ "status", "message" }`, como um passo de modo. |
 | `DELETE /tv` | Esquece a TV. |
+| `GET /tvs` | (v0.12.0) Todas as TVs conectadas: lista de `GET /tv`, que desde então também traz `id` e `displayId`. |
+| `PUT /tvs/{id}/input`, `POST /tvs/{id}/power`, `DELETE /tvs/{id}` | (v0.12.0) O mesmo que as rotas `/tv`, para a TV `id`. O `DELETE` devolve a lista que sobrou. |
 | `GET /history` | As 50 aplicações mais recentes (`ModeRunResult`), da mais nova para a mais antiga. |
 
 ### Cadastro (`Setup`)
@@ -153,6 +155,7 @@ Desde a v0.5.0 o PC guarda o cadastro (computadores, monitores e modos) e aplica
   - `steam`: `open` (abre o Big Picture), `close` (fecha o Big Picture) ou `null` (não mexer);
   - `hydra` (desde a v0.9.0): o mesmo que `steam`, para o Big Picture do Hydra Launcher. O agente abre com `--big-picture` o executável que o Hydra registrou no Windows para os links `hydralauncher://`, e fecha só a janela "Hydra Big Picture" (o Hydra volta para a janela normal). Um agente mais antigo ignora o campo, e o app avisa para atualizar.
   - `tv` (desde a v0.10.0): `on` (liga a TV e a põe na entrada do PC), `off` (desliga) ou `null` (não mexer). Um agente mais antigo ignora o campo;
+  - `tvs` (desde a v0.12.0): com mais de uma TV, `{ "<id da TV>": "on" | "off" }`. Preenchido, vale no lugar de `tv`. Com uma TV só, o app continua gravando `tv`;
   - Em `steam` e `hydra`, só essas ações fixas: nenhuma rota recebe caminho ou comando de programa;
   - `hotkey`: tecla de atalho global que aplica o modo (v0.6.0), ou `null`/ausente. Formato canônico `Ctrl+Alt+Shift+1`: Ctrl/Alt/Shift/Win mais 0–9, A–Z ou F1–F24; sem modificador, só F13 a F24; Ctrl+Alt sem Shift é recusado (no teclado ABNT2 é o AltGr). O `PUT` normaliza o texto e recusa com 400 tecla inválida ou repetida em dois modos. O PC registra as teclas (`RegisterHotKey`) na bandeja e as registra de novo a cada gravação do cadastro; no `--console` não há bandeja, então não há teclas.
 - O `PUT` recusa com 400, e a mensagem em `error`: cadastro sem o computador deste PC; computador sem nome ou de tipo desconhecido; dois computadores, ou dois monitores, com o mesmo id; código de entrada fora de 0 a 65535; modo sem nome, com nome repetido, de um computador fora do cadastro ou que não muda nada; `screens` sem nenhuma tela; `steam`, `hydra` ou `tv` fora da lista.
@@ -211,6 +214,7 @@ Resposta de `POST /modes/{chave}/apply` e cada item de `GET /history`. Exemplo: 
 - **Chave recusada:** se a TV deixa de aceitar a chave, o agente guarda isso (`needsPairing`) e não tenta mais, para não abrir pedidos na tela dela; o app oferece conectar de novo.
 - **IP trocado:** o agente procura de novo por SSDP e reconhece a TV pelo `UDN`.
 - A TV não conta para o modo ativo.
+- **Mais de uma (v0.12.0):** as rotas `/tv` e o campo `tv` valem para a primeira, que continua em `tv.json`; as outras ficam em `tvs.json`. O agente reserva a tela de cada TV já conhecida e só palpita quando sobra uma. No modo, ligam todas no começo, em ordem, e as que desligam ficam para o fim; o passo leva o nome da TV.
 
 ### Modo ativo e `GET /status`
 
@@ -382,6 +386,14 @@ Desliga o PC pelo SwitchMonitor. Parâmetro `origin` como em `/modes/{chave}/app
 Quando o Windows avisa o fim da sessão por desligamento (`SessionEnding`, motivo `SystemShutdown`) e o pedido não veio do agente (`PowerService.StartedAt` com mais de 30 s), o launcher aplica a regra, com limite de 2 s, e nunca cancela o desligamento. Para não agir num reinício, lê o evento **1074** mais recente do log System (dos últimos 2 min): o tipo vem em inglês mesmo no Windows em pt-BR (`restart`, `power off`, `shutdown`); `restart` não aplica. Sem evento legível, aplica. Um segundo aviso em até 60 s é ignorado.
 
 **Limite:** o aviso vem antes de o desligamento ser confirmado. Se outro programa o cancelar (um documento sem salvar, por exemplo), a mesa pode já ter passado para o Mac; a tecla "Mesa" traz o PC de volta. Em queda de energia ou travamento, nada acontece. Passo a passo da configuração: [ligar-o-pc.md](ligar-o-pc.md).
+
+## No app: demonstração, modos trazidos e erros (v0.17.0)
+
+- **Demonstração** (`app/src/demo`): o endereço `demo:pc` é atendido dentro do app por um PC de mentira (`pc.ts`), no ponto por onde passam todos os pedidos (`request` em `api.ts` e `identify` em `identity.ts`). As telas são as mesmas. Ao entrar e sair, o `StoreProvider` é trocado inteiro, então os pareamentos não são lidos nem gravados. Ela fica no AsyncStorage.
+- **Trazer modos** (`trazer.ts`): converte os modos do exemplo para os aparelhos que o PC informa e os acrescenta num `PUT /setup`. Não muda o que já existe nem aplica nada. "Modos prontos" usa o mesmo caminho, com um exemplo montado a partir do próprio PC.
+- **Busca na rede** (`procurar.ts`): só quando a pessoa pede, `GET /health` na 7480 e `GET /` na 3000 da /24 do celular. Acha PCs com o SwitchMonitor e TVs LG; monitores e outros computadores não se identificam.
+- **Erros** (`app/src/suporte`): ficam no celular, os 20 últimos, já limpos (`limpar.ts`). Só saem com autorização **e** com um DSN do Sentry em `app.json` (`extra.suporte.erros`); hoje ele está vazio. No projeto do Sentry, ative também "Prevent Storing of IP Addresses".
+- **Pedido ao suporte:** abre o e-mail de `extra.suporte.email` ou, sem ele, a folha de compartilhar. Não há servidor nosso.
 
 ## Códigos MCCS de entrada (0x60)
 

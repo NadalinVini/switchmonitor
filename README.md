@@ -34,11 +34,13 @@ Você tem dois computadores ligados aos mesmos monitores, cada um numa entrada. 
 
 - **Troca todos os monitores de uma vez**, ou um por um.
 - **Aplica modos:** um toque ajusta as entradas, as telas ligadas no Windows, a saída de som e o Big Picture do Steam ou do Hydra.
-- **Liga a TV junto** (LG com webOS): o modo acende a TV pela rede e a põe na entrada do PC; outro modo a desliga. [Como conectar](docs/compatibilidade.md#tv-lg-webos).
+- **Liga a TV junto** (LG com webOS, uma ou mais): o modo acende a TV pela rede e a põe na entrada do PC; outro modo a desliga. [Como conectar](docs/compatibilidade.md#tv-lg-webos).
 - **Liga e desliga o PC** pelo iPhone. Para ligar, usa Wake-on-LAN.
 - **Pareia por QR code.** Você não digita IP nem senha.
+- **Demonstração sem o PC:** você diz o que tem e testa o app inteiro antes de instalar. Depois, os modos vão para o seu PC.
+- **Ajuda no app:** perguntas frequentes com busca e imagens, e pedido ao suporte.
 - **Funciona sem o celular:** teclas de atalho globais, menu na bandeja do Windows e linha de comando.
-- **Fica na sua rede.** O app fala direto com o seu PC, protegido por um token, sem servidor na nuvem para as trocas.
+- **Fica na sua rede.** O app fala direto com o seu PC, protegido por um token, sem servidor na nuvem para as trocas. Relatórios de erro só com a sua autorização ([privacidade](docs/privacidade.md)).
 
 > [!NOTE]
 > Ele troca só o vídeo (e o som do PC). Para compartilhar teclado e mouse, use junto algo como o [Deskflow](https://github.com/deskflow/deskflow).
@@ -107,6 +109,7 @@ O ícone aparece na bandeja do Windows, e uma janela mostra o QR code. Se o Wind
 
 | Quero… | Onde |
 |---|---|
+| Tirar uma dúvida sobre o app | No app: Ajustes → Perguntas frequentes |
 | Conhecer o app por dentro, clicando | [Tutorial guiado](docs/tutorial/README.md): baixe o projeto e abra `docs/tutorial/index.html` no navegador |
 | Saber se o meu monitor funciona | [Compatibilidade](docs/compatibilidade.md) |
 | Ligar e desligar o PC pelo iPhone | [Ligar e desligar o PC](docs/ligar-o-pc.md) e [Ponte no Mac](agent/mac-bridge/README.md) |
@@ -158,7 +161,7 @@ agent/tests/         testes do agente e da ponte
 app/                 app do iPhone (Expo, React Native)
 devices/caixa-sala/  caixa com botões (ESP32)
 docs/                arquitetura, guias, tutorial e imagens
-scripts/             teste de DDC, app na web e imagens do README
+scripts/             teste de DDC, app na web e imagens do README e da ajuda
 ```
 
 </details>

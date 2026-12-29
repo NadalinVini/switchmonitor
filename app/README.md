@@ -14,6 +14,13 @@ App que troca os monitores entre os computadores com um toque. Ele não fala DDC
 
 Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **Ajustes → Computadores e pareamento** → **Escanear QR code do computador** → o mesmo QR code da janela do launcher.
 
+## Demonstração, ajuda e suporte (v0.17.0)
+
+- **Demonstração:** "Experimentar sem o PC", na apresentação e na tela inicial, ou Ajustes → Demonstração. A pessoa escolhe computadores, monitores e TVs. Detalhes em [docs/arquitetura.md](../docs/arquitetura.md).
+- **Excluir modos:** segurar um modo na aba Telas entra em seleção; dá para marcar vários e desfazer por 8 s.
+- **Perguntas frequentes:** `src/ajuda/perguntas.ts`. As imagens saem do app com `node scripts/imagens-ajuda.mjs`.
+- **Suporte e relatórios de erro:** preencha `extra.suporte` em `app.json`: `email` (recebe os pedidos) e `erros` (DSN do Sentry). Os dois ficam públicos no app. Vazios, o pedido abre a folha de compartilhar e nenhum erro sai do celular.
+
 ## Tutorial (v0.12.0)
 
 Quem abre o app pela primeira vez vê uma **apresentação** de três páginas (o que o app faz, o que é um modo, como parear) e, quando o PC pareado responde, um **tour** que destaca as partes reais da aba Telas: Mesa, estado do PC, modos, desligar e Ajustes. Na primeira vez que o PC não responde, uma dica aponta o "Ligar o PC". Cada parte aparece uma vez; **Ajustes → Como usar o app** mostra tudo de novo. Quem já tinha um PC pareado não é interrompido.

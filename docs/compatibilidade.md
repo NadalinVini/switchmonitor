@@ -58,6 +58,8 @@ O agente fala com a TV pela rede local, sem nuvem. O PC precisa estar num HDMI d
 2. No app, vá em **Ajustes → TV → Procurar TV**, toque na TV e aceite o pedido com o controle remoto.
 3. Em **Ajustes → Modos**, escolha em cada modo o que ele faz com a TV: *Ligar no PC*, *Desligar* ou *Não mexer*.
 
+Para mais de uma TV, toque em **Conectar outra TV** e escolha a ação de cada uma no modo. Com duas TVs LG novas no mesmo PC, o agente não adivinha em qual HDMI está cada uma: a pessoa escolhe.
+
 O que aprendemos testando:
 
 - **"Desligada" não é "fora da rede".** Com o início rápido, a TV aparece na busca e aceita a conexão, mas não responde ao registro. Só o estado `Active` prova que ela ligou.

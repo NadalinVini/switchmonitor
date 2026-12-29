@@ -1,5 +1,5 @@
 {
-  "meta": {"titulo": "Tutorial guiado do SwitchMonitor", "modo": "replica", "app": "0.11.2"},
+  "meta": {"titulo": "Tutorial guiado do SwitchMonitor", "modo": "replica", "app": "0.17.0"},
   "storageKey": "switchmonitor-tutorial",
   "dockMount": "#gt-dock",
   "startView": "telas",
@@ -103,7 +103,7 @@
       "view": "telas", "kind": "Modo", "title": "Aplicar um modo",
       "body": "Neste exemplo, os monitores vão para o Mac, a TV liga, o som sai por ela e o Steam abre em tela cheia.",
       "steps": ["Toque uma vez no modo.", "Espere: o botão mostra “Aplicando…”.", "O visto verde diz que deu certo. Um X vermelho traz o motivo logo abaixo."],
-      "notes": [["tip", "Se a saída de som do modo não estiver disponível, o app pergunta qual usar no lugar."]]
+      "notes": [["tip", "Se a saída de som do modo não estiver disponível, o app pergunta qual usar no lugar."], ["tip", "Segure um modo para editar ou excluir. Dá para marcar vários e desfazer."]]
     },
     "estado-mac": {
       "view": "telas", "kind": "Indicador", "title": "Estado do Mac",
@@ -158,9 +158,26 @@
       "view": "ajustes", "kind": "Ajuste", "title": "Atalhos do iPhone",
       "body": "Os dados para aplicar um modo pela Siri, por um widget ou por um adesivo NFC, sem abrir o app."
     },
+    "aj-perguntas": {
+      "view": "ajustes", "kind": "Ajuste", "title": "Perguntas frequentes",
+      "body": "Respostas curtas, com busca e imagens: cada opção do app, a TV, ligar o PC pela rede e entrar no Windows sem senha."
+    },
+    "aj-demo": {
+      "view": "ajustes", "kind": "Ajuste", "title": "Demonstração",
+      "body": "O app inteiro com um PC, monitores e TV de mentira, montados com o que você tem. Nada muda de verdade.",
+      "notes": [["tip", "Depois de parear, dá para trazer os modos da demonstração para o PC."]]
+    },
+    "aj-suporte": {
+      "view": "ajustes", "kind": "Ajuste", "title": "Falar com o suporte",
+      "body": "Para dúvidas, problemas e ideias. O app sugere respostas antes e mostra o texto exato que vai ser enviado."
+    },
     "aj-historico": {
       "view": "ajustes", "kind": "Ajuste", "title": "Histórico",
       "body": "O que foi aplicado, quando e por onde. É o primeiro lugar para olhar quando algo não saiu como esperado."
+    },
+    "aj-privacidade": {
+      "view": "ajustes", "kind": "Ajuste", "title": "Privacidade",
+      "body": "Autorizar ou não os relatórios de erro e ver o que está guardado. Vem desligado."
     },
     "aj-avancado": {
       "view": "ajustes", "kind": "Ajuste", "title": "Avançado",
@@ -193,6 +210,10 @@
       "body": "Começa um modo vazio. Ele só é criado quando você escolhe a primeira coisa que ele deve mudar.",
       "steps": ["Toque em <b>Novo modo</b> e dê um nome.", "Escolha os monitores, as telas, o som, a TV, o Steam ou o Hydra.", "Volte: já está salvo e aparece na aba Telas."],
       "notes": [["tip", "O que ficar em “Não mexer” continua como estava quando você aplicar o modo."]]
+    },
+    "modos-prontos": {
+      "view": "modos", "kind": "Botão", "title": "Modos prontos",
+      "body": "O app monta modos com os monitores, a TV e o som que o seu PC tem. Você marca os que quer; nada do que já existe muda."
     },
     "modos-posicoes": {
       "view": "modos", "kind": "Lista", "title": "Posições da Mesa",
