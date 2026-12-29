@@ -1,12 +1,14 @@
 import { TourGuideOverlay, TourGuideProvider } from '@wrack/react-native-tour-guide';
 import { useURL } from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QrScanner } from './src/components/QrScanner';
 import { identityError } from './src/api';
 import { confirmAction } from './src/confirm';
+import { DemoProvider, useDemo } from './src/demo/demo';
+import { MontarMesa } from './src/demo/MontarMesa';
 import { identify } from './src/identity';
 import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation';
 import { compareLink, parsePairingLink, type PairingInfo } from './src/pairing';
@@ -16,14 +18,17 @@ import { Apresentacao } from './src/tutorial/Apresentacao';
 import { TutorialProvider, useTutorial } from './src/tutorial/tutorial';
 import { Toast, type ToastMessage } from './src/ui';
 
+/** O link que já foi tratado. Fica fora do componente porque ele é montado de novo ao entrar e sair da demonstração. */
+let handledUrl: string | null = null;
+
 function Main() {
   const t = useTheme();
+  const demo = useDemo();
   const { ready, views, pairComputer } = useStore();
   const { pronto, apresentando } = useTutorial();
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const url = useURL();
-  const handledUrl = useRef<string | null>(null);
 
   const pair = useCallback(
     async (info: PairingInfo) => {
@@ -67,16 +72,21 @@ function Main() {
   // com o mesmo token não há o que parear: o endereço do link só é tentado em silêncio (o QR pode ser novo, depois de
   // o PC mudar de rede) e, se não responder, fica o que o app já usa.
   useEffect(() => {
-    if (!ready || !url || handledUrl.current === url) return;
+    if (!ready || !url || handledUrl === url) return;
     const info = parsePairingLink(url);
     if (!info) return;
-    handledUrl.current = url;
+    // Parear é com o PC de verdade: sai da demonstração, e o link é tratado quando o app normal abrir.
+    if (demo.open) return demo.exit();
+    handledUrl = url;
     const change = compareLink(info, views.map((v) => v.agent));
     if (change === 'moved') void pairComputer(info);
     else if (change !== 'same') void pairFromLink(info, change === 'replaces');
-  }, [ready, url, views, pairComputer, pairFromLink]);
+  }, [ready, url, views, pairComputer, pairFromLink, demo]);
 
-  const openScanner = useCallback(() => setScanning(true), []);
+  const openScanner = useCallback(() => (demo.open ? demo.exit(true) : setScanning(true)), [demo]);
+  useEffect(() => {
+    if (ready && pronto && !demo.open && demo.takeScan()) setScanning(true);
+  }, [ready, pronto, demo]);
   const hideNotice = useCallback(() => setNotice(null), []);
 
   if (!ready || !pronto) {
@@ -94,25 +104,37 @@ function Main() {
           <RootNavigator />
         </ScannerProvider>
       </View>
-      {apresentando && <Apresentacao onParear={openScanner} />}
+      {apresentando && <Apresentacao onParear={openScanner} onExperimentar={demo.build} />}
+      {demo.building && <MontarMesa />}
       <Toast message={notice} onHide={hideNotice} />
       <QrScanner visible={scanning} onClose={() => setScanning(false)} onPaired={pair} />
     </View>
   );
 }
 
+/** A `key` monta tudo de novo ao entrar e sair da demonstração: nenhum estado de um lado passa para o outro. */
+function Root() {
+  const { ready, open } = useDemo();
+  if (!ready) return null;
+  return (
+    <StoreProvider key={open ? 'demo' : 'real'} demo={open}>
+      <TourGuideProvider>
+        <TutorialProvider>
+          <Main />
+        </TutorialProvider>
+        <TourGuideOverlay />
+      </TourGuideProvider>
+    </StoreProvider>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StoreProvider>
-        <StatusBar style="auto" />
-        <TourGuideProvider>
-          <TutorialProvider>
-            <Main />
-          </TutorialProvider>
-          <TourGuideOverlay />
-        </TourGuideProvider>
-      </StoreProvider>
+      <StatusBar style="auto" />
+      <DemoProvider>
+        <Root />
+      </DemoProvider>
     </SafeAreaProvider>
   );
 }

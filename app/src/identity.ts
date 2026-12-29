@@ -1,4 +1,6 @@
 import { newChallenge, prove } from './auth';
+import { isDemo } from './demo/montar';
+import { demoPc } from './demo/pc';
 import type { AgentHealth, Computer } from './types';
 
 /**
@@ -39,6 +41,10 @@ export function takeNonce(target: Target): string | null {
  * descobri-lo. `signal` cancela uma busca inteira; devolve null se ninguém respondeu direito.
  */
 export async function identify(target: Target, timeoutMs: number, signal?: AbortSignal): Promise<Identity | null> {
+  if (isDemo(target)) {
+    const health = await demoPc()?.health();
+    return health ? { kind: 'ok', health } : null;
+  }
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort);

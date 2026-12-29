@@ -1,4 +1,6 @@
 import { sign } from './auth';
+import { isDemo } from './demo/montar';
+import { demoPc } from './demo/pc';
 import { identify, takeNonce, type Identity } from './identity';
 import type {
   AgentAudioDevice,
@@ -70,8 +72,17 @@ export function identityError(computer: Pick<Computer, 'name'>, who: Identity | 
   return new AgentError(`${computer.name}: não foi possível conectar`);
 }
 
+/** Na demonstração, quem responde é o PC de mentira (demo/pc.ts): nenhum pedido chega à rede. */
+async function demoRequest<T>(computer: Computer, path: string, init: RequestInit): Promise<T> {
+  const reply = await demoPc()?.handle(init.method ?? 'GET', path, typeof init.body === 'string' ? init.body : undefined);
+  if (!reply) throw new AgentError(`${computer.name}: não foi possível conectar`);
+  if (reply.status !== 200) throw new AgentError(`${computer.name}: ${(reply.body as { error: string }).error}`, reply.status);
+  return reply.body as T;
+}
+
 async function request<T>(computer: Computer, path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<T> {
   if (!computer.agentUrl.trim()) throw new AgentError(`${computer.name}: sem agente configurado`);
+  if (isDemo(computer)) return demoRequest<T>(computer, path, init);
   const nonce = await nonceFor(computer);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

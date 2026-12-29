@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { Children, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -32,6 +32,9 @@ const HAIRLINE = StyleSheet.hairlineWidth;
 const TEXT_COLOR = { label: 'label', secondary: 'secondary', green: 'greenText', orange: 'orangeText', red: 'redText' } as const;
 export type Tone = keyof typeof TEXT_COLOR;
 
+/** Altura a mais que cobre o fim das telas, além da barra de abas (a faixa da demonstração, no iPhone). */
+export const ExtraBottomContext = createContext(0);
+
 /** Tela rolável de lista agrupada: fundo do sistema, conteúdo por baixo do cabeçalho translúcido, puxar para atualizar. */
 export function Screen({
   children,
@@ -52,7 +55,8 @@ export function Screen({
   // cobre o topo e a área do indicador de início; aqui só entra o resto da altura da barra, sem contar duas vezes.
   const insets = useSafeAreaInsets();
   const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
-  const bottom = Platform.OS === 'ios' ? Math.max(0, tabBar - insets.bottom) : 0;
+  const extra = useContext(ExtraBottomContext);
+  const bottom = (Platform.OS === 'ios' ? Math.max(0, tabBar - insets.bottom) : 0) + extra;
   // O indicador só gira quando a pessoa puxa: um "atualizando" já ligado ao abrir a tela esconde o título grande
   // e deixa uma faixa vazia no topo (RefreshControl com título grande no iOS).
   const [pulled, setPulled] = useState(false);
@@ -525,11 +529,13 @@ export function EmptyState({
   title,
   message,
   action,
+  secondary,
 }: {
   icon: IconName;
   title: string;
   message: string;
   action?: { title: string; onPress: () => void };
+  secondary?: { title: string; onPress: () => void };
 }) {
   const t = useTheme();
   return (
@@ -538,6 +544,7 @@ export function EmptyState({
       <Text style={[t.type.title, { color: t.colors.label, marginTop: 16, textAlign: 'center' }]}>{title}</Text>
       <Text style={[t.type.footnote, { color: t.colors.secondary, marginTop: 8, textAlign: 'center' }]}>{message}</Text>
       {action && <PrimaryButton title={action.title} onPress={action.onPress} style={{ marginTop: 24, alignSelf: 'stretch' }} />}
+      {secondary && <SecondaryButton title={secondary.title} onPress={secondary.onPress} style={{ marginTop: 12, alignSelf: 'stretch' }} />}
     </View>
   );
 }

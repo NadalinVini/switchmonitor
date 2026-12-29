@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, type NavigatorScreenParams, type Theme as NavTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BlurView } from 'expo-blur';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useDemo } from './demo/demo';
+import { BANNER_HEIGHT, DemoBanner } from './demo/DemoBanner';
 import { AjustesScreen } from './screens/AjustesScreen';
 import { AtalhosScreen } from './screens/AtalhosScreen';
 import { AvancadoScreen } from './screens/AvancadoScreen';
@@ -13,11 +15,13 @@ import { HistoricoScreen } from './screens/HistoricoScreen';
 import { ModeEditorScreen, ModesScreen } from './screens/ModesScreen';
 import { MonitorsScreen } from './screens/MonitorsScreen';
 import { PonteMacScreen } from './screens/PonteMacScreen';
+import { DemoScreen } from './screens/DemoScreen';
 import { EnergiaScreen } from './screens/PowerSection';
 import { TelasScreen } from './screens/TelasScreen';
 import { TvScreen } from './screens/TvScreen';
 import { useTheme } from './theme';
 import { Alvo } from './tutorial/tutorial';
+import { ExtraBottomContext } from './ui';
 
 export type TelasStack = { Telas: undefined };
 export type AjustesStack = {
@@ -35,6 +39,7 @@ export type AjustesStack = {
   Computador: { agentId: string; computerId: string | null };
   Historico: undefined;
   Avancado: undefined;
+  Demonstracao: undefined;
 };
 export type RootTabs = { TelasTab: undefined; AjustesTab: NavigatorScreenParams<AjustesStack> | undefined };
 
@@ -93,6 +98,7 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Computador" component={ComputerScreen} options={{ title: '' }} />
       <AjustesNav.Screen name="Historico" component={HistoricoScreen} options={{ title: 'Histórico' }} />
       <AjustesNav.Screen name="Avancado" component={AvancadoScreen} options={{ title: 'Avançado' }} />
+      <AjustesNav.Screen name="Demonstracao" component={DemoScreen} options={{ title: 'Demonstração' }} />
     </AjustesNav.Navigator>
   );
 }
@@ -118,15 +124,29 @@ function useNavTheme(): NavTheme {
 export function RootNavigator() {
   const t = useTheme();
   const navTheme = useNavTheme();
+  const { open: demo } = useDemo();
   const ios = Platform.OS === 'ios';
+  // No iPhone a barra de abas fica por cima do conteúdo; na demonstração, quem fica por cima é a faixa com a barra embaixo.
+  const floating = ios && !demo ? ('absolute' as const) : undefined;
   return (
+    <ExtraBottomContext.Provider value={ios && demo ? BANNER_HEIGHT : 0}>
     <NavigationContainer ref={navigationRef} theme={navTheme}>
       <Tabs.Navigator
+        tabBar={
+          demo
+            ? (props) => (
+                <View style={ios ? styles.demoBar : undefined}>
+                  <DemoBanner />
+                  <BottomTabBar {...props} />
+                </View>
+              )
+            : undefined
+        }
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: t.colors.tint,
           tabBarInactiveTintColor: t.colors.secondary,
-          tabBarStyle: ios ? { position: 'absolute', borderTopColor: t.colors.separator } : { backgroundColor: t.colors.cellBg, borderTopColor: t.colors.separator },
+          tabBarStyle: ios ? { position: floating, borderTopColor: t.colors.separator } : { backgroundColor: t.colors.cellBg, borderTopColor: t.colors.separator },
           tabBarBackground: ios ? () => <BlurView tint={t.dark ? 'dark' : 'light'} intensity={90} style={StyleSheet.absoluteFill} /> : undefined,
         }}
       >
@@ -153,5 +173,10 @@ export function RootNavigator() {
         />
       </Tabs.Navigator>
     </NavigationContainer>
+    </ExtraBottomContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  demoBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+});

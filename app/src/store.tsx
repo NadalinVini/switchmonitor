@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { agent, AgentError, identityError } from './api';
+import { demoComputer } from './demo/montar';
 import { findAgent } from './discovery';
 import { identify, keepNonce } from './identity';
 import { rememberPcMac } from './macBridge';
@@ -84,6 +85,8 @@ const SEARCH_COOLDOWN_MS = 60_000;
 const HEALTH_TIMEOUT_MS = 2500;
 /** Leitura periódica do estado (modos ativos, telas, entradas) com o app aberto. */
 const STATUS_POLL_MS = 15000;
+/** Na demonstração não há rede nem DDC para poupar: desligar o PC aparece logo. */
+const DEMO_POLL_MS = 2000;
 /** Depois de aplicar um modo, relê o estado mais uma vez: a leitura DDC de uma tela que acabou de ligar demora. */
 const STATUS_REREAD_MS = 4000;
 /**
@@ -127,7 +130,8 @@ export function useStore(): Store {
   return s;
 }
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+/** `demo`: usa só o PC de mentira e não grava nada nos pareamentos. Muda junto com a `key`, então vale por toda a vida do provider. */
+export function StoreProvider({ demo = false, children }: { demo?: boolean; children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [persisted, setPersisted] = useState<PersistedState>(defaultState());
   const [runtime, setRuntime] = useState<Record<string, AgentRuntime>>({});
@@ -156,7 +160,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadState().then((s) => {
+    const load = demo ? Promise.resolve<PersistedState>({ version: 2, agents: [demoComputer], legacy: null }) : loadState();
+    load.then((s) => {
       if (cancelled) return;
       persistedRef.current = s;
       setPersisted(s);
@@ -165,7 +170,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [demo]);
 
   // Esperas pendentes (a releitura depois de um modo) não disparam depois que o provider sai da tela.
   useEffect(() => {
@@ -193,8 +198,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const next = fn(persistedRef.current);
     persistedRef.current = next;
     setPersisted(next);
-    saveState(next).catch(() => {});
-  }, []);
+    if (!demo) saveState(next).catch(() => {});
+  }, [demo]);
 
   /** Muda o que se sabe de um agente ainda pareado, de forma síncrona para quem lê runtimeRef logo em seguida. */
   const patchRuntime = useCallback((id: string, patch: Partial<AgentRuntime>) => {
@@ -448,9 +453,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (r?.setup && !r.outdated && !r.error) void readStatus(a.id);
         else void loadAgent(a.id);
       }
-    }, STATUS_POLL_MS);
+    }, demo ? DEMO_POLL_MS : STATUS_POLL_MS);
     return () => clearInterval(timer);
-  }, [ready, loadAgent, readStatus]);
+  }, [ready, loadAgent, readStatus, demo]);
 
   const loadHistory = useCallback(
     (agentLocalId: string) => {

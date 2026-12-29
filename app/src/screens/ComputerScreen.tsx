@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { RestartPc } from '../components/RestartPc';
 import { confirmDestructive } from '../confirm';
+import { isDemo } from '../demo/montar';
 import { inputShort } from '../inputs';
 import { shortModel } from '../modes';
 import type { AjustesProps } from '../navigation';
@@ -115,13 +116,16 @@ export function ComputerScreen({ route, navigation }: AjustesProps<'Computador'>
           <RestartPc computer={view.agent} row />
         </Group>
       )}
-      <Group footer={isAgent ? 'Apaga só o pareamento deste celular.' : undefined}>
-        {isAgent ? (
-          <Row title="Esquecer este PC" destructive accessory="none" onPress={() => void forget()} />
-        ) : (
-          <Row title={`Remover ${savedName}`} destructive accessory="none" onPress={() => void remove()} />
-        )}
-      </Group>
+      {/* O PC da demonstração não tem pareamento para esquecer: ela sai pela faixa ou em Ajustes → Demonstração. */}
+      {!isDemo(view.agent) || !isAgent ? (
+        <Group footer={isAgent ? 'Apaga só o pareamento deste celular.' : undefined}>
+          {isAgent ? (
+            <Row title="Esquecer este PC" destructive accessory="none" onPress={() => void forget()} />
+          ) : (
+            <Row title={`Remover ${savedName}`} destructive accessory="none" onPress={() => void remove()} />
+          )}
+        </Group>
+      ) : null}
     </Screen>
   );
 }

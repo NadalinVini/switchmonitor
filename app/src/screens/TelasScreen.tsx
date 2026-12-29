@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AudioPicker } from '../components/AudioPicker';
-import { ModeSelectionBar } from '../components/ModeSelectionBar';
+import { ModeSelectionBar, SELECTION_BAR_SPACE } from '../components/ModeSelectionBar';
 import { ModeTile } from '../components/ModeTile';
 import { RestartPc } from '../components/RestartPc';
+import { useDemo } from '../demo/demo';
 import { ShutdownPc } from '../components/ShutdownPc';
 import { WakePc } from '../components/WakePc';
 import { error as hapticError, success, tapLight, useReduceMotion } from '../feedback';
-import { ModeSelectionProvider } from '../modeSelection';
+import { ModeSelectionProvider, useModeSelection } from '../modeSelection';
 import { activeModeOwner, isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
 import { useOpenScanner } from '../scanner';
 import { useStore, type AgentLink, type AgentView } from '../store';
@@ -400,6 +401,8 @@ export function TelasScreen() {
 
 function Telas() {
   const openScanner = useOpenScanner();
+  const { build } = useDemo();
+  const { selection } = useModeSelection();
   const { views, refreshing, refresh, lastResult, applying } = useStore();
   const failure = lastResult && !lastResult.result.ok ? lastResult : null;
   const failureView = failure ? views.find((v) => v.agent.id === failure.agentLocalId) : undefined;
@@ -423,6 +426,7 @@ function Telas() {
           title="Vamos começar"
           message="Abra o SwitchMonitor no computador e escaneie o QR code que aparece na tela."
           action={{ title: 'Parear com o PC', onPress: openScanner }}
+          secondary={{ title: 'Experimentar sem o PC', onPress: build }}
         />
       )}
 
@@ -448,6 +452,7 @@ function Telas() {
           </Alvo>
         </View>
       ))}
+      {selection && <View style={{ height: SELECTION_BAR_SPACE }} />}
     </Screen>
   );
 }

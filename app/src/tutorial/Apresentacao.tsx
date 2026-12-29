@@ -6,7 +6,7 @@ import { tapLight, useReduceMotion } from '../feedback';
 import { navigationRef } from '../navigation';
 import { useStore } from '../store';
 import { RADIUS, useTheme } from '../theme';
-import { PrimaryButton, SegmentedControl } from '../ui';
+import { PrimaryButton, SecondaryButton, SegmentedControl } from '../ui';
 import { APRESENTACAO, EXEMPLO_MODO } from './textos';
 import { useTutorial } from './tutorial';
 
@@ -73,7 +73,7 @@ function Pagina({ largura, titulo, texto, children }: { largura: number; titulo:
  * Primeira abertura (e Ajustes → Como usar o app): três páginas que passam com o dedo ou com o botão.
  * É uma camada por cima do app, não um Modal: o leitor de QR code, que é um Modal, abre logo depois.
  */
-export function Apresentacao({ onParear }: { onParear: () => void }) {
+export function Apresentacao({ onParear, onExperimentar }: { onParear: () => void; onExperimentar: () => void }) {
   const t = useTheme();
   const reduce = useReduceMotion();
   const insets = useSafeAreaInsets();
@@ -151,6 +151,16 @@ export function Apresentacao({ onParear }: { onParear: () => void }) {
         ))}
       </View>
       <PrimaryButton title={!ultima ? 'Continuar' : pc ? 'Ver as telas' : 'Parear com o PC'} onPress={avancar} style={{ marginHorizontal: 20 }} />
+      {ultima && !pc && (
+        <SecondaryButton
+          title="Experimentar sem o PC"
+          onPress={() => {
+            fecharApresentacao(false);
+            onExperimentar();
+          }}
+          style={{ marginHorizontal: 20, marginTop: 12 }}
+        />
+      )}
     </View>
   );
 }

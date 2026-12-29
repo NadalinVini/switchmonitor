@@ -1,6 +1,7 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import appConfig from '../../app.json';
+import { useDemo } from '../demo/demo';
 import { bridgeConfigured, loadBridge } from '../macBridge';
 import type { AjustesProps } from '../navigation';
 import { powerOf } from '../setupEdits';
@@ -16,7 +17,14 @@ const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : 
 export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
   const t = useTheme();
   const { views } = useStore();
-  const { rever } = useTutorial();
+  const { rever, fecharApresentacao } = useTutorial();
+  const demo = useDemo();
+  // Na demonstração a apresentação já ficou para trás: vai direto ao tour das telas.
+  const howTo = () => {
+    if (!demo.open) return rever();
+    fecharApresentacao(true);
+    navigation.getParent()?.navigate('TelasTab');
+  };
   const [bridge, setBridge] = useState<boolean | null>(null);
 
   // Relê ao voltar da tela da ponte.
@@ -77,7 +85,8 @@ export function AjustesScreen({ navigation }: AjustesProps<'Ajustes'>) {
         <Row icon="flash" iconColor={t.colors.orange} title="Atalhos do iPhone" onPress={() => navigation.navigate('Atalhos')} />
       </Group>
       <Group footer={`SwitchMonitor ${appConfig.expo.version}`}>
-        <Row icon="help-circle-outline" iconColor={t.colors.green} title="Como usar o app" onPress={rever} />
+        <Row icon="help-circle-outline" iconColor={t.colors.green} title="Como usar o app" onPress={howTo} />
+        <Row icon="flask-outline" iconColor={t.colors.orange} title="Demonstração" value={demo.open ? 'Aberta' : undefined} onPress={() => navigation.navigate('Demonstracao')} />
         <Row icon="time-outline" iconColor={t.colors.tint} title="Histórico" onPress={() => navigation.navigate('Historico')} />
         <Row icon="construct-outline" iconColor={t.colors.gray} title="Avançado" onPress={() => navigation.navigate('Avancado')} />
       </Group>

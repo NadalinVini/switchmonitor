@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
+import { isDemo } from '../demo/montar';
+import { demoPc } from '../demo/pc';
 import { identify } from '../identity';
 import { bridgeConfigured, bridgeWake, loadBridge, loadPcMac } from '../macBridge';
 import { useStore } from '../store';
@@ -18,6 +20,8 @@ const MARGIN_MS = 20 * 1000;
 /** Estimativa quando ainda não há medição. */
 const DEFAULT_ESTIMATE_MS = 120 * 1000;
 const MIN_TIMEOUT_MS = 180 * 1000;
+/** Na demonstração o PC de mentira liga em poucos segundos. */
+const DEMO_ESTIMATE_MS = 7 * 1000;
 
 type Phase = 'idle' | 'sending' | 'waiting' | 'on' | 'timeout' | 'noshortcuts' | 'bridgeError';
 
@@ -57,12 +61,15 @@ export function WakePc({ computer }: { computer: Computer }) {
   const start = async () => {
     const id = ++run.current;
     const t0 = Date.now();
-    const last = await loadLastWakeMs();
-    const estimate = last ? last + MARGIN_MS : DEFAULT_ESTIMATE_MS;
+    const demo = isDemo(computer);
+    const last = demo ? null : await loadLastWakeMs();
+    const estimate = demo ? DEMO_ESTIMATE_MS : last ? last + MARGIN_MS : DEFAULT_ESTIMATE_MS;
     setEstimateMs(estimate);
     setElapsedMs(0);
-    const bridge = await loadBridge();
-    if (bridgeConfigured(bridge)) {
+    const bridge = demo ? null : await loadBridge();
+    if (demo) {
+      demoPc()?.powerOn();
+    } else if (bridge && bridgeConfigured(bridge)) {
       setPhase('sending');
       const mac = await loadPcMac(computer.id);
       const res = await bridgeWake(bridge, mac);
@@ -103,7 +110,7 @@ export function WakePc({ computer }: { computer: Computer }) {
           setTookMs(took);
           setPhase('on');
           success();
-          AsyncStorage.setItem(LAST_WAKE_KEY, String(took)).catch(() => {});
+          if (!demo) AsyncStorage.setItem(LAST_WAKE_KEY, String(took)).catch(() => {});
           refresh();
           return;
         }

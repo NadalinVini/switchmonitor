@@ -9,9 +9,11 @@ import { addModes, removeModes, takeModes, type ModeToAdd } from '../setupEdits'
 import { useStore } from '../store';
 import { RADIUS, useTheme } from '../theme';
 import type { Mode } from '../types';
-import { DestructiveButton, SecondaryButton } from '../ui';
+import { DestructiveButton, ExtraBottomContext, SecondaryButton } from '../ui';
 
 const UNDO_MS = 8000;
+/** Espaço que a barra da seleção cobre: a tela rola até o último modo aparecer acima dela. */
+export const SELECTION_BAR_SPACE = 130;
 
 const count = (n: number) => (n === 1 ? '1 modo' : `${n} modos`);
 const quoted = (modes: Mode[]) => {
@@ -46,6 +48,7 @@ export function ModeSelectionBar() {
   const { selection, clear } = useModeSelection();
   const remove = useDeleteModes();
   const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
+  const extra = useContext(ExtraBottomContext);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ agentId: string; removed: ModeToAdd[] } | null>(null);
@@ -113,7 +116,7 @@ export function ModeSelectionBar() {
 
   if (!selection && !undo) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: (Platform.OS === 'ios' ? tabBar : 0) + 8 }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: (Platform.OS === 'ios' ? tabBar : 0) + extra + 8 }]}>
       <View style={[styles.bar, { backgroundColor: t.colors.cellBg, borderColor: t.colors.separator }]}>
         {!!error && <Text style={[t.type.footnote, { color: t.colors.redText, marginBottom: 8 }]}>{error}</Text>}
         {selection ? (
@@ -125,8 +128,14 @@ export function ModeSelectionBar() {
               <TextButton title="Cancelar" onPress={clear} disabled={busy} />
             </View>
             <View style={[styles.row, { marginTop: 8 }]}>
-              {modes.length === 1 && <SecondaryButton title="Editar" onPress={onEdit} disabled={busy} style={{ flex: 1 }} />}
-              <DestructiveButton title={`Excluir ${count(modes.length)}`} onPress={() => void onDelete()} loading={busy} style={{ flex: 2 }} />
+              {modes.length === 1 && (
+                <View style={{ flex: 1 }}>
+                  <SecondaryButton title="Editar" onPress={onEdit} disabled={busy} />
+                </View>
+              )}
+              <View style={{ flex: 2 }}>
+                <DestructiveButton title={`Excluir ${count(modes.length)}`} onPress={() => void onDelete()} loading={busy} />
+              </View>
             </View>
           </>
         ) : (

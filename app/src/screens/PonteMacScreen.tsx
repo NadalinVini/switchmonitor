@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useDemo } from '../demo/demo';
+import { OnlyForReal } from '../demo/DemoBanner';
 import { bridgeHealth, loadBridge, saveBridge } from '../macBridge';
 import { ButtonRow, Cell, Field, Group, Note, Screen, SecondaryButton } from '../ui';
 
@@ -17,6 +19,14 @@ export function PonteMacScreen() {
     });
   }, []);
   useEffect(() => () => setShowToken(false), []);
+
+  const demo = useDemo();
+  if (demo.open)
+    return (
+      <Screen>
+        <OnlyForReal>Com o PC de verdade, aqui você liga o app a um Mac sempre ligado, que manda o sinal para o PC desligado acordar. Na demonstração, o botão "Ligar o PC" já funciona sem isso.</OnlyForReal>
+      </Screen>
+    );
 
   const save = () => saveBridge({ address, token });
   const runTest = async () => {

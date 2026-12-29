@@ -3,6 +3,7 @@ import { TourTarget, useTourGuide, type TooltipProps, type TourGuideConfig, type
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDemo } from '../demo/demo';
 import { tapLight, useReduceMotion } from '../feedback';
 import { useStore } from '../store';
 import { RADIUS, useTheme } from '../theme';
@@ -34,6 +35,7 @@ export function useTutorial(): Tutorial {
 
 export function TutorialProvider({ children }: { children: ReactNode }) {
   const { ready, views } = useStore();
+  const demo = useDemo();
   const [visto, setVisto] = useState<Visto | null>(null);
   const [revendo, setRevendo] = useState(false);
   const [tourPedido, setTourPedido] = useState(false);
@@ -43,22 +45,33 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || carregou.current) return;
     carregou.current = true;
+    // A demonstração tem o próprio tour, que não conta como visto para o PC de verdade; a dica de ligar fala da ponte e do Atalho, que ela não usa.
+    if (demo.open) {
+      setVisto({ apresentacao: true, tour: demo.tourSeen, ligar: true });
+      return;
+    }
     const jaUsava = views.length > 0;
     void lerVisto().then((v) => {
       if (!v && jaUsava) gravarVisto(TUDO_VISTO);
       setVisto(v ?? (jaUsava ? TUDO_VISTO : NADA_VISTO));
     });
-  }, [ready, views]);
+  }, [ready, views, demo.open, demo.tourSeen]);
 
+  const { open: naDemo, markTour } = demo;
   const marcar = useCallback((parte: keyof Visto) => {
     if (parte === 'tour') setTourPedido(false);
+    if (naDemo) {
+      if (parte === 'tour') markTour();
+      setVisto((v) => v && { ...v, [parte]: true });
+      return;
+    }
     setVisto((v) => {
       if (!v || v[parte]) return v;
       const next = { ...v, [parte]: true };
       gravarVisto(next);
       return next;
     });
-  }, []);
+  }, [naDemo, markTour]);
 
   const rever = useCallback(() => setRevendo(true), []);
   const fecharApresentacao = useCallback(

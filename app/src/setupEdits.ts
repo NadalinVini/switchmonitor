@@ -52,7 +52,7 @@ export function takeModes(s: Setup, ids: string[]): ModeToAdd[] {
 }
 
 /** Compara nomes de modo como o PC (ModeKeys.Normalize): sem acentos, maiúsculas nem espaços repetidos. */
-const sameName = (a: string, b: string) => {
+export const sameName = (a: string, b: string) => {
   const plain = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
   return plain(a) === plain(b);
 };

@@ -2,6 +2,8 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { agent } from '../api';
+import { useDemo } from '../demo/demo';
+import { OnlyForReal } from '../demo/DemoBanner';
 import { shortcutInfo } from '../shortcuts';
 import { useStore, type AgentView } from '../store';
 import { useTheme } from '../theme';
@@ -118,6 +120,16 @@ function AgentShortcuts({ view, showName }: { view: AgentView; showName: boolean
 
 /** Ajustes → Atalhos do iPhone: o atalho de ligar o PC e os dados para os Atalhos e a caixa da sala. */
 export function AtalhosScreen() {
+  return useDemo().open ? (
+    <Screen>
+      <OnlyForReal>Com o PC de verdade, aqui ficam o endereço, o MAC, o token e a URL pronta de cada modo, para usar o PC pela Siri, por um widget ou por um adesivo NFC.</OnlyForReal>
+    </Screen>
+  ) : (
+    <Atalhos />
+  );
+}
+
+function Atalhos() {
   const { views } = useStore();
   const windows = views.filter((v) => !v.agent.kind || v.agent.kind === 'windows');
   const [wakeName, setWakeName] = useState(DEFAULT_WAKE_SHORTCUT);
