@@ -4,7 +4,7 @@ namespace SwitchMonitor.Agent;
 /// O <see cref="IModeHardware"/> de verdade: só repassa aos serviços do Windows. Sempre com CancellationToken.None,
 /// porque um modo começado vai até o fim, mesmo que o celular desista do pedido.
 /// </summary>
-public sealed class WindowsModeHardware(DisplayService displays, InputSwitcher switcher, AudioService audio) : IModeHardware
+public sealed class WindowsModeHardware(DisplayService displays, InputSwitcher switcher, AudioService audio, TvService tv) : IModeHardware
 {
     public bool IsLocked() => SessionLock.IsLocked();
 
@@ -23,6 +23,8 @@ public sealed class WindowsModeHardware(DisplayService displays, InputSwitcher s
     public (bool Ok, string? Message) Steam(string action) => SteamControl.Run(action);
 
     public (bool Ok, string? Message) Hydra(string action) => HydraControl.Run(action);
+
+    public Task<TvResult> TvAsync(string action) => tv.RunAsync(action);
 
     public Task DelayAsync(TimeSpan delay) => Task.Delay(delay);
 }

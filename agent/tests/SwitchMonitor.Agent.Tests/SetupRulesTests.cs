@@ -48,7 +48,7 @@ public class SetupRulesTests
 
     [Fact]
     public void Validate_RejectsModeThatChangesNothing() =>
-        Assert.Equal("O modo \"Nada\" não muda nada: escolha monitores, telas, som, Steam ou Hydra.",
+        Assert.Equal("O modo \"Nada\" não muda nada: escolha monitores, telas, som, TV, Steam ou Hydra.",
             SetupRules.Validate(WithModes(NewMode("Nada") with { Desk = new() }), Self).Error);
 
     [Fact]
@@ -62,6 +62,8 @@ public class SetupRulesTests
             SetupRules.Validate(WithModes(NewMode("X") with { Steam = "pular" }), Self).Error);
         Assert.Equal("O modo \"X\": ação do Hydra inválida.",
             SetupRules.Validate(WithModes(NewMode("X") with { Hydra = "pular" }), Self).Error);
+        Assert.Equal("O modo \"X\": ação da TV inválida.",
+            SetupRules.Validate(WithModes(NewMode("X") with { Tv = "abrir" }), Self).Error);
     }
 
     [Fact]
@@ -70,6 +72,16 @@ public class SetupRulesTests
         var saved = SetupRules.Validate(WithModes(NewMode("X") with { Desk = new(), Hydra = BigPictureAction.Open }), Self);
         Assert.Null(saved.Error);
         Assert.Equal(BigPictureAction.Open, saved.Setup!.Modes.Single(m => m.Name == "X").Hydra);
+    }
+
+    [Theory]
+    [InlineData(TvAction.On)]
+    [InlineData(TvAction.Off)]
+    public void Validate_KeepsModeWithOnlyTv(string action)
+    {
+        var saved = SetupRules.Validate(WithModes(NewMode("X") with { Desk = new(), Tv = action }), Self);
+        Assert.Null(saved.Error);
+        Assert.Equal(action, saved.Setup!.Modes.Single(m => m.Name == "X").Tv);
     }
 
     [Fact]

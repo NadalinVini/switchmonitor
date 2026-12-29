@@ -14,6 +14,11 @@ public record SwitchRequest(List<SwitchItem>? Inputs);
 /// </summary>
 public record ModeRequest(List<string>? Displays, string? Primary, string? AudioDeviceId, string? AudioDeviceName = null);
 
+public record TvPairRequest(string? Id);
+/// <summary><c>Input</c>: HDMI escolhido à mão (1 a 4) ou null = o que a TV informa.</summary>
+public record TvInputRequest(int? Input);
+public record TvPowerRequest(string? Action);
+
 /// <summary>Servidor HTTP do agente (contrato em docs/arquitetura.md).</summary>
 public static class AgentHost
 {
@@ -31,6 +36,13 @@ public static class AgentHost
         builder.Services.AddSingleton(sp => new SetupStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<SetupStore>>()));
         builder.Services.AddSingleton(sp => new HistoryStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<HistoryStore>>()));
         builder.Services.AddSingleton(sp => new DeskMemory(AgentConfig.Folder, sp.GetRequiredService<ILogger<DeskMemory>>()));
+        builder.Services.AddSingleton(sp => new TvStore(AgentConfig.Folder, sp.GetRequiredService<ILogger<TvStore>>()));
+        builder.Services.AddSingleton<ITvFinder, TvFinder>();
+        builder.Services.AddSingleton<ITvLink>(_ => new LgTvLink());
+        builder.Services.AddSingleton<IWakeOnLan, WakeOnLan>();
+        builder.Services.AddSingleton<ITvClock, TvClock>();
+        builder.Services.AddSingleton<ITvDisplays>(sp => sp.GetRequiredService<DisplayService>());
+        builder.Services.AddSingleton<TvService>();
         builder.Services.AddSingleton<IModeHardware, WindowsModeHardware>();
         // Teclas de atalho: o launcher põe o HotkeyService aqui no modo bandeja; no --console fica vazio.
         builder.Services.AddSingleton<HotkeyHolder>();
@@ -245,6 +257,35 @@ public static class AgentHost
         });
 
         app.MapGet("/history", (HistoryStore history) => history.List());
+
+        // ---------------- TV LG na rede (v0.10.0). A chave, o endereço e os MACs dela nunca saem daqui. ----------------
+
+        app.MapGet("/tv", async (TvService tv) => await tv.StatusAsync());
+
+        app.MapPost("/tv/search", async (TvService tv) => (await tv.SearchAsync()).Select(d => new { id = d.Id, name = d.Name }).ToList());
+
+        // Só conecta a uma TV da última busca: não aceita endereço. Espera até 60 s a pessoa aceitar na TV.
+        app.MapPost("/tv/pair", async (TvPairRequest body, TvService tv) =>
+        {
+            var (status, error) = await tv.PairAsync(body.Id ?? "");
+            return error is null ? Results.Ok(status) : Results.BadRequest(new { error });
+        });
+
+        app.MapPut("/tv/input", (TvInputRequest body, TvService tv) =>
+        {
+            if (body.Input is < 1 or > 4) return Results.BadRequest(new { error = "Escolha de HDMI 1 a HDMI 4." });
+            return tv.SetInput(body.Input) is { } status ? Results.Ok(status) : Results.NotFound(new { error = "Nenhuma TV conectada." });
+        });
+
+        // Na fila dos modos: um teste pelo app não se mistura com um modo em andamento.
+        app.MapPost("/tv/power", async (TvPowerRequest body, TvService tv, ModeRunner runner) =>
+        {
+            if (body.Action is not (TvAction.On or TvAction.Off)) return Results.BadRequest(new { error = "Ação da TV inválida." });
+            var r = await runner.RunExclusiveAsync(() => tv.RunAsync(body.Action));
+            return Results.Ok(new { status = r.Status, message = r.Message });
+        });
+
+        app.MapDelete("/tv", async (TvService tv) => { tv.Forget(); return await tv.StatusAsync(); });
 
         return app;
     }

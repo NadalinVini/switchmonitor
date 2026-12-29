@@ -13,6 +13,7 @@ public interface IModeHardware
     AudioApplyResult SetDefaultAudio(AudioDeviceDto device);
     (bool Ok, string? Message) Steam(string action);
     (bool Ok, string? Message) Hydra(string action);
+    Task<TvResult> TvAsync(string action);
     Task DelayAsync(TimeSpan delay);
 }
 
@@ -25,14 +26,15 @@ public static class ModeOrigins
         Known.FirstOrDefault(k => string.Equals(k, origin, StringComparison.OrdinalIgnoreCase)) ?? "other";
 }
 
-/// Aplica um modo inteiro: telas, entradas, som, Steam e Hydra. Um pedido de cada vez; um modo começado
+/// Aplica um modo inteiro: TV, telas, entradas, som, Steam e Hydra. Um pedido de cada vez; um modo começado
 /// vai até o fim (não há CancellationToken), mesmo que quem pediu tenha ido embora.
 public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHardware hw, string selfId, ILogger<ModeRunner> log)
 {
     public const string LockedMessage = "PC bloqueado: o Windows está na tela de bloqueio. Entre no Windows ou reinicie o PC pelo app.";
 
     const int AudioLastRound = 16;
-    static readonly TimeSpan AudioPoll = TimeSpan.FromMilliseconds(500);
+    const int TvScreenPolls = 20;   // 10 s
+    static readonly TimeSpan AudioPoll = TimeSpan.FromMilliseconds(500), TvScreenPoll = TimeSpan.FromMilliseconds(500);
     static readonly StringComparer Cmp = StringComparer.OrdinalIgnoreCase;
     const string NotConnected = "não está ligado a este PC";
 
@@ -84,6 +86,17 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
 
         var setup = store.Current ?? new Setup(1, 0, [], [], []);
 
+        // A TV liga antes de tudo: desligada, ela pode nem aparecer na lista de telas do Windows.
+        if (mode.Tv == TvAction.On)
+        {
+            if (await LockScreenAsync()) return LockedResult(mode, origin, steps);
+            var tv = await TvStepAsync(TvAction.On);
+            steps.Add(tv.Step);
+            if (tv.Step.Status == StepStatus.Ok && tv.DisplayId is { } id && mode.Screens?.On.Any(s => Cmp.Equals(s.Id, id)) == true)
+                await WaitForScreenAsync(id);
+        }
+        var screensAt = steps.Count;   // o passo "Telas" entra aqui, antes das entradas
+
         IReadOnlyList<DisplayDto>? displays = null;
         string? listError = null;
         try { displays = await hw.ListDisplaysAsync(); }
@@ -109,7 +122,7 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
             var r = await ApplyDisplaysAsync(plan.Before, plan.BeforePrimary);
             if (r.Reason == "locked")
             {
-                steps.Insert(0, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, r.Error, "locked"));
+                steps.Insert(screensAt, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, r.Error, "locked"));
                 return LockedResult(mode, origin, steps);
             }
             if (!r.Ok) ScreensFailed(r);
@@ -127,13 +140,13 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         if (hasScreensStep)
         {
             if (listError is not null && mode.Screens is not null)
-                steps.Insert(0, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, listError));
+                steps.Insert(screensAt, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, listError));
             else if (plan.ScreensError is not null)
-                steps.Insert(0, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, plan.ScreensError));
+                steps.Insert(screensAt, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, plan.ScreensError));
             else if (screensErrors.Count > 0)
-                steps.Insert(0, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, screensErrors[0], screensReason));
+                steps.Insert(screensAt, new StepResult(StepKind.Screens, "Telas", StepStatus.Fail, screensErrors[0], screensReason));
             else
-                steps.Insert(0, new StepResult(StepKind.Screens, "Telas", StepStatus.Ok,
+                steps.Insert(screensAt, new StepResult(StepKind.Screens, "Telas", StepStatus.Ok,
                     plan.MissingScreens.Count > 0 ? $"Sem {string.Join(", ", plan.MissingScreens)}: {NotConnected}." : null));
         }
         // Sem telas no modo mas a lista falhou: o erro não tem passo próprio; o log abaixo o registra.
@@ -143,7 +156,45 @@ public sealed class ModeRunner(SetupStore store, HistoryStore history, IModeHard
         if (mode.Steam is { } steam) steps.Add(await BigPictureAsync(StepKind.Steam, "Steam Big Picture", () => hw.Steam(steam)));
         if (mode.Hydra is { } hydra) steps.Add(await BigPictureAsync(StepKind.Hydra, "Hydra Big Picture", () => hw.Hydra(hydra)));
 
+        // A TV desliga por último, quando a imagem e o som já saíram dela. Se as telas falharam, ela pode ser a única que sobrou.
+        if (mode.Tv == TvAction.Off)
+            steps.Add(steps.Any(s => s.Kind == StepKind.Screens && s.Status == StepStatus.Fail)
+                ? new StepResult(StepKind.Tv, "TV", StepStatus.Skip, "continua ligada, porque as telas não mudaram")
+                : (await TvStepAsync(TvAction.Off)).Step);
+
         return Result(mode, origin, steps, locked: false);
+    }
+
+    /// A tela de bloqueio às vezes só aparece ao ler as telas. Outra falha não importa aqui: a leitura do modo a explica.
+    async Task<bool> LockScreenAsync()
+    {
+        try { await hw.ListDisplaysAsync(); }
+        catch (DisplayUnavailableException ex) { return ex.Reason == "locked"; }
+        catch (Exception) { }
+        return false;
+    }
+
+    async Task<(StepResult Step, string? DisplayId)> TvStepAsync(string action)
+    {
+        string? displayId = null;
+        var step = await RunStepAsync(StepKind.Tv, "TV", async () =>
+        {
+            var r = await hw.TvAsync(action);
+            displayId = r.DisplayId;
+            return new StepResult(StepKind.Tv, "TV", r.Status, r.Message);
+        });
+        return (step, displayId);
+    }
+
+    /// A TV que acabou de ligar leva alguns segundos para aparecer no Windows. Se não aparecer, o modo segue e o passo das telas explica.
+    async Task WaitForScreenAsync(string id)
+    {
+        for (var i = 0; i < TvScreenPolls; i++)
+        {
+            try { if ((await hw.ListDisplaysAsync()).Any(d => Cmp.Equals(d.Id, id))) return; }
+            catch (DisplayUnavailableException) { return; }
+            await hw.DelayAsync(TvScreenPoll);
+        }
     }
 
     Task<StepResult> BigPictureAsync(string kind, string label, Func<(bool Ok, string? Message)> run) => RunStepAsync(kind, label, () =>

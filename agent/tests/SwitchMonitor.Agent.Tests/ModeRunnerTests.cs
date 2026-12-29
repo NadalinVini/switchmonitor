@@ -37,7 +37,11 @@ sealed class FakeHardware : IModeHardware
     public (bool Ok, string? Message) Steam(string action) { Calls.Add($"steam:{action}"); return (true, null); }
     public (bool Ok, string? Message) HydraResult = (true, null);
     public (bool Ok, string? Message) Hydra(string action) { Calls.Add($"hydra:{action}"); return HydraResult; }
-    public Task DelayAsync(TimeSpan delay) { Calls.Add("delay"); return Task.CompletedTask; }
+    public TvResult TvReply = new(StepStatus.Ok, null, Fixtures.Tv);
+    public Exception? TvError;
+    public Task<TvResult> TvAsync(string action) { Calls.Add($"tv:{action}"); return TvError is { } e ? Task.FromException<TvResult>(e) : Task.FromResult(TvReply); }
+    public Action? OnDelay;
+    public Task DelayAsync(TimeSpan delay) { Calls.Add("delay"); OnDelay?.Invoke(); return Task.CompletedTask; }
 }
 
 public class ModeRunnerTests : IDisposable
@@ -81,6 +85,115 @@ public class ModeRunnerTests : IDisposable
         Assert.Equal(new[] { "steam:close", "hydra:open" }, hw.Calls);
         Assert.False(r.Ok);
         Assert.Equal(new StepResult(StepKind.Hydra, "Hydra Big Picture", StepStatus.Fail, "Não encontrei o Hydra."), r.Steps[^1]);
+    }
+
+    static readonly Mode JogarLigandoATv = Fixtures.JogarNaTv with { Tv = TvAction.On };
+    static readonly Mode MesaDesligandoATv = Fixtures.Mesa with { Tv = TvAction.Off };
+
+    [Fact]
+    public async Task TvOn_RunsFirst()
+    {
+        var hw = new FakeHardware();
+        hw.AudioRounds.Enqueue([TvOut()]);
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(JogarLigandoATv, "app");
+        Assert.Equal(new[] { "tv:on", "displays:MON1,TV|TV", "input:MON1=17", "displays:TV|TV", "audio:tv-audio", "steam:open" }, hw.Calls);
+        Assert.True(r.Ok);
+        Assert.Equal(new[] { "tv:ok", "screens:ok", "input:ok", "input:skip", "audio:ok", "steam:ok" }, r.Steps.Select(s => $"{s.Kind}:{s.Status}"));
+        Assert.Equal("TV", r.Steps[0].Label);
+    }
+
+    [Fact]
+    public async Task TvOn_WaitsForItsScreen()
+    {
+        var hw = new FakeHardware { Displays = [Fixtures.Display(Fixtures.Mon1, true, primary: true)] };
+        var delays = 0;
+        hw.OnDelay = () => { if (++delays == 3) hw.Displays = Fixtures.MesaDisplays(); };
+        hw.AudioRounds.Enqueue([TvOut()]);
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(JogarLigandoATv, "app");
+        Assert.Equal(new[] { "tv:on", "delay", "delay", "delay", "displays:MON1,TV|TV" }, hw.Calls.Take(5));
+        Assert.Equal((StepStatus.Ok, null), (r.Steps[1].Status, r.Steps[1].Message));
+    }
+
+    [Fact]
+    public async Task TvOn_ScreenNeverShowsUp_GoesOn()
+    {
+        var hw = new FakeHardware { Displays = [Fixtures.Display(Fixtures.Mon1, true, primary: true)] };
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(JogarLigandoATv with { Audio = null }, "app");
+        Assert.Equal(20, hw.Calls.Count(c => c == "delay"));
+        Assert.Contains("steam:open", hw.Calls);
+        Assert.False(r.Ok);
+    }
+
+    [Fact]
+    public async Task TvOn_OtherScreenMissing_DoesNotWait()   // Monitor2 sem cabo não segura o modo
+    {
+        var hw = new FakeHardware();
+        var (runner, _, _) = NewRunner(hw);
+        await runner.ApplyAsync(Fixtures.MesaTv with { Tv = TvAction.On, Audio = null }, "app");
+        Assert.DoesNotContain("delay", hw.Calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TvOn_Fails_ModeContinues(bool throws)
+    {
+        var hw = new FakeHardware { TvReply = new(StepStatus.Fail, "A TV não respondeu."), TvError = throws ? new InvalidOperationException("A TV não respondeu.") : null };
+        hw.AudioRounds.Enqueue([TvOut()]);
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(JogarLigandoATv, "app");
+        Assert.False(r.Ok);
+        Assert.Equal(new StepResult(StepKind.Tv, "TV", StepStatus.Fail, "A TV não respondeu."), r.Steps[0]);
+        Assert.Contains("audio:tv-audio", hw.Calls);
+        Assert.Contains("steam:open", hw.Calls);
+    }
+
+    [Fact]
+    public async Task TvOff_RunsLast()
+    {
+        var hw = new FakeHardware { Displays = Fixtures.TvDisplays() };
+        hw.AudioRounds.Enqueue([Fixtures.Audio("headset", "Headset")]);
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(MesaDesligandoATv, "app");
+        Assert.Equal("tv:off", hw.Calls[^1]);
+        Assert.Equal(StepKind.Tv, r.Steps[^1].Kind);
+        Assert.True(r.Ok);
+    }
+
+    [Fact]
+    public async Task TvOff_Skipped_IsNotAFailure()
+    {
+        var hw = new FakeHardware { TvReply = new(StepStatus.Skip, "a TV está em uso em outra entrada") };
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(Fixtures.Trabalho with { Desk = new(), Tv = TvAction.Off }, "app");
+        Assert.True(r.Ok);
+        Assert.Equal(new StepResult(StepKind.Tv, "TV", StepStatus.Skip, "a TV está em uso em outra entrada"), Assert.Single(r.Steps));
+    }
+
+    [Fact]
+    public async Task TvOff_ScreensFailed_LeavesItOn()   // ela pode ser a única tela que sobrou
+    {
+        var hw = new FakeHardware { DisplaysError = new DisplayUnavailableException("O driver de vídeo parou.", "video-driver") };
+        hw.AudioRounds.Enqueue([Fixtures.Audio("headset", "Headset")]);
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(MesaDesligandoATv, "app");
+        Assert.DoesNotContain("tv:off", hw.Calls);
+        Assert.Equal((StepKind.Tv, StepStatus.Skip), (r.Steps[^1].Kind, r.Steps[^1].Status));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Locked_DoesNotTouchTv(bool sessionLocked)
+    {
+        var hw = new FakeHardware { Locked = sessionLocked, DisplaysError = sessionLocked ? null : new DisplayUnavailableException("O PC está na tela de bloqueio.", "locked") };
+        var (runner, _, _) = NewRunner(hw);
+        var r = await runner.ApplyAsync(JogarLigandoATv, "app");
+        Assert.True(r.Locked);
+        Assert.Empty(hw.Calls);
     }
 
     [Fact]

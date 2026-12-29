@@ -1,6 +1,6 @@
 namespace SwitchMonitor.Agent;
 
-public static class StepKind { public const string Screens = "screens", Input = "input", Audio = "audio", Steam = "steam", Hydra = "hydra"; }
+public static class StepKind { public const string Screens = "screens", Input = "input", Audio = "audio", Steam = "steam", Hydra = "hydra", Tv = "tv"; }
 
 public static class StepStatus { public const string Ok = "ok", Fail = "fail", Skip = "skip"; }
 

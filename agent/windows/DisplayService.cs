@@ -19,7 +19,7 @@ public sealed class DisplayUnavailableException(string message, string? reason) 
 /// via QueryDisplayConfig/SetDisplayConfig. Não usa DDC: serve também para a TV, que não tem DDC.
 /// Uma tela desligada continua conectada (aparece em QDC_ALL_PATHS), mas some de /monitors.
 /// </summary>
-public sealed class DisplayService(ILogger<DisplayService> log)
+public sealed class DisplayService(ILogger<DisplayService> log) : ITvDisplays
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
 
