@@ -26,7 +26,7 @@ public interface ITvLink
 public interface ITvSession : IAsyncDisposable
 {
     string ClientKey { get; }
-    /// <summary>null = a TV não tem essa consulta.</summary>
+    /// <summary>O estado de energia; se a TV está apagando, o que ela está fazendo no lugar dele. null = a TV não tem essa consulta.</summary>
     Task<string?> PowerStateAsync();
     /// <summary>null = não deu para saber.</summary>
     Task<string?> ForegroundAppAsync();
@@ -124,7 +124,8 @@ public sealed class LgTvLink(int securePort = 3001, int plainPort = 3000, TimeSp
         public async Task<string?> PowerStateAsync()
         {
             var m = await AskAsync("ssap://com.webos.service.tvpower/power/getPowerState");
-            return m.Error is null ? m.Text("state") : null;
+            if (m.Error is not null) return null;
+            return m.Text("processing") is { } doing && TvRules.IsGoingToSleep(doing) ? doing : m.Text("state");
         }
 
         public async Task<string?> ForegroundAppAsync()

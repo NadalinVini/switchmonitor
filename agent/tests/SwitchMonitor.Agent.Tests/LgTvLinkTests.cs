@@ -78,6 +78,19 @@ public sealed class LgTvLinkTests : IAsyncLifetime
         Assert.Contains(_received, t => t.Contains("ssap://tv/switchInput") && t.Contains("HDMI_2"));
     }
 
+    [Theory]
+    [InlineData("""{"state":"Active","processing":"Prepare Active Standby","returnValue":true}""", false)]   // apagando: ainda diz Active
+    [InlineData("""{"state":"Active","processing":"Request Power Off","returnValue":true}""", false)]
+    [InlineData("""{"state":"Active","processing":"Request Suspend","returnValue":true}""", false)]
+    [InlineData("""{"state":"Suspend","processing":"Screen On","returnValue":true}""", false)]   // acordando: ainda não chegou
+    [InlineData("""{"state":"Active","processing":"Screen On","returnValue":true}""", true)]
+    public async Task PowerState_WhileChanging(string payload, bool awake)
+    {
+        _reply = m => m.Type == "register" ? Registered : Answer(m, payload);
+        await using var tv = await _link.ConnectAsync("127.0.0.1", "CHAVE", Long);
+        Assert.Equal(awake, TvRules.IsAwake(await tv!.PowerStateAsync()));
+    }
+
     [Fact]
     public async Task Connect_SilentTv_GivesUpInTime()   // é assim que a TV se comporta desligada, com o início rápido
     {

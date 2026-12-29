@@ -61,6 +61,7 @@ O agente fala com a TV pela rede local, sem nuvem. O PC precisa estar num HDMI d
 O que aprendemos testando:
 
 - **"Desligada" não é "fora da rede".** Com o início rápido, a TV aparece na busca e aceita a conexão, mas não responde ao registro. Só o estado `Active` prova que ela ligou.
+- **Apagando, ela ainda diz `Active`** por alguns segundos, com `processing: "Prepare Active Standby"`. Quem liga nesse instante precisa esperar e insistir no Wake-on-LAN.
 - **O Windows continua vendo a TV desligada**, e o EDID dela diz em qual HDMI o PC está.
 - **A troca de entrada pode ser aceita e ignorada.** O agente confere o que ficou na tela e manda de novo uma vez.
 - **Trocar a entrada exige a permissão `LAUNCH`** no pedido de conexão; sem ela a TV responde `401`.
