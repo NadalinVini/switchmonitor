@@ -21,6 +21,11 @@
     <PackageReference Include="QRCoder" Version="1.*" />
   </ItemGroup>
 
+  <!-- O mesmo Wake-on-LAN da ponte no Mac, para acordar a TV. -->
+  <ItemGroup>
+    <Compile Include="..\mac-bridge\Wol.cs" Link="Wol.cs" />
+  </ItemGroup>
+
   <!-- Comando switchmonitor: compilado junto e copiado para a pasta do SwitchMonitor.Agent.exe. -->
   <ItemGroup>
     <ProjectReference Include="..\cli\SwitchMonitor.Cli.csproj" ReferenceOutputAssembly="false" />

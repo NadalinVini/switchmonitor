@@ -1,0 +1,190 @@
+using SwitchMonitor.MacBridge;
+
+namespace SwitchMonitor.Agent;
+
+public static class TvAction { public const string On = "on", Off = "off"; }
+
+/// <summary><c>Status</c>: um dos <see cref="StepStatus"/>. <c>DisplayId</c>: a tela da TV no Windows, se conhecida.</summary>
+public sealed record TvResult(string Status, string? Message = null, string? DisplayId = null);
+
+/// <summary>O que o app vê da TV: nunca a chave, o endereço nem os MACs. <c>Reachable</c>: ligada e respondendo; null = não consultado.</summary>
+public sealed record TvStatus(bool Paired, string? Name, int? Input, int? DetectedInput, bool? Reachable);
+
+public interface IWakeOnLan { Task SendAsync(string[] macs); }
+
+public interface ITvClock
+{
+    DateTimeOffset Now { get; }
+    Task DelayAsync(TimeSpan delay);
+}
+
+public interface ITvDisplays { Task<IReadOnlyList<DisplayDto>> ListAsync(); }
+
+public sealed class WakeOnLan : IWakeOnLan
+{
+    public async Task SendAsync(string[] macs)
+    {
+        var targets = Wol.Targets();
+        foreach (var mac in macs.Select(Wol.ParseMac).OfType<byte[]>()) await Wol.SendAsync(mac, targets);
+    }
+}
+
+public sealed class TvClock : ITvClock
+{
+    public DateTimeOffset Now => DateTimeOffset.UtcNow;
+    public Task DelayAsync(TimeSpan delay) => Task.Delay(delay);
+}
+
+/// <summary>Liga a TV na entrada do PC, desliga e conecta. Quem chama (o modo) trata a falha como mais um passo.</summary>
+public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWakeOnLan wol, ITvClock clock, ITvDisplays displays, ILogger<TvService> log)
+{
+    static readonly TimeSpan OnTimeout = TimeSpan.FromSeconds(20), WolEvery = TimeSpan.FromSeconds(3), Retry = TimeSpan.FromSeconds(1),
+        ConnectTimeout = TimeSpan.FromSeconds(2), PairTimeout = TimeSpan.FromSeconds(60), InputPoll = TimeSpan.FromMilliseconds(500);
+    const int InputPolls = 5;   // por comando; são até dois comandos
+    const string NotPaired = "Nenhuma TV conectada. Conecte em Ajustes → TV.";
+    const string KeyRefused = "A TV não aceita mais esta conexão. Conecte de novo em Ajustes → TV.";
+
+    readonly SemaphoreSlim _pairing = new(1, 1);
+    IReadOnlyList<TvDevice> _lastSearch = [];
+
+    /// <summary>Não lança por causa da TV: a falha vem no resultado.</summary>
+    public async Task<TvResult> RunAsync(string action)
+    {
+        if (store.Current is not { } saved) return new(StepStatus.Fail, NotPaired);
+        var tv = await DetectAsync(saved);
+        TvResult result;
+        try { result = action == TvAction.On ? await TurnOnAsync(tv) : await TurnOffAsync(tv); }
+        catch (TvRefusedException) { result = new(StepStatus.Fail, KeyRefused); }
+        catch (TvException ex) { result = new(StepStatus.Fail, ex.Message); }
+        log.LogInformation("TV ({Action}): {Status}{Message}", action, result.Status, result.Message is { } m ? $" ({m})" : "");
+        return result with { DisplayId = tv.DisplayId };
+    }
+
+    async Task<TvResult> TurnOnAsync(SavedTv tv)
+    {
+        if (tv.Input is not { } input) return new(StepStatus.Fail, "Escolha em Ajustes → TV em qual HDMI o PC está.");
+        var start = clock.Now;
+        DateTimeOffset? lastWol = null;
+        for (var misses = 0; ;)
+        {
+            await using (var session = await link.ConnectAsync(tv.Address, tv.ClientKey, ConnectTimeout))
+            {
+                if (session is not null && await IsAwakeAsync(session)) return await ShowPcAsync(session, input);
+                // Fora do ar por várias voltas: pode ser só o endereço, que o roteador trocou.
+                if (session is null && ++misses % 3 == 0) tv = await FindAgainAsync(tv) ?? tv;
+            }
+            if (clock.Now - start >= OnTimeout)
+                return new(StepStatus.Fail, "A TV não respondeu. Confira se ela está na tomada e se a opção de ligar pela rede está ativada.");
+            if (lastWol is null || clock.Now - lastWol >= WolEvery)
+            {
+                await wol.SendAsync(tv.Macs);
+                lastWol = clock.Now;
+            }
+            await clock.DelayAsync(Retry);
+        }
+    }
+
+    /// <summary>No meio da ligação a TV pode parar de responder: conta como ainda desligada.</summary>
+    static async Task<bool> IsAwakeAsync(ITvSession session)
+    {
+        try { return TvRules.IsAwake(await session.PowerStateAsync()); }
+        catch (TvException) { return false; }
+    }
+
+    async Task<TvResult> ShowPcAsync(ITvSession session, int input)
+    {
+        // Já aconteceu de a TV aceitar o comando e não trocar: sem confirmação, manda mais uma vez.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await session.SetInputAsync(input);
+            for (var i = 0; i < InputPolls; i++)
+            {
+                if (await session.ForegroundAppAsync() == TvRules.AppFor(input)) return new(StepStatus.Ok);
+                await clock.DelayAsync(InputPoll);
+            }
+        }
+        return new(StepStatus.Ok, "a TV não confirmou a troca de entrada");
+    }
+
+    async Task<TvResult> TurnOffAsync(SavedTv tv)
+    {
+        // Junto, porque a TV costuma já estar desligada e a busca leva uns 4 s.
+        var search = FindAgainAsync(tv);
+        var session = await link.ConnectAsync(tv.Address, tv.ClientKey, ConnectTimeout);
+        if (session is null && await search is { } moved && moved.Address != tv.Address)
+            session = await link.ConnectAsync(moved.Address, tv.ClientKey, ConnectTimeout);
+        if (session is null) return new(StepStatus.Ok, "já estava desligada");
+        await using (session)
+        {
+            if (!TvRules.IsAwake(await session.PowerStateAsync())) return new(StepStatus.Ok, "já estava desligada");
+            // Só desliga se ela estiver mostrando o PC: alguém pode estar vendo outra coisa.
+            var app = await session.ForegroundAppAsync();
+            if (string.IsNullOrEmpty(app) || tv.Input is not { } input) return new(StepStatus.Skip, "não deu para saber o que a TV está mostrando");
+            if (app != TvRules.AppFor(input)) return new(StepStatus.Skip, "a TV está em uso em outra entrada");
+            await session.TurnOffAsync();
+            return new(StepStatus.Ok);
+        }
+    }
+
+    /// <summary>A mesma TV em outro endereço (o roteador pode trocar o IP). Grava o novo. null = não apareceu.</summary>
+    async Task<SavedTv?> FindAgainAsync(SavedTv tv)
+    {
+        var found = (await finder.SearchAsync()).FirstOrDefault(d => d.Id == tv.Id);
+        if (found is null) return null;
+        store.Update(tv.Id, t => t.Address == found.Address ? t : t with { Address = found.Address });
+        return tv with { Address = found.Address };
+    }
+
+    /// <summary>Guarda a tela da TV e a entrada em que o PC está, se o Windows a vê agora.</summary>
+    async Task<SavedTv> DetectAsync(SavedTv tv)
+    {
+        DisplayDto? screen;
+        try { screen = TvRules.FindDisplay(await displays.ListAsync()); }
+        catch (DisplayUnavailableException) { return tv; }
+        if (screen is null) return tv;
+        SavedTv With(SavedTv t) => t with { DisplayId = screen.Id, DetectedInput = screen.HdmiPort ?? t.DetectedInput };
+        return store.Update(tv.Id, With) ?? With(tv);
+    }
+
+    public async Task<TvStatus> StatusAsync()
+    {
+        if (store.Current is not { } saved) return new(false, null, null, null, null);
+        var tv = await DetectAsync(saved);
+        try
+        {
+            await using var session = await link.ConnectAsync(tv.Address, tv.ClientKey, ConnectTimeout);
+            return Describe(tv, session is not null && await IsAwakeAsync(session));
+        }
+        catch (TvRefusedException) { return Describe(tv, false); }
+    }
+
+    static TvStatus Describe(SavedTv tv, bool? reachable) => new(true, tv.Name, tv.Input, tv.DetectedInput, reachable);
+
+    public async Task<IReadOnlyList<TvDevice>> SearchAsync() => _lastSearch = await finder.SearchAsync();
+
+    /// <summary>Conecta a uma TV da última busca e espera a pessoa aceitar na tela dela. Nunca recebe endereço de fora.</summary>
+    public async Task<(TvStatus? Status, string? Error)> PairAsync(string id)
+    {
+        if (_lastSearch.FirstOrDefault(d => d.Id == id) is not { } device) return (null, "Procure a TV de novo.");
+        if (!await _pairing.WaitAsync(0)) return (null, "Já há um pedido na TV. Aceite ou recuse com o controle.");
+        try
+        {
+            await using var session = await link.ConnectAsync(device.Address, null, PairTimeout);
+            if (session is null) return (null, "Ninguém aceitou o pedido na TV a tempo.");
+            // A mesma TV conectada de novo mantém a entrada escolhida à mão.
+            var manual = store.Current is { } old && old.Id == device.Id ? old.ManualInput : null;
+            var tv = new SavedTv(device.Id, device.Name, device.Address, device.Macs, session.ClientKey, null, manual, null);
+            store.Save(tv);
+            log.LogInformation("TV conectada");
+            return (Describe(await DetectAsync(tv), true), null);
+        }
+        catch (TvRefusedException) { return (null, "A TV recusou a conexão."); }
+        finally { _pairing.Release(); }
+    }
+
+    /// <summary>null = volta à entrada detectada. Devolve null se não há TV conectada.</summary>
+    public TvStatus? SetInput(int? hdmi) =>
+        store.Current is { } tv && store.Update(tv.Id, t => t with { ManualInput = hdmi }) is { } saved ? Describe(saved, null) : null;
+
+    public void Forget() => store.Forget();
+}
