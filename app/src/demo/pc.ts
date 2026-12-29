@@ -41,7 +41,8 @@ export class DemoPc {
 
   private set(change: Partial<DemoWorld>): void {
     this.world = { ...this.world, ...change };
-    this.onChange(this.world);
+    // Um reinício ou desligamento em andamento não pode gravar por cima da demonstração que veio depois.
+    if (current === this) this.onChange(this.world);
   }
 
   /** null = desligado, como um PC que não responde. */

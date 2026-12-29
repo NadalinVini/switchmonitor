@@ -46,6 +46,16 @@ export async function scanNetwork(
   { signal, onProgress, pcPort = 7480, tvPort = 3000 }: { signal?: AbortSignal; onProgress?: (done: number) => void; pcPort?: number; tvPort?: number },
 ): Promise<NetworkFound | null> {
   if (!isLocalAddress(`http://${ownIp}`)) return null;
+  const scan = { signal, onProgress, pcPort, tvPort };
+  const first = await scanOnce(ownIp, scan);
+  // Na primeira vez, o iPhone pergunta sobre a rede local e barra os pedidos até a resposta: sem nada achado, tenta mais uma vez.
+  return first.pcs + first.tvs > 0 || signal?.aborted ? first : scanOnce(ownIp, scan);
+}
+
+async function scanOnce(
+  ownIp: string,
+  { signal, onProgress, pcPort, tvPort }: { signal?: AbortSignal; onProgress?: (done: number) => void; pcPort: number; tvPort: number },
+): Promise<NetworkFound> {
   const hosts = scanCandidates(ownIp);
   const found: NetworkFound = { pcs: 0, tvs: 0 };
   let next = 0;

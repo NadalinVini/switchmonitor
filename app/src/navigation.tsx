@@ -98,7 +98,8 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Ajustes" component={AjustesScreen} options={{ title: 'Ajustes', headerLargeTitleEnabled: true }} />
       <AjustesNav.Screen name="Monitores" component={MonitorsScreen} options={{ title: 'Monitores' }} />
       <AjustesNav.Screen name="Modos" component={ModesScreen} options={{ title: 'Modos' }} />
-      <AjustesNav.Screen name="Modo" component={ModeEditorScreen} options={{ title: 'Modo' }} />
+      {/* Um editor por modo: reaproveitar a tela aberta mostraria um modo e gravaria em outro. */}
+      <AjustesNav.Screen name="Modo" component={ModeEditorScreen} getId={({ params }) => `${params.agentId}:${params.modeId}`} options={{ title: 'Modo' }} />
       <AjustesNav.Screen name="Energia" component={EnergiaScreen} options={{ title: 'Ao desligar o PC' }} />
       <AjustesNav.Screen name="Tv" component={TvScreen} options={{ title: 'TV' }} />
       <AjustesNav.Screen name="PonteMac" component={PonteMacScreen} options={{ title: 'Ponte no Mac' }} />

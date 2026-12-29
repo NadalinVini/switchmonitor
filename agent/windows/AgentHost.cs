@@ -253,7 +253,7 @@ public static class AgentHost
             return Results.Ok(new { status = r.Status, message = r.Message });
         });
 
-        app.MapDelete("/tv", async (TvService tv) => { tv.Forget(); return await tv.StatusAsync(); });
+        app.MapDelete("/tv", async (TvService tv, SetupStore store) => { tv.Forget(null, store); return await tv.StatusAsync(); });
 
         // Com mais de uma TV (v0.12.0). As rotas /tv continuam valendo para a primeira.
         app.MapGet("/tvs", async (TvService tv) => await tv.ListAsync());
@@ -271,7 +271,7 @@ public static class AgentHost
             return Results.Ok(new { status = r.Status, message = r.Message });
         });
 
-        app.MapDelete("/tvs/{id}", async (string id, TvService tv) => { tv.Forget(id); return await tv.ListAsync(); });
+        app.MapDelete("/tvs/{id}", async (string id, TvService tv, SetupStore store) => { tv.Forget(id, store); return await tv.ListAsync(); });
 
         return app;
     }

@@ -189,6 +189,12 @@ public static partial class SetupRules
         return changed ? setup with { Monitors = monitors } : setup;
     }
 
+    /// Troca, nos modos, "a primeira TV" (Tv) pelo id dela (Tvs). Devolve a mesma instância se nenhum modo usa Tv.
+    public static Setup WithTvPinned(Setup setup, string tvId) =>
+        setup.Modes.Any(m => m.Tv is not null && m.Tvs is null)
+            ? setup with { Modes = setup.Modes.Select(m => m.Tv is { } action && m.Tvs is null ? m with { Tv = null, Tvs = new() { [tvId] = action } } : m).ToList() }
+            : setup;
+
     private static SetupCheck Fail(string error) => new(null, error);
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]

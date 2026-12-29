@@ -58,12 +58,16 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
     <PressableScale
       accessibilityLabel={selecting ? mode.name : `Aplicar o modo ${mode.name}`}
       accessibilityHint={active && !busy && !failed ? `Ativo agora. ${hint}` : hint}
-      accessibilityState={selecting ? { disabled, checked: selected } : { disabled, busy, selected: active }}
-      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      // O papel não muda na seleção: ela começa no meio de um toque, e na web trocar o papel recria o elemento.
+      accessibilityState={{ disabled, busy, selected: selecting ? selected : active }}
       accessibilityActions={selecting ? undefined : [{ name: 'select', label: 'Editar ou excluir' }]}
       onAccessibilityAction={(e) => e.nativeEvent.actionName === 'select' && hold()}
       disabled={disabled}
-      onLongPress={selecting ? undefined : hold}
+      // Sempre definido: o React Native só cancela o toque de quem segurou se ainda houver um onLongPress ao soltar. Sem isto, soltar
+      // o dedo contaria como um toque e desmarcaria o modo.
+      onLongPress={() => {
+        if (!selecting) hold();
+      }}
       onPress={() => {
         tapLight();
         if (selecting) toggle(mode.id);

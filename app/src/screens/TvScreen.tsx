@@ -52,6 +52,7 @@ function Connect({ agentId, again, onPaired, onLost }: { agentId: string; again:
     try {
       await callTv(agentId, (c) => agent.tvPair(c, tv.id));
       success();
+      setPairing(null);
       onPaired();
     } catch (e) {
       errorHaptic();
@@ -195,6 +196,27 @@ function Connected({ agentId, tv, several, onChange, onForgotten }: { agentId: s
   );
 }
 
+/** TV que não aceita mais a chave: dá para conectar de novo (logo abaixo) ou esquecer. */
+function Refused({ agentId, tv, several, onForgotten }: { agentId: string; tv: TvStatus; several: boolean; onForgotten: () => Promise<void> }) {
+  const { callTv } = useStore();
+  const [error, setError] = useState<string | null>(null);
+  const forget = async () => {
+    if (!(await confirmDestructive({ title: `Esquecer ${tvName(tv)}?`, message: 'Os modos que ligam ou desligam esta TV vão mostrar uma falha nessa parte.', action: 'Esquecer' }))) return;
+    try {
+      await callTv(agentId, (c) => agent.tvForget(c, several ? tv.id : null));
+      await onForgotten();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <Group footer={error ?? undefined}>
+      <Row icon="tv" title={tvName(tv)} value="Conectar de novo" valueTone="orange" />
+      <Row title="Esquecer a TV" destructive accessory="none" onPress={() => void forget()} />
+    </Group>
+  );
+}
+
 function AgentTv({ view, showName }: { view: AgentView; showName: boolean }) {
   const { state, set, reload } = useTv(view.agent.id);
   const header = showName ? view.agent.name : undefined;
@@ -208,7 +230,13 @@ function AgentTv({ view, showName }: { view: AgentView; showName: boolean }) {
     };
     return (
       <>
-        {tvs.map((tv) => !tv.needsPairing && <Connected key={tv.id ?? 'tv'} agentId={view.agent.id} tv={tv} several={several} onChange={set} onForgotten={reload} />)}
+        {tvs.map((tv) =>
+          tv.needsPairing ? (
+            <Refused key={tv.id ?? 'tv'} agentId={view.agent.id} tv={tv} several={several} onForgotten={reload} />
+          ) : (
+            <Connected key={tv.id ?? 'tv'} agentId={view.agent.id} tv={tv} several={several} onChange={set} onForgotten={reload} />
+          ),
+        )}
         {tvs.length === 0 || refused || adding ? (
           <Connect agentId={view.agent.id} again={refused} onPaired={paired} onLost={reload} />
         ) : (

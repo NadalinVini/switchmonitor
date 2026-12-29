@@ -106,6 +106,44 @@ public sealed class SeveralTvsTests : IDisposable
         Assert.All(await _service.ListAsync(), t => Assert.Null(t.Input));
     }
 
+    /// <summary>A TV desligada pode sumir da lista do Windows: a que aparece não é necessariamente a primeira.</summary>
+    [Fact]
+    public async Task Duas_novas_e_so_uma_visivel_tambem_nao_adivinha()
+    {
+        _store.Save(RoomTv with { DisplayId = null, DetectedInput = null });
+        _store.Save(BedTv with { DisplayId = null, DetectedInput = null });
+        _room.Displays = [new("TELA-QUARTO", "LG TV", "GSM", "HDMI", true, false, 2)];
+        Assert.All(await _service.ListAsync(), t => Assert.Null(t.Input));
+        Assert.All(_store.All, t => Assert.Null(t.DisplayId));
+    }
+
+    /// <summary>"tv" quer dizer "a primeira TV": sem isto, o modo passaria a ligar a TV do quarto.</summary>
+    [Fact]
+    public void Esquecer_a_primeira_nao_faz_os_modos_dela_mexerem_na_outra()
+    {
+        SaveBoth();
+        var setups = new SetupStore(_dir, NullLogger<SetupStore>.Instance);
+        var mode = new Mode("jogar", "Jogar", Fixtures.Pc, [], null, null, null, Tv: TvAction.On);
+        setups.Save(Fixtures.UserSetup() with { Revision = 0, Modes = [mode] }, 0);
+        _service.Forget(Room, setups);
+        var after = setups.Current!.Modes.Single();
+        Assert.Null(after.Tv);
+        Assert.Equal(TvAction.On, after.Tvs![Room]);
+    }
+
+    [Fact]
+    public void Esquecer_a_unica_ou_a_segunda_nao_mexe_nos_modos()
+    {
+        var setups = new SetupStore(_dir, NullLogger<SetupStore>.Instance);
+        var mode = new Mode("jogar", "Jogar", Fixtures.Pc, [], null, null, null, Tv: TvAction.On);
+        var saved = setups.Save(Fixtures.UserSetup() with { Revision = 0, Modes = [mode] }, 0);
+        SaveBoth();
+        _service.Forget(Bed, setups);
+        _service.Forget(Room, setups);
+        Assert.Equal(saved.Revision, setups.Current!.Revision);
+        Assert.Equal(TvAction.On, setups.Current.Modes.Single().Tv);
+    }
+
     [Fact]
     public void Escolher_a_entrada_muda_so_uma()
     {

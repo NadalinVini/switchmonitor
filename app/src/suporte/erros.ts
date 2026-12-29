@@ -75,7 +75,8 @@ let fila: Promise<void> = Promise.resolve();
 /** Guarda o erro no celular, já limpo, e o envia só se a pessoa autorizou e há destino. Nunca falha. */
 export function registrar(erro: unknown, { segredos, destino, app = '', etiquetas = {} }: Contexto): Promise<void> {
   const e = erro instanceof Error ? erro : new Error(String(erro));
-  const clean = (t: string) => limpar(t, segredos).slice(0, MAX_TEXT);
+  // Corta antes de limpar: as regras ficam lentas num texto enorme, e isto roda na mesma linha de execução das telas.
+  const clean = (t: string) => limpar(t.slice(0, 2 * MAX_TEXT), segredos).slice(0, MAX_TEXT);
   const registro: Registro = {
     at: new Date().toISOString(),
     tipo: clean(e.name || 'Error'),

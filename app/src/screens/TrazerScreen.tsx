@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useDemo } from '../demo/demo';
 import type { DemoWorld } from '../demo/montar';
 import { convertModes, extraScreens, guessChoice, needsOf, soundOf, suggestionFor, type Choice, type RealPc } from '../demo/trazer';
@@ -210,7 +210,11 @@ export function TrazerScreen({ route, navigation }: AjustesProps<'Trazer'>) {
   const demo = useDemo();
   const { agentId, source: from } = route.params;
   const view = views.find((v) => v.agent.id === agentId);
-  const pc = useMemo(() => (view ? realPcOf(view) : null), [view]);
+  const read = useMemo(() => (view ? realPcOf(view) : null), [view]);
+  // Uma leitura que falhou não pode desmontar a tela: as escolhas se perderiam, e o resultado de "Criar" também.
+  const last = useRef<{ agentId: string; pc: RealPc } | null>(null);
+  if (read) last.current = { agentId, pc: read };
+  const pc = read ?? (last.current?.agentId === agentId ? last.current.pc : null);
   const ready = pc !== null;
   // Fixo enquanto a tela está aberta: o PC é relido várias vezes, e as escolhas não podem se perder.
   const source = useMemo(() => (!ready ? null : from === 'demo' ? demo.world() : suggestionFor(pc!)), [from, ready, agentId]); // eslint-disable-line react-hooks/exhaustive-deps

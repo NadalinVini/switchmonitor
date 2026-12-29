@@ -33,3 +33,18 @@ test('sem um IP de rede local não procura nada', async () => {
   assert.equal(await scanNetwork('203.0.113.9', {}), null);
   assert.equal(await scanNetwork('0.0.0.0', {}), null);
 });
+
+test('sem nada na primeira volta, tenta mais uma: o iPhone pode estar perguntando sobre a rede local', async () => {
+  let pedidos = 0;
+  const fetchReal = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    pedidos++;
+    if (pedidos > 2 * 254 && url === 'http://127.0.0.9:3000/') return new Response('Hello world');
+    throw new Error('bloqueado');
+  }) as typeof fetch;
+  try {
+    assert.deepEqual(await scanNetwork('127.0.0.1', {}), { pcs: 0, tvs: 1 });
+  } finally {
+    globalThis.fetch = fetchReal;
+  }
+});

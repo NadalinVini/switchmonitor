@@ -69,6 +69,8 @@ export function Screen({
       style={{ flex: 1, backgroundColor: t.colors.groupedBg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
       scrollIndicatorInsets={{ bottom }}
       contentContainerStyle={[styles.screenContent, { paddingBottom: bottom }, contentStyle]}
       refreshControl={

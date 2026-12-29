@@ -8,6 +8,8 @@ interface Demo {
   ready: boolean;
   /** O app inteiro está usando o PC de mentira. */
   open: boolean;
+  /** Muda a cada demonstração aberta: começar outra monta o app de novo, sem nada da anterior. */
+  session: number;
   /** Há uma demonstração guardada para continuar ou aproveitar. */
   saved: boolean;
   /** A tela "Monte a sua mesa" está aberta. */
@@ -41,6 +43,7 @@ export function useDemo(): Demo {
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
+  const [session, setSession] = useState(0);
   const [saved, setSaved] = useState(false);
   const [building, setBuilding] = useState(false);
   const [tourSeen, setTourSeen] = useState(false);
@@ -56,6 +59,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const plug = useCallback(
     (from: SavedDemo) => {
       setDemoPc(new DemoPc(from.world, (world) => demo.current && store({ ...demo.current, world })));
+      setSession((n) => n + 1);
       setTourSeen(from.tourSeen);
       setBuilding(false);
       setOpen(true);
@@ -115,8 +119,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Demo>(
-    () => ({ ready, open, saved, building, tourSeen, build, closeBuild, start, resume, exit, erase, markTour, world, takeScan }),
-    [ready, open, saved, building, tourSeen, build, closeBuild, start, resume, exit, erase, markTour, world, takeScan],
+    () => ({ ready, open, session, saved, building, tourSeen, build, closeBuild, start, resume, exit, erase, markTour, world, takeScan }),
+    [ready, open, session, saved, building, tourSeen, build, closeBuild, start, resume, exit, erase, markTour, world, takeScan],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

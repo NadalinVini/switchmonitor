@@ -13,6 +13,7 @@ import { identify } from './src/identity';
 import { isDeskPosition } from './src/modes';
 import { navigationRef, RootNavigator, ScannerProvider } from './src/navigation';
 import { compareLink, parsePairingLink, type PairingInfo } from './src/pairing';
+import { loadState } from './src/storage';
 import { StoreProvider, useStore } from './src/store';
 import { instalarVigia, LimiteDeErro, Vigia } from './src/suporte/Vigia';
 import { useTheme } from './src/theme';
@@ -22,6 +23,8 @@ import { Toast, type ToastMessage } from './src/ui';
 
 /** O link que já foi tratado. Fica fora do componente porque ele é montado de novo ao entrar e sair da demonstração. */
 let handledUrl: string | null = null;
+/** Link que chegou com a demonstração aberta. Sair dela monta o app de novo, e o link novo não volta a ser anunciado. */
+let pendingUrl: string | null = null;
 
 instalarVigia();
 
@@ -34,7 +37,8 @@ function Main() {
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   /** PC que acabou de ser pareado, à espera do convite para criar os primeiros modos. */
   const [invited, setInvited] = useState<string | null>(null);
-  const url = useURL();
+  const announced = useURL();
+  const url = pendingUrl ?? announced;
 
   const pair = useCallback(
     async (info: PairingInfo) => {
@@ -82,9 +86,20 @@ function Main() {
     if (!ready || !url || handledUrl === url) return;
     const info = parsePairingLink(url);
     if (!info) return;
-    // Parear é com o PC de verdade: sai da demonstração, e o link é tratado quando o app normal abrir.
-    if (demo.open) return demo.exit();
     handledUrl = url;
+    if (demo.open) {
+      // Parear é com o PC de verdade: sai da demonstração, e o link é tratado quando o app normal abrir. Mas o Expo Go repete a cada
+      // abertura o link do primeiro QR: um PC já pareado, ou um link que não vale mais, não pode fechar a demonstração.
+      void (async () => {
+        if (compareLink(info, (await loadState()).agents) === 'same') return;
+        if ((await identify(info, 5000))?.kind !== 'ok') return;
+        pendingUrl = url;
+        handledUrl = null;
+        demo.exit();
+      })();
+      return;
+    }
+    pendingUrl = null;
     const change = compareLink(info, views.map((v) => v.agent));
     if (change === 'moved') void pairComputer(info);
     else if (change !== 'same') void pairFromLink(info, change === 'replaces');
@@ -131,10 +146,10 @@ function Main() {
 
 /** A `key` monta tudo de novo ao entrar e sair da demonstração: nenhum estado de um lado passa para o outro. */
 function Root() {
-  const { ready, open } = useDemo();
+  const { ready, open, session } = useDemo();
   if (!ready) return null;
   return (
-    <StoreProvider key={open ? 'demo' : 'real'} demo={open}>
+    <StoreProvider key={open ? `demo:${session}` : 'real'} demo={open}>
       <TourGuideProvider>
         <TutorialProvider>
           <Main />

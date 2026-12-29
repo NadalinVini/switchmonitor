@@ -17,20 +17,20 @@ const view = {
     version: 1, revision: 1,
     computers: [{ id: 'a1b2c3d4e5f6', name: 'PC DO FULANO', kind: 'windows' }, { id: 'mac', name: 'Mac da Ciclana', kind: 'mac' }],
     monitors: [{ id: 'SERIE-MONITOR-1', model: 'ACME Monitor1', supportedInputs: [15], inputs: {} }],
-    modes: [{ id: 'm', name: 'Trabalho secreto', computerId: 'mac', desk: {}, screens: null, audio: null, steam: 'open', hotkey: null }],
+    modes: [{ id: 'trabalho-secreto', name: 'Trabalho secreto', computerId: 'mac', desk: {}, screens: null, audio: null, steam: 'open', hotkey: null }],
   },
   status: null,
 } as unknown as AgentView;
-const PESSOAIS = [TOKEN, 'a1b2c3d4e5f6', 'FULANO', 'Ciclana', '192.168.1.10', 'SERIE-MONITOR-1', 'ACME', 'Trabalho secreto', 'AA:BB:CC:DD:EE:FF', 'pessoa@exemplo.com'];
+const PESSOAIS = [TOKEN, 'a1b2c3d4e5f6', 'FULANO', 'Ciclana', '192.168.1.10', 'SERIE-MONITOR-1', 'ACME', 'Trabalho secreto', 'trabalho-secreto', 'AA:BB:CC:DD:EE:FF', 'pessoa@exemplo.com'];
 const semDados = (texto: string) => {
   for (const p of PESSOAIS) assert.ok(!texto.includes(p), `vazou: ${p}`);
 };
 
 test('a limpeza tira tudo o que identifica a pessoa ou a rede', () => {
-  const sujo = `PC DO FULANO ${TOKEN} em http://192.168.1.10:7480/setup (DESKTOP-FULANO.local) AA:BB:CC:DD:EE:FF aa-bb-cc-dd-ee-ff SERIE-MONITOR-1 ACME Monitor1 C:\\Users\\Fulano\\x.ts /Users/fulano/y pessoa@exemplo.com uuid:1234-5678 fe80::1ff:fe23:4567:890a`;
+  const sujo = `PC DO FULANO ${TOKEN} em http://192.168.1.10:7480/setup (DESKTOP-FULANO.local) AA:BB:CC:DD:EE:FF aa-bb-cc-dd-ee-ff SERIE-MONITOR-1 ACME Monitor1 C:\\Users\\Fulano Beltrano\\x.ts /Users/fulano/y pessoa@exemplo.com uuid:1234-5678 fe80::1ff:fe23:4567:890a`;
   const limpo = limpar(sujo, segredosDe([view]));
   semDados(limpo);
-  assert.doesNotMatch(limpo, /fulano|uuid:1234|fe80/i);
+  assert.doesNotMatch(limpo, /fulano|beltrano|uuid:1234|fe80/i);
   assert.match(limpo, /setup/, 'o que ajuda a achar o erro continua');
 });
 
@@ -138,4 +138,14 @@ test('uma falha ao enviar não derruba o app', async () => {
 
 test('endereço do Sentry malformado não envia', () => {
   for (const d of ['', 'lixo', 'https://sem-chave.exemplo.com/1', 'http://k@inseguro.exemplo.com/1']) assert.equal(sentryUrl(d), null, d);
+});
+
+test('uma mensagem gigante não trava o app', async () => {
+  const antes = Date.now();
+  await registrar(new Error('a1'.repeat(100_000)), { segredos: [], destino: '' });
+  assert.ok(Date.now() - antes < 500, `levou ${Date.now() - antes} ms`);
+});
+
+test('o id de um modo também é nome: sai junto', () => {
+  assert.ok(!limpar('Modo "trabalho-secreto" não existe.', segredosDe([view])).includes('trabalho-secreto'));
 });

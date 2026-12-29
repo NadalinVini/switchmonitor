@@ -13,7 +13,8 @@ export function segredosDe(views: AgentView[]): string[] {
     /^\w+:\/\/([^/:]+)/.exec(agent.agentUrl)?.[1],
     ...(setup?.computers.flatMap((c) => [c.name, c.id]) ?? []),
     ...(setup?.monitors.flatMap((m) => [m.id, m.model]) ?? []),
-    ...(setup?.modes.map((m) => m.name) ?? []),
+    // O id de um modo é o nome dele em minúsculas.
+    ...(setup?.modes.flatMap((m) => [m.name, m.id]) ?? []),
     ...(status?.displays?.flatMap((d) => [d.id, d.name]) ?? []),
     ...(status?.audio?.flatMap((a) => [a.id, a.name]) ?? []),
   ]);
@@ -27,7 +28,7 @@ const REGRAS: [RegExp, string][] = [
   [/\b(?:[0-9a-f]{1,4}:|:){3,7}[0-9a-f]{0,4}\b/gi, '[ip]'],
   [/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '[ip]'],
   [/\b[\w-]+\.local\b/gi, '[nome].local'],
-  [/([A-Z]:\\Users\\|\/Users\/|\/home\/)[^\\/\s]+/gi, '$1[usuario]'],
+  [/([A-Z]:\\Users\\|\/Users\/|\/home\/)[^\\/\r\n]+/gi, '$1[usuario]'],
   // Chaves e tokens que o app não conhece: compridos, com letras e números misturados.
   [/\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{20,}\b/g, '[chave]'],
 ];

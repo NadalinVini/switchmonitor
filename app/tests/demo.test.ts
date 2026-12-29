@@ -159,3 +159,14 @@ test('com duas TVs, cada modo liga uma e desliga a outra', async () => {
   await agent.tvForget(demoComputer, sala.id);
   assert.deepEqual((await agent.tvs(demoComputer)).map((t) => t.name), ['TV do quarto']);
 });
+
+test('um PC de mentira trocado por outro não grava mais nada', async () => {
+  let gravou = 0;
+  const velho = new DemoPc(buildWorld(MESA_CHEIA), () => gravou++, { lagMs: 0, applyMs: 0, bootMs: 0 });
+  setDemoPc(velho);
+  await agent.restart(demoComputer);
+  const antes = gravou;
+  abrir(MESA_CHEIA);
+  await new Promise((ok) => setTimeout(ok, 5));
+  assert.equal(gravou, antes);
+});

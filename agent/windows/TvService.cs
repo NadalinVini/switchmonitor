@@ -160,9 +160,12 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
         try
         {
             var list = await displays.ListAsync();
-            var others = store.All.Where(t => t.Id != tv.Id).Select(t => t.DisplayId).OfType<string>().ToList();
-            // Com mais de uma TV, a tela já conhecida dela vale antes do palpite.
-            screen = (others.Count > 0 ? list.FirstOrDefault(d => d.Id == tv.DisplayId) : null) ?? TvRules.FindDisplay(list, others);
+            var others = store.All.Where(t => t.Id != tv.Id).ToList();
+            // Com mais de uma TV, vale a tela já conhecida. Só palpita se todas as outras já têm a sua: uma TV desligada pode sumir da
+            // lista do Windows, e a que sobrou não é necessariamente esta.
+            screen = others.Count == 0 ? TvRules.FindDisplay(list)
+                : list.FirstOrDefault(d => d.Id == tv.DisplayId)
+                    ?? (others.All(t => t.DisplayId is not null) ? TvRules.FindDisplay(list, others.Select(t => t.DisplayId!).ToList()) : null);
         }
         catch (DisplayUnavailableException) { return tv; }
         if (screen is null) return tv;
@@ -224,6 +227,14 @@ public sealed class TvService(TvStore store, ITvFinder finder, ITvLink link, IWa
     public TvStatus? SetInput(int? hdmi, string? id = null) =>
         Find(id) is { } tv && store.Update(tv.Id, t => t with { ManualInput = hdmi }) is { } saved ? Describe(saved, null) : null;
 
-    /// <summary>null = a primeira TV.</summary>
-    public void Forget(string? id = null) => store.Forget(id);
+    /// <summary>
+    /// null = a primeira TV. Num modo, <c>tv</c> quer dizer "a primeira": se ela sai e outra toma o lugar, os modos dela passam a citar
+    /// o id, para falharem nesse passo em vez de mexer na outra TV.
+    /// </summary>
+    public void Forget(string? id = null, SetupStore? setups = null)
+    {
+        var tvs = store.All;
+        if (tvs.Count > 1 && (id is null || id == tvs[0].Id)) setups?.Update(s => SetupRules.WithTvPinned(s, tvs[0].Id));
+        store.Forget(id);
+    }
 }

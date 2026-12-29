@@ -17,6 +17,21 @@ export function tvActions(mode: Mode): { id: string | null; action: TvAction }[]
   return mode.tv ? [{ id: null, action: mode.tv }] : [];
 }
 
+/** O que o modo faz com a TV `id`. `connected`: ids das TVs do PC, na ordem; o campo `tv` vale para a primeira. */
+export function tvActionOf(mode: Mode, id: string, connected: string[]): TvAction | null {
+  if (Object.keys(mode.tvs ?? {}).length > 0) return mode.tvs![id] ?? null;
+  return connected.length === 0 || connected[0] === id ? (mode.tv ?? null) : null;
+}
+
+/** Muda a ação de uma TV. Com uma TV só, usa o campo `tv`; com mais, `tvs`, sem as TVs que não existem mais. */
+export function withTvAction(mode: Mode, id: string, action: TvAction | null, connected: string[]): Mode {
+  // Um agente anterior à 0.12.0 não manda o campo `tvs`, e não o recebe.
+  const none = mode.tvs === undefined ? {} : { tvs: null };
+  if (connected.length <= 1) return { ...mode, ...none, tv: action };
+  const next = Object.fromEntries(connected.map((c) => [c, c === id ? action : tvActionOf(mode, c, connected)] as const).filter((e): e is [string, TvAction] => e[1] !== null));
+  return { ...mode, tv: null, tvs: Object.keys(next).length > 0 ? next : null };
+}
+
 /** "Liga a TV", "Liga uma TV e desliga a outra"… o cadastro não guarda o nome das TVs. */
 export function tvSummary(mode: Mode): string | null {
   const actions = tvActions(mode);

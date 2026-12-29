@@ -14,9 +14,9 @@ let naDemo = false;
 let perguntar: (() => void) | null = null;
 
 /** Na demonstração nada é guardado nem enviado. */
-function anotar(erro: unknown, etiquetas: Record<string, string>): void {
-  if (naDemo) return;
-  void registrar(erro, { segredos, destino: SUPORTE.erros, app: VERSAO, etiquetas }).then(() => perguntar?.());
+function anotar(erro: unknown, etiquetas: Record<string, string>): Promise<void> {
+  if (naDemo) return Promise.resolve();
+  return registrar(erro, { segredos, destino: SUPORTE.erros, app: VERSAO, etiquetas }).then(() => perguntar?.());
 }
 
 interface Globais {
@@ -32,10 +32,19 @@ export function instalarVigia(): void {
   const g = globalThis as Globais;
   const antes = g.ErrorUtils?.getGlobalHandler();
   g.ErrorUtils?.setGlobalHandler((e, fatal) => {
-    anotar(e, { origem: fatal ? 'fatal' : 'js' });
-    antes?.(e, fatal);
+    const anotado = anotar(e, { origem: fatal ? 'fatal' : 'js' });
+    if (!fatal) return antes?.(e, fatal);
+    // O tratamento padrão de um erro fatal fecha o app: espera a anotação chegar ao armazenamento, com limite.
+    let feito = false;
+    const seguir = () => {
+      if (feito) return;
+      feito = true;
+      antes?.(e, fatal);
+    };
+    void anotado.then(seguir);
+    setTimeout(seguir, 1000);
   });
-  if (!__DEV__) g.HermesInternal?.enablePromiseRejectionTracker?.({ allRejections: true, onUnhandled: (_, e) => anotar(e, { origem: 'promessa' }) });
+  if (!__DEV__) g.HermesInternal?.enablePromiseRejectionTracker?.({ allRejections: true, onUnhandled: (_, e) => void anotar(e, { origem: 'promessa' }) });
 }
 
 /** Acompanha o app: mantém a lista do que não pode sair, anota modos que falharam e, no primeiro erro, pergunta se pode enviar. */
@@ -55,7 +64,7 @@ export function Vigia() {
     const erro = new Error(falhas.map((s) => `${s.kind}: ${s.message ?? s.reason ?? 'sem motivo'}`).join('; ') || (lastResult.result.error ?? 'sem motivo'));
     erro.name = 'ModoFalhou';
     erro.stack = undefined;
-    anotar(erro, { origem: 'modo', passos: falhas.map((s) => s.kind).join(',') });
+    void anotar(erro, { origem: 'modo', passos: falhas.map((s) => s.kind).join(',') });
   }, [lastResult]);
 
   useEffect(() => {
@@ -85,7 +94,7 @@ export class LimiteDeErro extends Component<{ children: ReactNode }, { quebrou: 
   state = { quebrou: false };
   static getDerivedStateFromError = () => ({ quebrou: true });
   componentDidCatch(erro: Error) {
-    anotar(erro, { origem: 'tela' });
+    void anotar(erro, { origem: 'tela' });
   }
   render() {
     if (!this.state.quebrou) return this.props.children;
