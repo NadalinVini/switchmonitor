@@ -1,6 +1,6 @@
 # Tutorial guiado
 
-[index.html](index.html) ensina a usar o app: abra no navegador (dois cliques bastam, sem internet nem servidor). É uma réplica das telas do **app 0.11.2** com dados de exemplo; nada nela fala com o PC.
+[index.html](index.html) ensina a usar o app: abra no navegador (dois cliques bastam, sem internet nem servidor). É uma réplica das telas do **app 0.19.0** com dados de exemplo; nada nela fala com o PC.
 
 - **Tour guiado:** 27 paradas, do pareamento aos Ajustes. **Explorar:** toque em qualquer parte (61 itens). **Sem tutorial:** a réplica responde ao toque.
 - `index.html#gt-ligar` abre direto num item (os ids estão no `roteiro.json`).

@@ -14,7 +14,7 @@ interface Fact {
 const BIG_PICTURE_VERB = { open: 'Abre', close: 'Fecha' } as const;
 
 /** O que o modo muda, um item por assunto: para onde vão os monitores, telas ligadas, som, TV, Steam, Hydra e tecla. */
-function modeFacts(mode: Mode, setup: Setup): Fact[] {
+export function modeFacts(mode: Mode, setup: Setup): Fact[] {
   const facts: Fact[] = [];
   const computer = (id: string) => setup.computers.find((c) => c.id === id);
   const desk = setup.monitors.filter((m) => mode.desk[m.id] !== undefined).map((m) => ({ monitor: m, to: mode.desk[m.id] }));

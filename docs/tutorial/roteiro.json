@@ -1,18 +1,22 @@
 {
-  "meta": {"titulo": "Tutorial guiado do SwitchMonitor", "modo": "replica", "app": "0.18.0"},
+  "meta": {"titulo": "Tutorial guiado do SwitchMonitor", "modo": "replica", "app": "0.19.0"},
   "storageKey": "switchmonitor-tutorial",
   "dockMount": "#gt-dock",
   "startView": "telas",
   "stickyOffset": 100,
-  "areas": {"_": "App", "parear": "No PC", "inicio": "Primeira vez", "telas": "Telas", "desligado": "Telas", "modo": "Editor de modo"},
+  "areas": {"_": "App", "parear": "No PC", "inicio": "Primeira vez", "telas": "Telas", "monitor": "Telas", "energia-agora": "Telas", "lista": "Telas", "desligado": "Telas", "modo": "Editor de modo"},
   "views": [
     {"id": "parear", "label": "No PC: parear"},
     {"id": "inicio", "label": "Primeira vez no app"},
     {"id": "telas", "label": "Telas"},
+    {"id": "monitor", "label": "Telas: janela do monitor"},
+    {"id": "energia-agora", "label": "Telas: desligar e reiniciar"},
+    {"id": "lista", "label": "Telas: todos os modos"},
     {"id": "desligado", "label": "Telas, com o PC desligado"},
     {"id": "ajustes", "label": "Ajustes"},
     {"id": "monitores", "label": "Ajustes: Monitores"},
     {"id": "modos", "label": "Ajustes: Modos"},
+    {"id": "ordem", "label": "Ajustes: ordem dos modos"},
     {"id": "modo", "label": "Ajustes: editor de modo"},
     {"id": "energia", "label": "Ajustes: Ao desligar o PC"},
     {"id": "computadores", "label": "Ajustes: Computadores"},
@@ -22,10 +26,10 @@
     {"id": "avancado", "label": "Ajustes: Avançado"}
   ],
   "welcome": {
-    "eyebrow": "SwitchMonitor 0.11.2",
+    "eyebrow": "SwitchMonitor 0.19.0",
     "title": "Troque as telas entre o PC e o Mac <em>com um toque.</em>",
     "text": "Esta é uma cópia do app, com dados de exemplo: pode tocar à vontade, nada muda nas suas telas. Tudo fica apagado; toque em qualquer parte para acender e ler o que ela faz.",
-    "tourSub": "26 paradas: parear, trocar as telas, ligar, desligar e ajustar."
+    "tourSub": "29 paradas: parear, trocar as telas, ligar, desligar e ajustar."
   },
   "tips": {
     "bandeja": {
@@ -67,53 +71,65 @@
       "body": "<b>Telas</b> é o dia a dia: trocar, ligar e desligar. <b>Ajustes</b> é para preparar as coisas, e depois você quase não volta lá."
     },
     "mesa": {
-      "view": "telas", "kind": "Área", "title": "Monitores", "click": false,
-      "body": "Qual computador os monitores mostram agora. É o que você mais vai usar."
-    },
-    "mesa-troca": {
-      "view": "telas", "kind": "Seletor", "title": "Trocar todos os monitores",
-      "body": "Um botão por computador. Um toque passa todos os monitores para ele. Fica marcado o que eles mostram agora; com os monitores divididos, nenhum.",
-      "steps": ["Toque em <b>Mac</b> para trabalhar ou em <b>PC</b> para voltar ao Windows.", "Espere os monitores trocarem de entrada."],
-      "notes": [["req", "O PC precisa estar ligado, mesmo para ir para o Mac: é ele que manda a troca."]]
-    },
-    "mesa-linha": {
-      "view": "telas", "kind": "Indicador", "title": "O que os monitores mostram",
-      "body": "Diz em qual computador estão os monitores. Se não estiverem todos no mesmo, diz onde está cada um.",
-      "steps": ["Toque na linha para abrir o controle de cada monitor.", "Toque de novo para fechar."]
+      "view": "telas", "kind": "Área", "title": "Seus monitores", "click": false,
+      "body": "O desenho mostra qual computador está em cada monitor agora.",
+      "steps": ["Toque num monitor para trocar o computador dele, ou para passar todos de uma vez."]
     },
     "mesa-monitor": {
-      "view": "telas", "kind": "Seletor", "title": "Um monitor de cada vez",
-      "body": "Troca só um monitor. Serve para deixar um no PC e o outro no Mac.",
-      "notes": [["tip", "“(última troca)” embaixo do nome aparece quando o PC não consegue ler o monitor: o app mostra o último pedido que ele mandou."]]
+      "view": "monitor", "kind": "Seletor", "title": "Um monitor de cada vez",
+      "body": "Escolha qual computador aparece neste monitor. A troca acontece na hora, e a janela fecha.",
+      "notes": [["req", "O PC precisa estar ligado, mesmo para ir para o Mac: é ele que manda a troca."], ["tip", "Alguns monitores não deixam o PC ler a entrada. Aí vale a última troca que ele mandou, e a janela avisa."]]
+    },
+    "mesa-troca": {
+      "view": "monitor", "kind": "Botão", "title": "Passar os dois de uma vez",
+      "body": "Manda todos os monitores para o mesmo computador. Só aparece quando muda alguma coisa: com os dois no PC, só há o botão do Mac."
     },
     "estado-pc": {
-      "view": "telas", "kind": "Indicador", "title": "Estado do PC",
-      "body": "<b>Conectado</b>: pronto para receber pedidos. <b>Conectando…</b> ou <b>Procurando…</b>: espere um pouco. <b>Sem resposta</b>: desligado ou fora da rede.",
+      "view": "telas", "kind": "Botão", "title": "Estado do PC",
+      "body": "<b>PC conectado</b>: pronto para receber pedidos. <b>Conectando…</b> ou <b>Procurando…</b>: espere um pouco. <b>PC sem resposta</b>: desligado ou fora da rede.",
+      "steps": ["Com ele conectado, toque para desligar ou reiniciar."],
       "notes": [["tip", "Puxe a tela para baixo para atualizar na hora."]]
     },
     "modos-grade": {
       "view": "telas", "kind": "Área", "title": "Modos", "click": false,
-      "body": "Cada botão prepara várias coisas de uma vez: monitores, telas ligadas, som, TV, Steam e Hydra. Um toque aplica, sem pedir confirmação."
+      "body": "Cada botão prepara várias coisas de uma vez: monitores, telas ligadas, som, TV, Steam e Hydra. Um toque aplica, sem pedir confirmação.",
+      "notes": [["tip", "Os retângulos são os seus monitores: azul mostra o PC, claro mostra o Mac e escuro fica desligado no Windows."], ["tip", "Quando não cabem todos, o último lugar vira o botão <b>Mais</b>."]]
     },
     "modo-ativo": {
-      "view": "telas", "kind": "Modo", "title": "Modo ativo",
-      "body": "A borda e o ponto verdes mostram o modo que está valendo agora. O texto pequeno resume o que ele faz e a tecla que o aplica no teclado do PC."
+      "view": "telas", "kind": "Modo", "title": "Modo em uso",
+      "body": "A borda e o visto verdes mostram o modo que está valendo agora. O texto pequeno resume o que ele faz."
     },
     "modo-tv": {
       "view": "telas", "kind": "Modo", "title": "Aplicar um modo",
       "body": "Neste exemplo, os monitores vão para o Mac, a TV liga, o som sai por ela e o Steam abre em tela cheia.",
-      "steps": ["Toque uma vez no modo.", "Espere: o botão mostra “Aplicando…”.", "O visto verde diz que deu certo. Um X vermelho traz o motivo logo abaixo."],
-      "notes": [["tip", "Se a saída de som do modo não estiver disponível, o app pergunta qual usar no lugar."], ["tip", "Segure um modo para editar ou excluir. Dá para marcar vários e desfazer."]]
+      "steps": ["Toque uma vez no modo.", "Espere: o botão mostra “Aplicando…”.", "O visto verde diz que deu certo. Se algo falhar, a borda fica vermelha e uma janela mostra o motivo."],
+      "notes": [["tip", "Se a saída de som do modo não estiver disponível, o app pergunta qual usar no lugar."], ["tip", "Segure um modo para ver tudo o que ele muda, editar ou excluir."]]
     },
-    "estado-mac": {
-      "view": "telas", "kind": "Indicador", "title": "Estado do Mac",
-      "body": "Diz se os monitores estão com ele: <b>Nos monitores</b>, <b>Em parte dos monitores</b> ou <b>Fora dos monitores</b>. Não diz se o Mac está ligado."
+    "ver-todos": {
+      "view": "telas", "kind": "Botão", "title": "Ver todos",
+      "body": "Abre a lista completa dos modos, inclusive os que não couberam na tela."
+    },
+    "lista-modos": {
+      "view": "lista", "kind": "Lista", "title": "Todos os modos",
+      "body": "Tocar numa linha aplica o modo, como na tela principal."
+    },
+    "lista-info": {
+      "view": "lista", "kind": "Botão", "title": "Detalhes do modo",
+      "body": "Mostra tudo o que o modo muda, com os botões para editar e excluir."
+    },
+    "lista-selecionar": {
+      "view": "lista", "kind": "Botão", "title": "Excluir vários",
+      "body": "Marque os modos que não quer mais e toque em Excluir. Dá para desfazer por alguns segundos."
     },
     "desligar": {
-      "view": "telas", "kind": "Botão", "title": "Desligar o PC",
-      "body": "Desliga o PC de verdade, uns 5 segundos depois de você confirmar.",
-      "steps": ["Salve o que estiver aberto no PC.", "Toque em <b>Desligar o PC</b>.", "Confirme em <b>Desligar</b>."],
+      "view": "energia-agora", "kind": "Botão", "title": "Desligar o PC",
+      "body": "Desliga o PC de verdade, uns 5 segundos depois do toque.",
+      "steps": ["Salve o que estiver aberto no PC.", "Na aba Telas, toque em <b>PC conectado</b>.", "Toque em <b>Desligar o PC</b>."],
       "notes": [["req", "Os programas fecham sem salvar. Confira antes se alguém está usando o PC."], ["tip", "Por padrão, os monitores passam para o Mac antes de o PC desligar."]]
+    },
+    "reiniciar": {
+      "view": "energia-agora", "kind": "Botão", "title": "Reiniciar o PC",
+      "body": "Para quando as telas do PC ficam pretas e não voltam. Os programas também fecham sem salvar."
     },
     "sem-resposta": {
       "view": "desligado", "kind": "Indicador", "title": "Sem resposta",
@@ -122,7 +138,7 @@
     "ligar": {
       "view": "desligado", "kind": "Botão", "title": "Ligar o PC",
       "body": "Liga o PC pela rede. Só aparece quando ele não responde.",
-      "steps": ["Toque em <b>Ligar o PC</b>.", "Deixe o app aberto até a barra terminar.", "Quando os modos voltarem, escolha um: o PC não aplica nenhum sozinho."],
+      "steps": ["Toque em <b>Ligar o PC</b>.", "Deixe o app aberto até o anel fechar.", "Quando os modos voltarem, escolha um: o PC não aplica nenhum sozinho."],
       "notes": [["req", "Precisa da ponte no Mac configurada, com o Mac ligado, ou de um atalho no app Atalhos. O PC também precisa ter sido preparado uma vez para ligar pela rede."], ["tip", "Se ainda não configurou, o app mostra o botão <b>Ver como configurar</b>."]]
     },
     "espera": {
@@ -203,7 +219,17 @@
     },
     "modos-lista": {
       "view": "modos", "kind": "Lista", "title": "Seus modos",
-      "body": "Cada linha mostra o que o modo muda. O verde é o que está ativo. Tocar aqui abre o modo para editar; para aplicar, use a aba Telas."
+      "body": "Cada linha mostra o que o modo muda. O verde é o que está em uso. Tocar aqui abre o modo para editar; para aplicar, use a aba Telas."
+    },
+    "modos-ordem": {
+      "view": "modos", "kind": "Ajuste", "title": "Ordem dos modos",
+      "body": "Escolha quais modos vêm primeiro na aba Telas."
+    },
+    "ordem-lista": {
+      "view": "ordem", "kind": "Lista", "title": "Arraste para ordenar",
+      "body": "O primeiro da lista é o primeiro da aba Telas. Salva sozinho quando você solta.",
+      "steps": ["Segure a alça à direita do modo.", "Arraste para cima ou para baixo e solte."],
+      "notes": [["tip", "Quando não cabem todos na aba Telas, os últimos ficam no botão <b>Mais</b>."]]
     },
     "modo-novo": {
       "view": "modos", "kind": "Botão", "title": "Criar um modo",
@@ -217,7 +243,7 @@
     },
     "modos-posicoes": {
       "view": "modos", "kind": "Lista", "title": "Troca dos monitores",
-      "body": "Modos que só passam todos os monitores para um computador. Como os botões de Monitores já fazem isso, eles não viram modo na aba Telas, mas podem ter tecla."
+      "body": "Modos que só passam todos os monitores para um computador. Como tocar num monitor já faz isso, eles não aparecem na aba Telas, mas podem ter tecla."
     },
     "ed-nome": {
       "view": "modo", "kind": "Campo", "title": "Nome do modo",
@@ -285,7 +311,7 @@
     },
     "co-adicionar": {
       "view": "computadores", "kind": "Área", "title": "Adicionar um computador",
-      "body": "Só para outro computador ligado por cabo aos mesmos monitores. Ele passa a aparecer em Monitores, na aba Telas.",
+      "body": "Só para outro computador ligado por cabo aos mesmos monitores. Ele passa a aparecer quando você toca num monitor, na aba Telas.",
       "steps": ["Escolha <b>Mac</b> ou <b>Windows</b> e dê um nome.", "Em Ajustes → Monitores, confira a entrada dele."]
     },
     "co-qr": {
@@ -329,5 +355,5 @@
       "body": "Apaga os pareamentos deste celular, depois de confirmar. Os modos e monitores continuam no PC, e basta ler o QR code para voltar."
     }
   },
-  "tour": ["bandeja", "qr", "parear-botao", "abas", "mesa", "mesa-troca", "mesa-linha", "mesa-monitor", "estado-pc", "modos-grade", "modo-ativo", "modo-tv", "desligar", "sem-resposta", "ligar", "espera", "aj-modos", "modo-novo", "ed-telas", "ed-som", "ed-tv", "ed-tecla", "en-mesa", "aj-computadores", "co-qr", "mon-entrada", "hi-lista"]
+  "tour": ["bandeja", "qr", "parear-botao", "abas", "modos-grade", "modo-ativo", "modo-tv", "ver-todos", "mesa", "mesa-monitor", "mesa-troca", "estado-pc", "desligar", "sem-resposta", "ligar", "espera", "aj-modos", "modos-ordem", "ordem-lista", "modo-novo", "ed-telas", "ed-som", "ed-tv", "ed-tecla", "en-mesa", "aj-computadores", "co-qr", "mon-entrada", "hi-lista"]
 }

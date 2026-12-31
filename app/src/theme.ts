@@ -22,6 +22,11 @@ export type ThemeColors = {
   greenText: string;
   orangeText: string;
   redText: string;
+  /** Desenho dos monitores: a moldura, a tela com o próprio PC, com outro computador e desligada. */
+  screenFrame: string;
+  screenSelf: string;
+  screenOther: string;
+  screenOff: string;
 };
 
 /** Cantos do app: `small` ícones; `medium` botões e campos; `large` cartões, listas e avisos. Sempre com curva contínua. */
@@ -58,6 +63,10 @@ const light: ThemeColors = {
   greenText: '#1F7A35',
   orangeText: '#C93400',
   redText: '#D70015',
+  screenFrame: '#1F1F1F',
+  screenSelf: '#0A6FE0',
+  screenOther: '#E5E5EA',
+  screenOff: '#3A3A3C',
 };
 
 const dark: ThemeColors = {
@@ -78,6 +87,10 @@ const dark: ThemeColors = {
   greenText: '#30D158',
   orangeText: '#FF9F0A',
   redText: '#FF6961',
+  screenFrame: '#5A5A5E',
+  screenSelf: '#0A6FE0',
+  screenOther: '#E5E5EA',
+  screenOff: '#2C2C2E',
 };
 
 /** Escala de texto do iOS (Dynamic Type no tamanho padrão); títulos com tracking levemente negativo. */

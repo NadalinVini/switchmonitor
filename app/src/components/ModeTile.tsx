@@ -2,27 +2,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { error as hapticError, success, tapLight } from '../feedback';
-import { useModeSelection } from '../modeSelection';
 import { modeSummary } from '../modes';
+import { abreJogo, ligaTv, miniatura } from '../painel';
 import { useStore, type AgentView } from '../store';
 import { RADIUS, useTheme } from '../theme';
-import type { Mode, Setup } from '../types';
+import type { Mode, ModeRunResult, Setup } from '../types';
 import { PressableScale } from '../ui';
+import { modeIcon } from './ModeFacts';
+import { Miniatura } from './Monitores';
 
 /**
- * Botão grande de um modo. Encolhe na hora ao tocar, mostra o progresso nele mesmo e termina com um visto
- * (vibração de sucesso) ou um x (vibração de erro); o detalhe da falha aparece logo abaixo da grade.
- * Segurar começa a seleção para editar ou excluir (ModeSelectionBar); com ela aberta, o toque só marca.
+ * Botão de um modo: em cima, como a mesa fica; embaixo, o nome e o que ele muda. Um toque aplica: encolhe na hora, mostra o progresso
+ * nele mesmo e termina com um visto ou em vermelho. Em vermelho, o toque abre o que falhou. Segurar abre os detalhes.
  */
-export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup: Setup; mode: Mode; large?: boolean }) {
+export function ModeTile({ view, setup, mode, linhas, desligado, onDetalhes, onFalha }: { view: AgentView; setup: Setup; mode: Mode; /** Linhas de descrição; undefined (texto grande) = o nome e a descrição inteiros. */ linhas: number | undefined; desligado: boolean; onDetalhes: () => void; onFalha: (falha: ModeRunResult) => void }) {
   const t = useTheme();
   const { applying, applyMode, lastResult } = useStore();
-  const { selection, start, toggle } = useModeSelection();
   const busy = applying?.agentLocalId === view.agent.id && applying.modeId === mode.id;
   const active = !!view.status?.activeModes.includes(mode.id);
-  const selecting = selection !== null;
-  const selected = selection?.agentId === view.agent.id && selection.ids.includes(mode.id);
-  const disabled = !!applying || view.link !== 'online' || (selecting && selection.agentId !== view.agent.id);
+  const disabled = desligado || !!applying;
   const result = lastResult?.agentLocalId === view.agent.id && lastResult.result.modeId === mode.id ? lastResult.result : null;
   const [justDone, setJustDone] = useState(false);
   const wasBusy = useRef(false);
@@ -46,66 +44,97 @@ export function ModeTile({ view, setup, mode, large }: { view: AgentView; setup:
   }, [busy, result]);
 
   const failed = !!result && !result.ok && !busy;
-  // "Ativo" é a borda e o ponto verdes; o texto continua dizendo o que o modo faz.
-  const hint = busy ? 'Aplicando…' : failed ? 'Não deu tudo certo' : modeSummary(mode, setup);
-  const border = selecting ? (selected ? t.colors.tint : 'transparent') : failed ? t.colors.red : active || justDone ? t.colors.green : 'transparent';
-  const hold = () => {
-    tapLight();
-    start(view.agent.id, mode.id);
-  };
+  const on = !failed && !busy && (active || justDone);
+  const summary = modeSummary(mode, setup);
+  const hint = busy ? 'Aplicando…' : failed ? 'Não deu tudo certo. Toque para ver.' : summary;
+  const telas = miniatura(mode, setup, view.agent.agentId);
+  const tv = ligaTv(mode);
+  const jogo = abreJogo(mode);
 
   return (
     <PressableScale
-      accessibilityLabel={selecting ? mode.name : `Aplicar o modo ${mode.name}`}
-      accessibilityHint={active && !busy && !failed ? `Ativo agora. ${hint}` : hint}
-      // O papel não muda na seleção: ela começa no meio de um toque, e na web trocar o papel recria o elemento.
-      accessibilityState={{ disabled, busy, selected: selecting ? selected : active }}
-      accessibilityActions={selecting ? undefined : [{ name: 'select', label: 'Editar ou excluir' }]}
-      onAccessibilityAction={(e) => e.nativeEvent.actionName === 'select' && hold()}
+      fill
+      accessibilityLabel={failed ? mode.name : `Aplicar o modo ${mode.name}`}
+      accessibilityHint={active && !busy && !failed ? `Em uso. ${hint}` : hint}
+      accessibilityState={{ disabled, busy, selected: active }}
+      accessibilityActions={[{ name: 'details', label: 'Ver, editar ou excluir' }]}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === 'details' && onDetalhes()}
       disabled={disabled}
-      // Sempre definido: o React Native só cancela o toque de quem segurou se ainda houver um onLongPress ao soltar. Sem isto, soltar
-      // o dedo contaria como um toque e desmarcaria o modo.
       onLongPress={() => {
-        if (!selecting) hold();
+        tapLight();
+        onDetalhes();
       }}
       onPress={() => {
         tapLight();
-        if (selecting) toggle(mode.id);
-        else applyMode(view.agent.id, mode.id);
+        if (failed && result) onFalha(result);
+        else void applyMode(view.agent.id, mode.id);
       }}
-      style={[styles.tile, { backgroundColor: t.colors.cellBg, borderColor: border, opacity: disabled && !busy ? 0.45 : 1 }]}
+      style={[styles.tile, { backgroundColor: t.colors.cellBg, borderColor: failed ? t.colors.red : on ? t.colors.green : 'transparent', opacity: disabled && !busy ? 0.45 : 1 }]}
     >
       <View style={styles.top}>
-        <Text style={[t.type.headline, styles.name, { color: t.colors.label }]}>{mode.name}</Text>
-        {selecting ? (
-          <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={selected ? t.colors.tint : t.colors.tertiary} />
-        ) : busy ? (
+        <View style={styles.icons}>
+          {telas && <Miniatura telas={telas} />}
+          {tv && <Ionicons name="tv" size={19} color={t.colors.secondary} />}
+          {jogo && (telas?.length ?? 0) < 4 && <Ionicons name="game-controller" size={19} color={t.colors.secondary} />}
+          {!telas && !tv && !jogo && <Ionicons name={modeIcon(mode)} size={19} color={t.colors.secondary} />}
+        </View>
+        {busy ? (
           <ActivityIndicator size="small" color={t.colors.secondary} />
         ) : failed ? (
-          <Ionicons name="close-circle" size={22} color={t.colors.red} />
-        ) : justDone ? (
-          <Ionicons name="checkmark-circle" size={22} color={t.colors.green} />
-        ) : (
-          <View style={[styles.led, { backgroundColor: active ? t.colors.green : t.colors.fill }]} />
-        )}
+          <Ionicons name="alert-circle" size={21} color={t.colors.red} />
+        ) : on ? (
+          <Ionicons name="checkmark-circle" size={21} color={t.colors.green} />
+        ) : null}
       </View>
-      {/* Altura fixa de 3 linhas: os botões da mesma fileira ficam iguais. */}
-      <Text style={[t.type.caption, { color: failed ? t.colors.redText : t.colors.secondary }, !large && styles.hint]} numberOfLines={large ? undefined : 3}>
-        {hint}
-      </Text>
-      {!!mode.hotkey && (
-        <Text style={[t.type.caption, { color: t.colors.secondary, marginTop: 4 }]} numberOfLines={large ? undefined : 1}>
-          {mode.hotkey}
+      <View>
+        <Text numberOfLines={linhas && 1} style={[t.type.headline, { color: t.colors.label }]}>
+          {mode.name}
         </Text>
-      )}
+        <Text numberOfLines={linhas} style={[t.type.caption, styles.hint, { color: failed ? t.colors.redText : t.colors.secondary }]}>
+          {hint}
+        </Text>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** O último lugar, quando não cabem todos: abre a lista completa. Se o modo em uso está lá dentro, o botão diz qual é. */
+export function MaisModos({ view, modos, linhas, desligado, onPress }: { view: AgentView; modos: Mode[]; linhas: number | undefined; desligado: boolean; onPress: () => void }) {
+  const t = useTheme();
+  const { applying } = useStore();
+  const aplicando = modos.find((m) => applying?.agentLocalId === view.agent.id && applying.modeId === m.id);
+  const emUso = modos.find((m) => view.status?.activeModes.includes(m.id));
+  const hint = aplicando ? `Aplicando ${aplicando.name}…` : emUso ? `Em uso: ${emUso.name}` : modos.map((m) => m.name).join(', ');
+  return (
+    <PressableScale
+      fill
+      accessibilityLabel={`Mais ${modos.length} modos`}
+      accessibilityHint={hint}
+      disabled={desligado}
+      onPress={() => {
+        tapLight();
+        onPress();
+      }}
+      style={[styles.tile, { backgroundColor: t.colors.fill, borderColor: emUso && !applying ? t.colors.green : 'transparent', opacity: desligado ? 0.45 : 1 }]}
+    >
+      <View style={styles.top}>
+        <Ionicons name="ellipsis-horizontal" size={22} color={t.colors.secondary} />
+        {aplicando && <ActivityIndicator size="small" color={t.colors.secondary} />}
+      </View>
+      <View>
+        <Text numberOfLines={1} style={[t.type.headline, { color: t.colors.label }]}>{`Mais ${modos.length}`}</Text>
+        <Text numberOfLines={linhas} style={[t.type.caption, styles.hint, { color: t.colors.secondary }]}>
+          {hint}
+        </Text>
+      </View>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minHeight: 96, borderRadius: RADIUS.large, borderCurve: 'continuous', borderWidth: 2, padding: 14 },
-  top: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
-  name: { flex: 1, marginRight: 8 },
-  hint: { minHeight: 54 },
-  led: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
+  // As alturas daqui são as de alturaDoModo, em painel.ts.
+  tile: { justifyContent: 'space-between', gap: 4, borderRadius: RADIUS.large, borderCurve: 'continuous', borderWidth: 2, paddingHorizontal: 12, paddingVertical: 8 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 21 },
+  icons: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  hint: { lineHeight: 17, marginTop: 1 },
 });

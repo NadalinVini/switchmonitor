@@ -1,472 +1,418 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { useIsFocused } from '@react-navigation/native';
+import { useTourGuide } from '@wrack/react-native-tour-guide';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BAIXAR_NA_TELA } from '../baixar';
 import { AudioPicker } from '../components/AudioPicker';
 import { BaixarPc } from '../components/BaixarPc';
-import { ModeSelectionBar, SELECTION_BAR_SPACE } from '../components/ModeSelectionBar';
-import { ModeTile } from '../components/ModeTile';
-import { RestartPc } from '../components/RestartPc';
-import { useDemo } from '../demo/demo';
-import { ShutdownPc } from '../components/ShutdownPc';
+import { Barra } from '../components/Barra';
+import { Folha } from '../components/Folha';
+import { JanelaDasTelas, type Energia, type Janela } from '../components/JanelaDasTelas';
+import { MaisModos, ModeTile } from '../components/ModeTile';
+import { Monitores } from '../components/Monitores';
 import { WakePc } from '../components/WakePc';
-import { error as hapticError, success, tapLight, useReduceMotion } from '../feedback';
-import { ModeSelectionProvider, useModeSelection } from '../modeSelection';
-import { isDeskPosition, monitorOwner, shortModel, stepLine } from '../modes';
+import { useDemo } from '../demo/demo';
+import { contar } from '../excluirModos';
+import { error as hapticError, success, tapLight } from '../feedback';
+import { navigationRef } from '../navigation';
+import { alturaDoModo, alturaMaxima, encaixe, MEDIDAS, modosDoPainel, monitoresDaMesa, partirModos } from '../painel';
 import { useOpenScanner } from '../scanner';
-import { useStore, type AgentLink, type AgentView } from '../store';
+import { addModes, type ModeToAdd } from '../setupEdits';
+import { useStore, type AgentView } from '../store';
 import { RADIUS, useTheme } from '../theme';
 import { Alvo, useTourDasTelas } from '../tutorial/tutorial';
-import type { ComputerKind, Mode, ModeRunResult, Setup, SetupComputer, SetupMonitor } from '../types';
-import { animateLayout, Cell, EmptyState, Group, Note, Screen, SegmentedControl, StatusPill, type PillState } from '../ui';
+import type { Setup } from '../types';
+import { EmptyState, ExtraBottomContext, PrimaryButton, SegmentedControl, type IconName } from '../ui';
 
-const kindLabel = (kind: ComputerKind) => (kind === 'mac' ? 'macOS' : 'Windows');
-
-const PILL: Record<AgentLink, { state: PillState; text?: string }> = {
-  online: { state: 'online' },
-  offline: { state: 'offline' },
-  outdated: { state: 'outdated' },
-  checking: { state: 'checking' },
-  searching: { state: 'checking', text: 'Procurando…' },
-};
+const DESFAZER_MS = 8000;
+/** O PC leva uns 5 s para sumir da rede depois de aceitar; passado isto, o app para de dizer "Desligando…". */
+const ENERGIA_MS = 90_000;
 
 /**
  * O PC não responde (desligado ou fora da rede), sem ter respondido com erro. A busca na rede ("Procurando…") também conta:
  * ela recomeça de tempos em tempos e, se escondesse o "Ligar o PC", perderia a espera em andamento.
  */
-const isAsleep = (view: AgentView) => (view.link === 'offline' || view.link === 'searching') && view.errorStatus == null;
+const dormindo = (view: AgentView) => (view.link === 'offline' || view.link === 'searching') && view.errorStatus == null;
 
-/** Nome deste PC no cadastro dele (pode ter sido renomeado lá); antes de ler o cadastro, o do pareamento. */
-function agentName(view: AgentView): string {
-  return view.setup?.computers.find((c) => c.id === view.agent.agentId)?.name ?? view.agent.name;
-}
-
-/** Fonte de acessibilidade grande: a grade vira uma coluna. */
-function useLargeText(): boolean {
-  return useWindowDimensions().fontScale >= 1.35;
-}
-
-function ComputerHeader({ name, kind, link, desk, alvo }: { name: string; kind: ComputerKind; link: AgentLink | null; desk?: PillState | null; alvo?: boolean }) {
-  const t = useTheme();
-  return (
-    <View style={styles.header}>
-      <Text style={[t.type.title, { color: t.colors.label, flexShrink: 1 }]}>
-        {name}
-        <Text style={[t.type.footnote, { color: t.colors.secondary }]}>{`  ${kindLabel(kind)}`}</Text>
-      </Text>
-      {link ? (
-        <Alvo id={alvo ? 'estado' : undefined}>
-          <StatusPill {...PILL[link]} />
-        </Alvo>
-      ) : desk ? (
-        <StatusPill state={desk} />
-      ) : null}
-    </View>
-  );
-}
-
-function ModeGrid({ view, setup, modes }: { view: AgentView; setup: Setup; modes: Mode[] }) {
-  const large = useLargeText();
-  return (
-    <View style={styles.grid}>
-      {modes.map((m) => (
-        <View key={m.id} style={[styles.cell, { width: large ? '100%' : '50%' }]}>
-          <ModeTile view={view} setup={setup} mode={m} large={large} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function Message({ text, tone }: { text: string; tone?: 'red' | 'secondary' | 'label' }) {
-  return <Note tone={tone}>{text}</Note>;
-}
-
-function FailureGroup({ result }: { result: ModeRunResult }) {
-  if (result.locked) {
-    return (
-      <Group header="PC bloqueado">
-        <Cell>{!!result.error && <Message text={result.error} tone="label" />}</Cell>
-      </Group>
-    );
-  }
-  const problems = result.steps.filter((s) => s.status === 'fail' || s.status === 'skip');
-  return (
-    <Group header={`Não deu tudo certo em "${result.modeName}"`}>
-      <Cell>
-        {!!result.error && <Message text={result.error} tone="label" />}
-        {problems.map((s, i) => (
-          <Message key={`${s.kind}-${i}`} text={stepLine(s)} tone={s.status === 'fail' ? 'red' : 'secondary'} />
-        ))}
-      </Cell>
-    </Group>
-  );
-}
-
-/** Um computador do cadastro deste PC: modos, ou "Ligar o PC" no lugar dos modos do PC quando ele não responde. */
-function ComputerGroup({
-  view,
-  setup,
-  computer,
-  modes,
-  onlyDesk,
-  primeiro,
-}: {
-  view: AgentView;
-  setup: Setup;
-  computer: SetupComputer;
-  modes: Mode[];
-  onlyDesk: boolean;
-  primeiro: boolean;
-}) {
-  const t = useTheme();
-  const { lastResult, noAnswer } = useStore();
-  const self = computer.id === view.agent.agentId;
-  const isPc = self && computer.kind === 'windows';
-  const asleep = isAsleep(view);
-  const ids = new Set(modes.map((m) => m.id));
-  const failure =
-    lastResult && !lastResult.result.ok && lastResult.agentLocalId === view.agent.id && ids.has(lastResult.result.modeId) ? lastResult.result : null;
-  const silent = noAnswer && noAnswer.agentLocalId === view.agent.id && ids.has(noAnswer.modeId) ? noAnswer : null;
-
-  return (
-    <View style={styles.section}>
-      <ComputerHeader
-        name={computer.name}
-        kind={computer.kind}
-        link={self ? view.link : null}
-        alvo={primeiro && isPc}
-        desk={self || view.link !== 'online' ? null : deskPill(view, setup, computer.id)}
-      />
-      {isPc && asleep ? (
-        <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
-          <Alvo id={primeiro ? 'ligar' : undefined}>
-            <WakePc computer={view.agent} />
-          </Alvo>
-          <Message text="Os modos voltam quando o PC ligar." />
-        </View>
-      ) : (
-        <>
-          {modes.length > 0 ? (
-            <Alvo id={primeiro && isPc ? 'modos' : undefined}>
-              <ModeGrid view={view} setup={setup} modes={modes} />
-            </Alvo>
-          ) : (
-            !onlyDesk && <Message text="Nenhum modo ainda. Crie em Ajustes → Modos." />
-          )}
-          {!self && asleep && <Message text="Os modos deste computador também precisam do PC ligado." />}
-        </>
-      )}
-      {failure && (
-        <View style={{ marginTop: 12 }}>
-          <FailureGroup result={failure} />
-        </View>
-      )}
-      {silent && (
-        <View style={{ marginTop: 12 }}>
-          <Group
-            header={`Sem resposta do PC ao aplicar "${silent.modeName}"`}
-            footer="Se o pedido chegou, o PC termina o modo sozinho. O modo aceso e Ajustes → Histórico mostram o resultado."
-          />
-        </View>
-      )}
-    </View>
-  );
-}
-
-function AgentSection({ view, primeiro }: { view: AgentView; primeiro: boolean }) {
-  const t = useTheme();
-  const { setup, link } = view;
-  const groups = setup
-    ? setup.computers
-        .map((c) => {
-          const all = setup.modes.filter((m) => m.computerId === c.id);
-          // Modos que só posicionam a mesa ficam fora da grade: a Mesa faz o mesmo (eles seguem valendo em teclas, comando e caixa).
-          const modes = all.filter((m) => !isDeskPosition(m, setup));
-          return { computer: c, modes, onlyDesk: all.length > 0 && modes.length === 0 };
-        })
-        .filter((g) => g.modes.length > 0 || g.onlyDesk || (g.computer.id === view.agent.agentId && g.computer.kind === 'windows'))
-    : [];
-
-  return (
-    <View>
-      {link === 'outdated' && !!view.error && (
-        <Group header={agentName(view)}>
-          <Cell>
-            <Message text={view.error} tone="red" />
-          </Cell>
-        </Group>
-      )}
-
-      {/* O PC respondeu, mas com erro (401 depois de "Gerar novo token", 500…): ele não está desligado. */}
-      {link === 'offline' && view.errorStatus != null && (
-        <Group header={view.errorStatus === 401 ? 'Celular não reconhecido' : `${agentName(view)} respondeu com erro`} footer="Puxe a tela para baixo para atualizar.">
-          <Cell>
-            {!!view.error && <Message text={view.error} tone="label" />}
-          </Cell>
-        </Group>
-      )}
-
-      {/* Antes do primeiro cadastro lido (ex.: app aberto com o PC já desligado): o estado da conexão e o "Ligar o PC". */}
-      {!setup && link !== 'outdated' && (
-        <View style={styles.section}>
-          <ComputerHeader name={view.agent.name} kind={view.agent.kind} link={link} />
-          {isAsleep(view) &&
-            (view.agent.kind === 'windows' ? (
-              <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
-                <Alvo id={primeiro ? 'ligar' : undefined}>
-                  <WakePc computer={view.agent} />
-                </Alvo>
-                <Message text="Os modos aparecem quando o PC ligar." />
-              </View>
-            ) : (
-              <Message text="Ele pode estar desligado ou fora da rede. Puxe a tela para baixo para atualizar." />
-            ))}
-        </View>
-      )}
-
-      {setup && groups.map((g) => <ComputerGroup key={g.computer.id} view={view} setup={setup} computer={g.computer} modes={g.modes} onlyDesk={g.onlyDesk} primeiro={primeiro} />)}
-    </View>
-  );
-}
-
-/** Computadores que aparecem na Mesa: os que têm entrada em pelo menos um monitor. */
-function deskComputers(setup: Setup, monitors: SetupMonitor[] = setup.monitors): SetupComputer[] {
-  return setup.computers.filter((c) => monitors.some((m) => m.inputs[c.id] != null));
-}
-
-/**
- * Computador que cada monitor mostra agora (null = sem leitura; undefined = entrada sem dono). Sem leitura DDC (o PC
- * desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou (`desk` do /status).
- */
-function ownerInfo(monitor: SetupMonitor, view: AgentView): { owner: string | null | undefined; remembered: boolean } {
-  const reading = view.status?.monitors.find((m) => m.id === monitor.id)?.currentInput ?? null;
-  if (reading !== null) return { owner: monitorOwner(monitor, reading), remembered: false };
-  const memory = view.status?.desk?.find((d) => d.monitorId.toLowerCase() === monitor.id.toLowerCase());
-  return memory ? { owner: monitorOwner(monitor, memory.input), remembered: true } : { owner: null, remembered: false };
-}
-
-function ownerOf(monitor: SetupMonitor, view: AgentView): string | null | undefined {
-  return ownerInfo(monitor, view).owner;
-}
-
-/** Monitores da mesa (com entrada para algum computador). */
-function deskMonitors(setup: Setup): SetupMonitor[] {
-  const computers = deskComputers(setup);
-  return setup.monitors.filter((m) => computers.some((c) => m.inputs[c.id] != null));
-}
-
-/** Estado de um computador na mesa: todos os monitores com ele, alguns ou nenhum. null = sem mesa. */
-function deskPill(view: AgentView, setup: Setup, computerId: string): PillState | null {
-  const monitors = deskMonitors(setup).filter((m) => m.inputs[computerId] != null);
-  if (monitors.length === 0) return null;
-  const mine = monitors.filter((m) => ownerOf(m, view) === computerId).length;
-  return mine === monitors.length ? 'desk' : mine > 0 ? 'partDesk' : 'offDesk';
-}
-
-function joinModels(monitors: SetupMonitor[]): string {
-  const names = monitors.map((m) => shortModel(m.model));
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
-}
-
-/** Linha de um monitor dentro da Mesa aberta: o modelo e um controle só para ele. */
-function MonitorSwitch({ view, setup, monitor, disabled }: { view: AgentView; setup: Setup; monitor: SetupMonitor; disabled: boolean }) {
-  const t = useTheme();
-  const { switchMonitor } = useStore();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const { owner, remembered } = ownerInfo(monitor, view);
-
-  const choose = async (computerId: string) => {
-    tapLight();
-    setBusy(computerId);
-    setMessage(null);
-    const r = await switchMonitor(view.agent.id, monitor.id, computerId);
-    setBusy(null);
-    if (r.ok) success();
-    else {
-      hapticError();
-      setMessage(r.message);
-    }
-  };
-
-  return (
-    <View>
-      <View style={styles.monitorRow}>
-        <View style={{ flexShrink: 1, minWidth: 80 }}>
-          <Text numberOfLines={1} style={[t.type.body, { color: t.colors.label }]}>
-            {shortModel(monitor.model)}
-          </Text>
-          {remembered && !busy && <Text style={[t.type.caption, { color: t.colors.secondary }]}>(última troca)</Text>}
-        </View>
-        <View style={{ flex: 1 }}>
-          <SegmentedControl
-            compact
-            segments={deskComputers(setup, [monitor]).map((c) => ({ key: c.id, label: c.name }))}
-            selected={busy ?? owner ?? null}
-            busy={busy}
-            disabled={disabled}
-            onSelect={choose}
-          />
-        </View>
-      </View>
-      {!!message && <Message text={message} tone="red" />}
-    </View>
-  );
-}
-
-/**
- * Card "Monitores" (a mesa, no código): marca o computador que os monitores mostram, ou nenhum se estiverem divididos ou sem
- * leitura (a linha embaixo diz o que há em cada um). O modo em uso não conta: quem o mostra é a borda verde dele. Um toque vira
- * todos os monitores (códigos explícitos por monitor).
- */
-function MesaCard({ view, setup, primeiro }: { view: AgentView; setup: Setup; primeiro: boolean }) {
-  const t = useTheme();
-  const reduce = useReduceMotion();
-  const { switchDesk } = useStore();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const computers = deskComputers(setup);
-  if (computers.length === 0) return null;
-
-  const monitors = deskMonitors(setup);
-  const owners = monitors.map((m) => ownerOf(m, view));
-  const asleep = isAsleep(view);
-  const disabled = view.link !== 'online';
-  const noReading = owners.some((o) => o === null);
-  const current = !noReading && owners.length > 0 && owners.every((o) => o !== undefined && o === owners[0]) ? (owners[0] as string) : null;
-  const currentName = current ? setup.computers.find((c) => c.id === current)?.name : undefined;
-  // Divididos: diz onde está cada um (undefined = numa entrada que não é de nenhum computador do cadastro).
-  const split = monitors.map((m, i) => `${shortModel(m.model)} ${owners[i] ? `no ${setup.computers.find((c) => c.id === owners[i])?.name}` : 'em outra entrada'}`).join(', ');
-  const line = currentName ? `${joinModels(monitors)} mostrando o ${currentName}` : noReading ? 'Não sei o que os monitores mostram agora' : split;
-
-  const choose = async (computerId: string) => {
-    tapLight();
-    setBusy(computerId);
-    setMessage(null);
-    const r = await switchDesk(view.agent.id, computerId);
-    setBusy(null);
-    if (r.ok) success();
-    else {
-      hapticError();
-      setMessage(r.message);
-    }
-  };
-
-  const toggle = () => {
-    animateLayout(reduce);
-    setOpen((o) => !o);
-  };
-
-  return (
-    <View style={styles.section}>
-      <View style={styles.header}>
-        <Text style={[t.type.title, { color: t.colors.label }]}>Monitores</Text>
-      </View>
-      <Alvo id={primeiro ? 'mesa' : undefined}>
-        <View style={[styles.card, { backgroundColor: t.colors.cellBg }]}>
-          <SegmentedControl
-            segments={computers.map((c) => ({ key: c.id, label: c.name }))}
-            selected={busy ?? current}
-            busy={busy}
-            disabled={disabled}
-            onSelect={choose}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            accessibilityHint="Mostra cada monitor"
-            onPress={toggle}
-            style={({ pressed }) => [styles.mesaLine, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Text style={[t.type.footnote, { color: t.colors.secondary, flex: 1 }]}>{line}</Text>
-            <Text style={[t.type.footnote, { color: t.colors.tertiary, transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>
-          </Pressable>
-          {open && monitors.map((m) => <MonitorSwitch key={m.id} view={view} setup={setup} monitor={m} disabled={disabled} />)}
-          {!!message && <Message text={message} tone="red" />}
-          {asleep && <Message text="É o PC que troca os monitores. Ligue-o para mudar." />}
-        </View>
-      </Alvo>
-    </View>
-  );
-}
-
-/** Aba "Telas": uso diário. Estado de cada computador, modos em botões grandes, ligar e desligar o PC. */
+/** Aba "Telas": uso diário, numa tela só. O que é detalhe abre numa janela que sobe de baixo. */
 export function TelasScreen() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { views, audioPrompt } = useStore();
+  const { isActive: noTour } = useTourGuide();
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [energia, setEnergia] = useState<{ agentId: string; qual: Energia } | null>(null);
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const view = views.find((v) => v.agent.id === escolhido) ?? views.find((v) => v.agent.kind === 'windows') ?? views[0];
+
+  // Um Modal por vez: aberta por baixo de outro, a janela ficaria invisível no iPhone, e a tela, sem responder.
+  const livre = !audioPrompt && !noTour;
+  const abrir = useCallback((j: Janela) => livre && setJanela(j), [livre]);
+  /** Fecha `qual`, se ainda for ela que está aberta; sem `qual`, a que estiver. */
+  const fechar = useCallback((qual?: Janela) => setJanela((j) => (qual && j !== qual ? j : null)), []);
+
+  // "Desligando…" vale até o PC sumir da rede.
+  const link = view?.link;
+  useEffect(() => {
+    if (!energia) return;
+    if (link !== 'online') {
+      setEnergia(null);
+      return;
+    }
+    const timer = setTimeout(() => setEnergia(null), ENERGIA_MS);
+    return () => clearTimeout(timer);
+  }, [energia, link]);
+  const saindo = energia && energia.agentId === view?.agent.id ? energia.qual : null;
+
   return (
-    <ModeSelectionProvider>
-      <Telas />
-      <ModeSelectionBar />
-    </ModeSelectionProvider>
+    <View style={{ flex: 1, backgroundColor: t.colors.groupedBg }}>
+      <View style={[styles.topo, { paddingTop: insets.top }]}>
+        <Text accessibilityRole="header" style={[t.type.largeTitle, styles.titulo, { color: t.colors.label }]}>
+          Telas
+        </Text>
+        {view && (
+          <Alvo id="estado">
+            <Estado view={view} saindo={saindo} onPress={() => abrir({ tipo: 'pc' })} />
+          </Alvo>
+        )}
+      </View>
+      {views.length > 1 && (
+        <View style={styles.pcs}>
+          <SegmentedControl
+            segments={views.map((v) => ({ key: v.agent.id, label: v.agent.name }))}
+            selected={view.agent.id}
+            onSelect={(id) => {
+              tapLight();
+              setEscolhido(id);
+            }}
+          />
+        </View>
+      )}
+      {view ? (
+        <Painel key={view.agent.id} view={view} saindo={saindo !== null} janela={janela} abrir={abrir} fechar={fechar} onEnergia={(qual) => setEnergia({ agentId: view.agent.id, qual })} />
+      ) : (
+        <SemPc />
+      )}
+    </View>
   );
 }
 
-function Telas() {
+function SemPc() {
   const openScanner = useOpenScanner();
   const { build } = useDemo();
-  const { selection } = useModeSelection();
-  const { views, refreshing, refresh, lastResult, applying } = useStore();
-  const failure = lastResult && !lastResult.result.ok ? lastResult : null;
-  const failureView = failure ? views.find((v) => v.agent.id === failure.agentLocalId) : undefined;
-  // Depois de um PC bloqueado ou de telas que falharam: o caminho para sair sem o botão de energia.
-  const screensStuck = !!failure && (failure.result.locked || failure.result.steps.some((s) => s.kind === 'screens' && s.status === 'fail'));
-  // O tutorial aponta para o primeiro PC Windows da tela.
-  const primeiro = views.find((v) => v.agent.kind === 'windows')?.agent.id;
-  const tour = useTourDasTelas();
-  // "Desligar o PC" no fim, para cada PC Windows que responde (sem resposta, o lugar é do "Ligar o PC").
-  const shutdowns = views.filter((v) => v.agent.kind === 'windows' && v.setup && !isAsleep(v));
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+      <EmptyState
+        icon="tv-outline"
+        title="Vamos começar"
+        message={`O app precisa do programa SwitchMonitor aberto no seu PC com Windows. Baixe em ${BAIXAR_NA_TELA}, abra e escaneie o QR code que aparece.`}
+        action={{ title: 'Parear com o PC', onPress: openScanner }}
+        secondary={{ title: 'Experimentar sem o PC', onPress: build }}
+      >
+        <BaixarPc />
+      </EmptyState>
+    </ScrollView>
+  );
+}
+
+/** Estado do PC, no alto. Com ele respondendo, também é o botão de desligar e reiniciar. */
+function Estado({ view, saindo, onPress }: { view: AgentView; saindo: Energia | null; onPress: () => void }) {
+  const t = useTheme();
+  const { link, agent } = view;
+  const nome = agent.kind === 'mac' ? 'Mac' : 'PC';
+  const online = link === 'online';
+  const texto = saindo
+    ? saindo === 'desligar' ? 'Desligando…' : 'Reiniciando…'
+    : { online: `${nome} conectado`, offline: view.errorStatus != null ? `${nome} com erro` : `${nome} sem resposta`, outdated: `${nome} desatualizado`, checking: 'Conectando…', searching: 'Procurando…' }[link];
+  const cor = online ? t.colors.green : link === 'outdated' || view.errorStatus != null ? t.colors.orange : t.colors.tertiary;
+  const botao = online && !saindo && agent.kind === 'windows';
+  return (
+    <Pressable
+      accessibilityRole={botao ? 'button' : 'text'}
+      accessibilityLabel={texto}
+      accessibilityHint={botao ? 'Abre desligar e reiniciar' : undefined}
+      disabled={!botao}
+      onPress={() => {
+        tapLight();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.estado, { backgroundColor: t.colors.cellBg, opacity: pressed ? 0.6 : 1 }]}
+    >
+      {saindo || link === 'checking' || link === 'searching' ? <ActivityIndicator size="small" color={t.colors.secondary} /> : <View style={[styles.ponto, { backgroundColor: cor }]} />}
+      <Text style={[t.type.footnote, { color: t.colors.label, fontWeight: '500' }]}>{texto}</Text>
+      {botao && <Ionicons name="power" size={18} color={t.colors.redText} />}
+    </Pressable>
+  );
+}
+
+function Painel({ view, saindo, janela, abrir, fechar, onEnergia }: { view: AgentView; saindo: boolean; janela: Janela | null; abrir: (j: Janela) => void; fechar: (qual?: Janela) => void; onEnergia: (qual: Energia) => void }) {
+  const t = useTheme();
+  const { fontScale, width } = useWindowDimensions();
+  const { refreshing, refresh, lastResult, noAnswer, audioPrompt, editSetup, applying } = useStore();
+  const focused = useIsFocused();
+  const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
+  const extra = useContext(ExtraBottomContext);
+  // No iPhone a barra de abas (e a faixa da demonstração) fica por cima da tela.
+  const coberto = (Platform.OS === 'ios' ? tabBar : 0) + extra;
+  const [altura, setAltura] = useState(0);
+  const [puxou, setPuxou] = useState(false);
+  /** A janela ainda está na tela (inclusive saindo): outro Modal espera. */
+  const [janelaNaTela, setJanelaNaTela] = useState(false);
+  const [desfazer, setDesfazer] = useState<{ removidos: ModeToAdd[]; erro: string | null; ocupado: boolean } | null>(null);
+  const [avisoVisto, setAvisoVisto] = useState<unknown>(null);
+  const tour = useTourDasTelas(janelaNaTela);
+  const { setup, agent } = view;
+
+  const [aviso, setAviso] = useState<string | null>(null);
+  const janelaAgora = useRef(janela);
+  janelaAgora.current = janela;
+  useEffect(() => {
+    if (janela) setJanelaNaTela(true);
+  }, [janela]);
+
+  useEffect(() => {
+    if (!refreshing) setPuxou(false);
+  }, [refreshing]);
+
+  // Trocar de aba, ou a escolha de outra saída de som, fecha a janela.
+  useEffect(() => {
+    if (!focused || audioPrompt) fechar();
+  }, [focused, audioPrompt, fechar]);
+
+  // Um modo falhou agora: abre o que aconteceu. Se foi o som, a escolha de outra saída já abre no lugar.
+  const vista = useRef(lastResult?.result.at);
+  useEffect(() => {
+    const at = lastResult?.result.at;
+    if (at === vista.current) return;
+    vista.current = at;
+    if (lastResult && !lastResult.result.ok && lastResult.agentLocalId === agent.id && focused) abrir({ tipo: 'falha', falha: lastResult.result });
+  }, [lastResult, focused, agent.id, abrir]);
+
+  const removidos = desfazer?.removidos;
+  useEffect(() => {
+    if (!removidos) return;
+    const timer = setTimeout(() => setDesfazer(null), DESFAZER_MS);
+    return () => clearTimeout(timer);
+  }, [removidos]);
+  const onDesfazer = async () => {
+    if (!desfazer) return;
+    tapLight();
+    setDesfazer({ ...desfazer, ocupado: true });
+    const r = await editSetup(agent.id, (s) => addModes(s, desfazer.removidos));
+    if (r.ok) success();
+    else hapticError();
+    setDesfazer(r.ok ? null : { removidos: [...desfazer.removidos], ocupado: false, erro: r.message ?? 'Não foi possível desfazer.' });
+  };
+
+  const editar = (modeId: string | null) => {
+    fechar();
+    navigationRef.navigate('AjustesTab', { screen: 'Modo', params: { agentId: agent.id, modeId }, initial: false });
+  };
+
+  const monitores = setup ? monitoresDaMesa(setup) : [];
+  const modos = setup ? modosDoPainel(setup) : [];
+  // Texto muito grande: uma coluna, com todos os modos, e a tela volta a rolar.
+  const grande = fontScale >= 1.35;
+  const medidas = encaixe({ altura: altura - coberto, largura: width, modos: modos.length, monitores: monitores.length, escala: fontScale });
+  const parado = view.link !== 'online' || saindo;
+  const semResposta = noAnswer?.agentLocalId === agent.id && noAnswer !== avisoVisto ? noAnswer : null;
 
   return (
-    <Screen tour={tour} refreshing={refreshing} onRefresh={refresh}>
-      {views.map((view) => view.setup && view.setup.monitors.length > 0 && <MesaCard key={`mesa:${view.agent.id}`} view={view} setup={view.setup} primeiro={view.agent.id === primeiro} />)}
-
-      <AudioPicker />
-
-      {views.length === 0 && (
-        <EmptyState
-          icon="tv-outline"
-          title="Vamos começar"
-          message={`O app precisa do programa SwitchMonitor aberto no seu PC com Windows. Baixe em ${BAIXAR_NA_TELA}, abra e escaneie o QR code que aparece.`}
-          action={{ title: 'Parear com o PC', onPress: openScanner }}
-          secondary={{ title: 'Experimentar sem o PC', onPress: build }}
-        >
-          <BaixarPc />
-        </EmptyState>
-      )}
-
-      {views.map((view) => (
-        <AgentSection key={view.agent.id} view={view} primeiro={view.agent.id === primeiro} />
-      ))}
-
-      {screensStuck && failureView && failureView.agent.kind === 'windows' && (
-        <Group
-          header="Telas não voltam?"
-          footer="Se o vídeo do PC travou (telas pretas mesmo trocando de modo), tente Win+Ctrl+Shift+B no teclado do PC: isso reinicia o driver de vídeo. Se não resolver, reinicie o PC por aqui, sem precisar do botão de energia."
-        >
-          <Cell>
-            <RestartPc computer={failureView.agent} compact />
-          </Cell>
-        </Group>
-      )}
-
-      {shutdowns.map((v) => (
-        <View key={v.agent.id} style={styles.section}>
-          <Alvo id={v.agent.id === primeiro ? 'desligar' : undefined}>
-            <ShutdownPc computer={v.agent} disabled={!!applying || v.link !== 'online'} />
+    <>
+      <ScrollView
+        ref={tour.rolagem}
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="never"
+        scrollIndicatorInsets={{ bottom: coberto }}
+        onLayout={(e) => setAltura(e.nativeEvent.layout.height)}
+        contentContainerStyle={[styles.conteudo, { paddingBottom: MEDIDAS.fundo + coberto }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={puxou && refreshing}
+            onRefresh={() => {
+              setPuxou(true);
+              void refresh();
+            }}
+            tintColor={t.colors.secondary}
+          />
+        }
+      >
+        <View ref={tour.inicio} collapsable={false} />
+        {setup && monitores.length > 0 && altura > 0 && (
+          <Alvo id="mesa">
+            <Monitores view={view} setup={setup} medidas={medidas} desligado={parado || !!applying} onAbrir={(monitorId) => abrir({ tipo: 'monitor', monitorId })} />
           </Alvo>
-        </View>
-      ))}
-      {selection && <View style={{ height: SELECTION_BAR_SPACE }} />}
-    </Screen>
+        )}
+        {altura > 0 && (
+          <Meio view={view} vazio={modos.length === 0} onNovo={() => editar(null)}>
+            {setup && <Modos view={view} setup={setup} cabem={grande ? Infinity : medidas.cabem} linhas={grande ? undefined : medidas.linhas} parado={parado} abrir={abrir} />}
+          </Meio>
+        )}
+        <View ref={tour.fim} collapsable={false} />
+      </ScrollView>
+
+      {desfazer ? (
+        <Barra
+          fundo={coberto + 8}
+          texto={desfazer.removidos.length === 1 ? 'Modo excluído' : `${contar(desfazer.removidos.length)} excluídos`}
+          erro={desfazer.erro}
+          desligada={desfazer.ocupado}
+          acao={{ titulo: 'Desfazer', onPress: () => void onDesfazer() }}
+        />
+      ) : aviso ? (
+        <Barra fundo={coberto + 8} texto={aviso} acao={{ titulo: 'Entendi', onPress: () => setAviso(null) }} />
+      ) : semResposta ? (
+        <Barra
+          fundo={coberto + 8}
+          texto={`Sem resposta do PC ao aplicar "${semResposta.modeName}". Se o pedido chegou, ele termina sozinho.`}
+          acao={{ titulo: 'Entendi', onPress: () => setAvisoVisto(semResposta) }}
+        />
+      ) : null}
+
+      <Folha aberta={janela !== null} onFechar={() => fechar()} onSumiu={() => setJanelaNaTela(false)}>
+        {janela && (
+          <JanelaDasTelas
+            view={view}
+            janela={janela}
+            ir={abrir}
+            fechar={() => fechar(janela)}
+            mostraErro={(texto) => {
+              const aberta = janelaAgora.current === janela;
+              if (!aberta) setAviso(texto);
+              return aberta;
+            }}
+            editar={editar}
+            onExcluidos={(r) => setDesfazer({ removidos: r, erro: null, ocupado: false })}
+            onEnergia={onEnergia}
+          />
+        )}
+      </Folha>
+      {!janelaNaTela && <AudioPicker />}
+    </>
+  );
+}
+
+/** O espaço embaixo dos monitores: os modos ou, no lugar deles, o que falta para eles funcionarem. */
+function Meio({ view, vazio, onNovo, children }: { view: AgentView; vazio: boolean; onNovo: () => void; children: ReactNode }) {
+  const t = useTheme();
+  const openScanner = useOpenScanner();
+  const { refresh, refreshing } = useStore();
+  const { agent, setup, link, error, errorStatus } = view;
+
+  if (link === 'outdated') return <Aviso icone="cloud-download-outline" titulo="Atualize o programa do PC" texto={error ?? ''} />;
+  if (dormindo(view)) {
+    if (agent.kind !== 'windows') return <Aviso icone="help-circle-outline" titulo={`${agent.name} não responde`} texto="Ele pode estar desligado ou fora da rede." acao={{ titulo: 'Tentar de novo', girando: refreshing, onPress: () => void refresh() }} />;
+    return (
+      <View style={[styles.cartao, { backgroundColor: t.colors.cellBg }]}>
+        <Alvo id="ligar">
+          <WakePc computer={agent}>{setup ? 'É o PC que troca os monitores. Os modos voltam quando ele ligar.' : 'Os modos aparecem quando o PC ligar.'}</WakePc>
+        </Alvo>
+      </View>
+    );
+  }
+  // O PC respondeu, mas com erro (401 depois de "Gerar novo token", 500…): ele não está desligado.
+  if (link === 'offline') {
+    return errorStatus === 401 ? (
+      <Aviso icone="qr-code-outline" titulo="Celular não reconhecido" texto={error ?? ''} acao={{ titulo: 'Escanear o QR code', onPress: openScanner }} />
+    ) : (
+      <Aviso icone="alert-circle-outline" titulo={`${agent.name} respondeu com erro`} texto={error ?? ''} acao={{ titulo: 'Tentar de novo', girando: refreshing, onPress: () => void refresh() }} />
+    );
+  }
+  if (!setup) {
+    return (
+      <View style={styles.espera}>
+        <ActivityIndicator color={t.colors.secondary} />
+      </View>
+    );
+  }
+  if (vazio) return <Aviso icone="layers-outline" titulo="Nenhum modo ainda" texto="Um modo deixa tudo pronto num toque: monitores, telas, som, TV e Steam." acao={{ titulo: 'Criar um modo', onPress: onNovo }} />;
+  return <>{children}</>;
+}
+
+function Aviso({ icone, titulo, texto, acao }: { icone: IconName; titulo: string; texto: string; acao?: { titulo: string; girando?: boolean; onPress: () => void } }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.cartao, { backgroundColor: t.colors.cellBg }]}>
+      <Ionicons name={icone} size={48} color={t.colors.tertiary} />
+      <Text style={[t.type.title, styles.meio, { color: t.colors.label, marginTop: 8 }]}>{titulo}</Text>
+      {!!texto && <Text style={[t.type.footnote, styles.meio, { color: t.colors.secondary, marginTop: 4 }]}>{texto}</Text>}
+      {acao && <PrimaryButton title={acao.titulo} loading={acao.girando} onPress={acao.onPress} style={{ marginTop: 16 }} />}
+    </View>
+  );
+}
+
+function Modos({ view, setup, cabem, linhas, parado, abrir }: { view: AgentView; setup: Setup; cabem: number; /** undefined: texto grande, uma coluna. */ linhas: number | undefined; parado: boolean; abrir: (j: Janela) => void }) {
+  const t = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const { visiveis, resto } = partirModos(modosDoPainel(setup), cabem);
+  const botoes = visiveis.map((m) => (
+    <ModeTile
+      key={m.id}
+      view={view}
+      setup={setup}
+      mode={m}
+      linhas={linhas}
+      desligado={parado}
+      onDetalhes={() => abrir({ tipo: 'modo', modeId: m.id, daLista: false })}
+      onFalha={(falha) => abrir({ tipo: 'falha', falha })}
+    />
+  ));
+  if (resto.length > 0) botoes.push(<MaisModos key="mais" view={view} modos={resto} linhas={linhas} desligado={parado} onPress={() => abrir({ tipo: 'modos' })} />);
+  const porFileira = linhas ? 2 : 1;
+  const fileiras = Array.from({ length: Math.ceil(botoes.length / porFileira) }, (_, i) => botoes.slice(i * porFileira, (i + 1) * porFileira));
+  return (
+    <View style={styles.modos}>
+      <View style={styles.cabecaModos}>
+        <Text accessibilityRole="header" style={[t.type.title, { color: t.colors.label }]}>
+          Modos
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ver todos os modos" accessibilityHint="Para aplicar, editar ou excluir" onPress={() => abrir({ tipo: 'modos' })} hitSlop={8} style={({ pressed }) => [styles.verTodos, { opacity: pressed ? 0.5 : 1 }]}>
+          <Text style={[t.type.footnote, { color: t.colors.tint }]}>Ver todos</Text>
+        </Pressable>
+      </View>
+      <View style={styles.grade}>
+        {fileiras.map((f, i) => {
+          const estilo = linhas ? [styles.fileira, { minHeight: alturaDoModo(Math.min(linhas, 2), fontScale), maxHeight: alturaMaxima(fontScale) }] : styles.solta;
+          const conteudo = (
+            <>
+              {f}
+              {f.length < porFileira && <View style={{ flex: 1 }} />}
+            </>
+          );
+          // O tutorial aponta só a primeira fileira: com todas acesas, não sobra lugar para o cartão dele.
+          return i === 0 ? (
+            <Alvo key={i} id="modos" style={estilo}>
+              {conteudo}
+            </Alvo>
+          ) : (
+            <View key={i} style={estilo}>
+              {conteudo}
+            </View>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 28 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12, paddingHorizontal: 4, flexWrap: 'wrap' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
-  cell: { padding: 6 },
-  card: { borderRadius: RADIUS.large, borderCurve: 'continuous', padding: 16 },
-  mesaLine: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: 8 },
-  monitorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingLeft: 20, paddingRight: 16, minHeight: 52 },
+  titulo: { fontSize: 30, lineHeight: 52 },
+  estado: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: RADIUS.pill },
+  ponto: { width: 8, height: 8, borderRadius: 4 },
+  pcs: { paddingHorizontal: 16, paddingTop: 8 },
+  // As medidas daqui são as de MEDIDAS, em painel.ts.
+  conteudo: { flexGrow: 1, paddingHorizontal: MEDIDAS.margem, paddingTop: MEDIDAS.topo },
+  cartao: { flexGrow: 1, marginTop: MEDIDAS.entre, borderRadius: RADIUS.large, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  meio: { textAlign: 'center', maxWidth: 300 },
+  espera: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  modos: { flexGrow: 1, marginTop: MEDIDAS.entre },
+  cabecaModos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: MEDIDAS.tituloModos, paddingBottom: 6, paddingHorizontal: 4 },
+  verTodos: { minHeight: 32, justifyContent: 'center', paddingLeft: 20 },
+  grade: { flexGrow: 1, gap: MEDIDAS.vao },
+  fileira: { flex: 1, flexDirection: 'row', gap: MEDIDAS.vao },
+  solta: { flexDirection: 'row' },
 });

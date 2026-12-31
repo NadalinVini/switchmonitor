@@ -114,14 +114,14 @@ const FOLGA = 16;
 
 /**
  * Começa o tour na aba Telas: na primeira vez que o PC pareado responde, ou quando a pessoa pede em Ajustes.
- * Devolve as refs que a tela entrega ao `Screen`. A dica do "Ligar o PC" aparece sozinha uma vez. O tour fica num Modal: nenhum toque chega ao app por baixo.
+ * Devolve as refs da rolagem da tela. Espera a janela que estiver aberta: o iPhone só mostra um Modal por vez. A dica do "Ligar o PC" aparece sozinha uma vez. O tour fica num Modal: nenhum toque chega ao app por baixo.
  */
-export function useTourDasTelas(): TelaRolavel {
+export function useTourDasTelas(janelaAberta: boolean): TelaRolavel {
   const rolagem = useRef<TelaRolavel['rolagem']['current']>(null);
   const inicio = useRef<TelaRolavel['inicio']['current']>(null);
   const fim = useRef<TelaRolavel['fim']['current']>(null);
   const tela = useMemo<TelaRolavel>(() => ({ rolagem, inicio, fim }), []);
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const { views, audioPrompt, applying } = useStore();
   const { pronto, visto, apresentando, tourPedido, marcar } = useTutorial();
   const { startTour, getTarget, isActive } = useTourGuide();
@@ -129,7 +129,7 @@ export function useTourDasTelas(): TelaRolavel {
   const t = useTheme();
   const focused = useIsFocused();
 
-  const livre = pronto && focused && !apresentando && !isActive && !audioPrompt && !applying;
+  const livre = pronto && focused && !apresentando && !isActive && !audioPrompt && !applying && !janelaAberta;
   const pcNaTela = views.some((v) => v.agent.kind === 'windows' && v.link === 'online' && !!v.setup && v.setup.monitors.length > 0);
   const pcDormindo = views.some((v) => v.agent.kind === 'windows' && v.link === 'offline' && v.errorStatus == null);
   const oQue = !livre ? null : tourPedido || (!visto.tour && pcNaTela) ? 'tour' : !visto.ligar && pcDormindo ? 'ligar' : null;
@@ -151,7 +151,7 @@ export function useTourDasTelas(): TelaRolavel {
           spotlightPadding: p.fixo ? 10 : 8,
           spotlightBorderRadius: RADIUS.large + 4,
           accessibilityLabel: `Tutorial, passo ${i + 1} de ${passos.length}. ${p.titulo}. ${p.texto}`,
-          before: p.fixo ? undefined : () => rolarAte(getTarget(p.id)?.ref.current, tela, { top, bottom }),
+          before: p.fixo ? undefined : () => rolarAte(getTarget(p.id)?.ref.current, tela, { bottom }),
         }),
       );
       const config: TourGuideConfig = {
@@ -167,7 +167,7 @@ export function useTourDasTelas(): TelaRolavel {
       startTour(steps, config);
     }, ESPERA_MS);
     return () => clearTimeout(timer);
-  }, [oQue, getTarget, startTour, marcar, reduce, tela, top, bottom, t.colors.tint]);
+  }, [oQue, getTarget, startTour, marcar, reduce, tela, bottom, t.colors.tint]);
 
   return tela;
 }

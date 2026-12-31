@@ -4,7 +4,8 @@ import type { Imagem } from './perguntas';
 /** Tiradas do app na demonstração por scripts/imagens-ajuda.mjs. */
 export const IMAGENS: Record<Imagem, ImageSourcePropType> = {
   mesa: require('../../assets/ajuda/mesa.jpg'),
-  segurar: require('../../assets/ajuda/segurar.jpg'),
+  excluir: require('../../assets/ajuda/excluir.jpg'),
+  ordem: require('../../assets/ajuda/ordem.jpg'),
   editor: require('../../assets/ajuda/editor.jpg'),
   som: require('../../assets/ajuda/som.jpg'),
   monitores: require('../../assets/ajuda/monitores.jpg'),

@@ -21,8 +21,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from './feedback';
-import { RADIUS, useTheme, type ThemeColors } from './theme';
-import type { TelaRolavel } from './tutorial/rolagem';
+import { RADIUS, useTheme } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -41,14 +40,11 @@ export function Screen({
   refreshing,
   onRefresh,
   contentStyle,
-  tour,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
-  /** Para o tutorial rolar até o que está explicando. */
-  tour?: TelaRolavel;
 }) {
   const t = useTheme();
   // No iOS a barra de abas (desenhada pelo JS) é translúcida e fica por cima do conteúdo. O ajuste automático já
@@ -65,7 +61,6 @@ export function Screen({
   }, [refreshing]);
   return (
     <ScrollView
-      ref={tour?.rolagem}
       style={{ flex: 1, backgroundColor: t.colors.groupedBg }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
@@ -86,9 +81,7 @@ export function Screen({
         ) : undefined
       }
     >
-      {tour && <View ref={tour.inicio} collapsable={false} />}
       {children}
-      {tour && <View ref={tour.fim} collapsable={false} />}
     </ScrollView>
   );
 }
@@ -334,8 +327,9 @@ export function PressableScale({
   children,
   style,
   disabled,
+  fill,
   ...props
-}: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+}: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle>; /** Ocupa toda a altura que o pai der. */ fill?: boolean }) {
   const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
   const to = (value: number) => Animated.spring(v, { toValue: value, useNativeDriver: true, bounciness: 0, speed: value ? 40 : 20 }).start();
@@ -346,6 +340,7 @@ export function PressableScale({
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
+      style={fill && styles.fill}
       {...props}
       onPressIn={(e) => {
         to(1);
@@ -356,7 +351,7 @@ export function PressableScale({
         props.onPressOut?.(e);
       }}
     >
-      <Animated.View style={[style, animated]}>{children}</Animated.View>
+      <Animated.View style={[fill && styles.fill, style, animated]}>{children}</Animated.View>
     </Pressable>
   );
 }
@@ -410,30 +405,6 @@ export function SecondaryButton(props: ButtonProps) {
 export function DestructiveButton(props: ButtonProps) {
   const t = useTheme();
   return <BaseButton {...props} bg={t.colors.fill} fg={t.colors.redText} />;
-}
-
-export type PillState = 'online' | 'offline' | 'outdated' | 'checking' | 'desk' | 'partDesk' | 'offDesk';
-
-const PILL: Record<PillState, { text: string; color: (c: ThemeColors) => string }> = {
-  online: { text: 'Conectado', color: (c) => c.green },
-  offline: { text: 'Sem resposta', color: (c) => c.secondary },
-  outdated: { text: 'Desatualizado', color: (c) => c.orange },
-  checking: { text: 'Conectando…', color: (c) => c.tertiary },
-  desk: { text: 'Nos monitores', color: (c) => c.green },
-  partDesk: { text: 'Em parte dos monitores', color: (c) => c.orange },
-  offDesk: { text: 'Fora dos monitores', color: (c) => c.secondary },
-};
-
-/** Ponto colorido + estado do computador. */
-export function StatusPill({ state, text }: { state: PillState; text?: string }) {
-  const t = useTheme();
-  const p = PILL[state];
-  return (
-    <View style={[styles.pill, { backgroundColor: t.colors.fill }]} accessibilityLabel={text ?? p.text}>
-      <View style={[styles.dot, { backgroundColor: p.color(t.colors) }]} />
-      <Text style={[t.type.caption, { color: t.colors.label }]}>{text ?? p.text}</Text>
-    </View>
-  );
 }
 
 /** Ponto de cor (linhas de estado e histórico). */
@@ -577,6 +548,7 @@ const styles = StyleSheet.create({
   segTrack: { flexDirection: 'row', borderRadius: RADIUS.medium, borderCurve: 'continuous', padding: 2 },
   segThumb: { position: 'absolute', top: 2, bottom: 2, left: 2, borderRadius: RADIUS.medium - 2, borderCurve: 'continuous', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  fill: { flex: 1 },
   screenContent: { paddingHorizontal: 16, paddingTop: 8 },
   group: { marginBottom: 24 },
   disclosureValue: { marginLeft: 8, maxWidth: '55%', flexShrink: 1 },
@@ -595,7 +567,6 @@ const styles = StyleSheet.create({
   rowValue: { marginLeft: 8, maxWidth: '50%' },
   button: { minHeight: 50, borderRadius: RADIUS.medium, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden', marginVertical: 8 },
   trackFill: { height: 6, borderRadius: 3 },

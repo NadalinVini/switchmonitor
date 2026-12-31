@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/imagens/troca.gif" width="820" alt="No iPhone, um toque passa de PC para Mac e os dois monitores trocam de entrada juntos">
+  <img src="docs/imagens/troca.gif" width="820" alt="No iPhone, um toque no modo Trabalhar passa os dois monitores do PC para o Mac">
 </p>
 
 Você tem dois computadores ligados aos mesmos monitores, cada um numa entrada. Para mudar de um para o outro, precisa caçar o botão atrás de cada monitor. O SwitchMonitor faz isso por você: o app pede, e um agente no PC manda cada monitor trocar de entrada pelo **DDC/CI**, um canal de controle que já existe no cabo de vídeo.
@@ -33,7 +33,7 @@ Você tem dois computadores ligados aos mesmos monitores, cada um numa entrada. 
 ## O que ele faz
 
 - **Troca todos os monitores de uma vez**, ou um por um.
-- **Aplica modos:** um toque ajusta as entradas, as telas ligadas no Windows, a saída de som e o Big Picture do Steam ou do Hydra.
+- **Aplica modos:** um toque ajusta as entradas, as telas ligadas no Windows, a saída de som e o Big Picture do Steam ou do Hydra. Tudo cabe numa tela só, e você escolhe quais modos vêm primeiro.
 - **Liga a TV junto** (LG com webOS, uma ou mais): o modo acende a TV pela rede e a põe na entrada do PC; outro modo a desliga. [Como conectar](docs/compatibilidade.md#tv-lg-webos).
 - **Liga e desliga o PC** pelo iPhone. Para ligar, usa Wake-on-LAN.
 - **Pareia por QR code.** Você não digita IP nem senha.

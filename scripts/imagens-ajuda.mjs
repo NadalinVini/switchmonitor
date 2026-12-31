@@ -20,14 +20,15 @@ const ALTURA = 844;
 // Cada imagem: o que tocar até chegar nela, o que destacar e a altura da foto (o corte começa em `de`, ou no topo).
 const IMAGENS = {
   montar: { passos: ["tocar('Experimentar sem o PC')", "tocar('3')", "tocar('Tenho uma')"], altura: 700 },
-  mesa: { demo: true, passos: [], altura: 240 },
-  segurar: { demo: true, passos: ["segurar('Foco')", "tocar('Dividir a mesa')"], destaque: "botao('Excluir 2 modos')", altura: 844 },
+  mesa: { demo: true, passos: ["tocar('Monitor 1')"], altura: 844, de: 60 },
+  excluir: { demo: true, passos: ["tocar('Ver todos os modos')", "tocar('Selecionar')", "tocar('Foco')", "tocar('Dividir a mesa')"], destaque: "botao('Excluir 2 modos')", altura: 844, de: 240 },
+  ordem: { demo: true, passos: ["ajustes()", "tocar('Modos')", "tocar('Ordem dos modos')"], altura: 484 },
   editor: { demo: true, passos: ["ajustes()", "tocar('Modos')", "tocar('Jogar na TV')"], altura: 640 },
   som: { demo: true, passos: ["ajustes()", "tocar('Modos')", "tocar('Jogar na TV')", "tocar('Som')", "tocar('Headset')"], altura: 640, de: 222 },
   monitores: { demo: true, passos: ["ajustes()", "tocar('Monitores')", "tocar('Monitor 1')"], altura: 560 },
   tv: { demo: true, passos: ["ajustes()", "tocar('TV')"], altura: 440 },
   energia: { demo: true, passos: ["ajustes()", "tocar('Ao desligar o PC')"], altura: 330 },
-  ligar: { demo: true, passos: ["tocar('Desligar o PC')", "espera(5000)"], destaque: "botao('Ligar o PC')", altura: 480 },
+  ligar: { demo: true, passos: ["tocar('PC conectado')", "tocar('Desligar o PC')", "espera(5000)"], destaque: "botao('Ligar o PC')", altura: 720 },
 };
 
 const AJUDANTES = `
@@ -38,7 +39,6 @@ const AJUDANTES = `
   window.botao = (t) => visiveis().find((x) => x.innerText.trim() === t || nome(x) === t || nome(x).startsWith(t + ',') || nome(x) === 'Aplicar o modo ' + t);
   window.tocar = async (t) => { const e = botao(t); if (!e) throw new Error('não achei: ' + t); e.click(); await espera(900); };
   window.ajustes = async () => { [...document.querySelectorAll('[role=tab],a')].find((x) => x.innerText.trim().endsWith('Ajustes')).click(); await espera(900); };
-  window.segurar = async (t) => { const e = botao(t); const ev = (n) => e.dispatchEvent(new MouseEvent(n, { bubbles: true, cancelable: true, button: 0, buttons: 1 })); ev('mousedown'); await espera(900); ev('mouseup'); await espera(500); };
   window.destacar = (e) => { e.style.outline = '4px solid #FF9500'; e.style.outlineOffset = '3px'; e.style.borderRadius = '16px'; };
 `;
 

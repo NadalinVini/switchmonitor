@@ -1,22 +1,20 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { confirmDestructive } from '../confirm';
 import { error as hapticError, success, warning } from '../feedback';
 import { useStore } from '../store';
 import type { Computer } from '../types';
-import { Cell, DestructiveButton, Note, Row } from '../ui';
+import { Cell, Note, Row } from '../ui';
 
 /**
- * "Reiniciar o PC" com confirmação. Para quando o vídeo do PC trava: o driver de vídeo para,
+ * Linha "Reiniciar o PC", com confirmação, para dentro de um `Group`. Para quando o vídeo do PC trava: o driver de vídeo para,
  * as telas apagam e o agente continua no ar, então dá para reiniciar sem o botão de energia.
  */
-export function RestartPc({ computer, compact, row }: { computer: Computer; compact?: boolean; /** Linha de lista, para dentro de um `Group`. */ row?: boolean }) {
+export function RestartPc({ computer }: { computer: Computer }) {
   const { restartComputer } = useStore();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  if (result?.ok && row) return <Cell><Note tone="green" style={{ marginTop: 0 }}>{result.message}</Note></Cell>;
-  if (result?.ok) return <Note tone="green" style={{ marginTop: 10 }}>{result.message}</Note>;
+  if (result?.ok) return <Cell><Note tone="green" style={{ marginTop: 0 }}>{result.message}</Note></Cell>;
 
   const run = async () => {
     warning();
@@ -34,23 +32,14 @@ export function RestartPc({ computer, compact, row }: { computer: Computer; comp
     setBusy(false);
   };
 
-  if (row) {
-    return (
-      <Row
-        icon="refresh"
-        title={busy ? 'Reiniciando…' : 'Reiniciar o PC'}
-        subtitle={result?.message ?? 'Quando as telas não voltam'}
-        disabled={busy}
-        accessory="none"
-        onPress={() => void run()}
-      />
-    );
-  }
-
   return (
-    <View style={{ marginTop: compact ? 0 : 12 }}>
-      <DestructiveButton title={`Reiniciar ${computer.name}`} icon="refresh" loading={busy} onPress={() => void run()} />
-      {result && <Note tone="red" style={{ marginTop: 10 }}>{result.message}</Note>}
-    </View>
+    <Row
+      icon="refresh"
+      title={busy ? 'Reiniciando…' : 'Reiniciar o PC'}
+      subtitle={result?.message ?? 'Quando as telas não voltam'}
+      disabled={busy}
+      accessory="none"
+      onPress={() => void run()}
+    />
   );
 }

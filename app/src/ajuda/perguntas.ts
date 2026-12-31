@@ -1,7 +1,7 @@
 import { BAIXAR_ARQUIVO, BAIXAR_NA_TELA } from '../baixar';
 
 /** Imagens em assets/ajuda, tiradas do app na demonstração por scripts/imagens-ajuda.mjs. */
-export type Imagem = 'mesa' | 'segurar' | 'editor' | 'som' | 'monitores' | 'tv' | 'energia' | 'montar' | 'ligar';
+export type Imagem = 'mesa' | 'excluir' | 'ordem' | 'editor' | 'som' | 'monitores' | 'tv' | 'energia' | 'montar' | 'ligar';
 
 export type Bloco =
   | { tipo: 'texto'; texto: string }
@@ -117,30 +117,35 @@ export const PERGUNTAS: Pergunta[] = [
     secao: 'telas',
     pergunta: 'Como passo os monitores de um computador para outro?',
     resposta: [
-      texto('No alto da aba Telas, em Monitores, toque no nome do computador. Todos os monitores vão para ele. Para mudar um monitor só, toque na linha embaixo dos botões.'),
-      imagem('mesa', 'Cartão Monitores, com um botão para cada computador'),
+      texto('Na aba Telas, toque no desenho do monitor e escolha o computador. Para mudar todos de uma vez, use o botão que começa com Passar, na mesma janela.'),
+      imagem('mesa', 'Janela de um monitor, com um botão para cada computador e outro que passa todos'),
     ],
     palavras: 'mesa trocar tela entrada monitor',
   },
   {
     id: 'mesa-estado',
     secao: 'telas',
-    pergunta: 'O que quer dizer "última troca"?',
+    pergunta: 'Por que o desenho do monitor mostra "não sei" ou "em outra entrada"?',
     resposta: [
       passos(
-        '"(última troca)": o monitor não deixou o PC ler a entrada agora. O app mostra a última que o PC mandou.',
-        '"Não sei o que os monitores mostram agora": o PC ainda não conseguiu ler nem mandar uma entrada. Toque num computador para mandar de novo.',
+        '"Não sei": o PC ainda não conseguiu ler nem mandar uma entrada. Toque no monitor e escolha um computador.',
         '"Em outra entrada": o monitor está numa entrada que não é de nenhum computador de Ajustes → Monitores.',
       ),
+      texto('Alguns monitores não deixam o PC ler a entrada depois da troca. Aí o desenho mostra a última que o PC mandou, e a janela do monitor avisa.'),
     ],
+    palavras: 'ultima troca leitura',
   },
   {
     id: 'excluir-modo',
     secao: 'telas',
     pergunta: 'Como edito ou excluo um modo?',
     resposta: [
-      passos('Na aba Telas, segure o modo até ele ficar marcado.', 'Toque em outros modos para marcar mais de um.', 'Toque em Excluir. Com um só marcado, também aparece Editar.'),
-      imagem('segurar', 'Dois modos marcados e a barra com o botão Excluir'),
+      passos(
+        'Na aba Telas, toque em Ver todos e no "i" ao lado do modo. Segurar o modo faz o mesmo.',
+        'Toque em Editar ou em Excluir.',
+        'Para excluir vários, toque em Ver todos, em Selecionar e marque cada um.',
+      ),
+      imagem('excluir', 'Lista de modos com dois marcados e o botão Excluir'),
       texto('Excluiu sem querer? Toque em Desfazer, que fica na tela por alguns segundos.'),
     ],
     palavras: 'apagar remover deletar segurar varios',
@@ -151,13 +156,13 @@ export const PERGUNTAS: Pergunta[] = [
     pergunta: 'O que significam Conectado, Sem resposta e Desatualizado?',
     resposta: [
       passos(
-        'Conectado: o PC respondeu e recebe seus pedidos.',
+        'Conectado: o PC respondeu e recebe seus pedidos. Toque nele para desligar ou reiniciar.',
         'Sem resposta: ele está desligado, suspenso ou fora da rede.',
         'Procurando…: o endereço mudou, e o app está procurando o PC na rede.',
         'Desatualizado: o programa do PC é antigo para este app. Baixe o novo (veja "Onde baixo o programa do PC?").',
       ),
     ],
-    palavras: 'offline procurando status',
+    palavras: 'offline procurando status desligar reiniciar',
   },
   {
     id: 'historico',
@@ -192,11 +197,23 @@ export const PERGUNTAS: Pergunta[] = [
     cobre: ['Modos prontos'],
   },
   {
+    id: 'ordem',
+    secao: 'modos',
+    pergunta: 'Como escolho quais modos vêm primeiro?',
+    resposta: [
+      texto('Em Ajustes → Modos → Ordem dos modos, arraste cada modo pela alça à direita. O primeiro da lista é o primeiro da aba Telas.'),
+      imagem('ordem', 'Lista numerada dos modos, com uma alça para arrastar em cada um'),
+      texto('Quando não cabem todos na aba Telas, os últimos ficam no botão Mais. Tocar nele abre a lista completa.'),
+    ],
+    palavras: 'ordenar prioridade reordenar mover posicao mais',
+    cobre: ['Ordem dos modos'],
+  },
+  {
     id: 'aparece-em',
     secao: 'modos',
-    pergunta: 'O que é "Mostrar o modo junto de"?',
-    resposta: [texto('É em que parte da aba Telas o modo fica: junto do PC ou do outro computador. Num modo do PC, os monitores marcados em Telas do Windows já passam para o PC, sem você escolher.')],
-    cobre: ['Mostrar o modo junto de'],
+    pergunta: 'O que é "Computador do modo"?',
+    resposta: [texto('É o computador que o modo prepara. Num modo do PC, os monitores marcados em Telas do Windows já passam para o PC, sem você escolher. O menu do ícone no PC também separa os modos por computador.')],
+    cobre: ['Computador do modo'],
   },
   {
     id: 'modo-monitores',
@@ -268,14 +285,14 @@ export const PERGUNTAS: Pergunta[] = [
     secao: 'modos',
     pergunta: 'O modo não fez tudo. E agora?',
     resposta: [
-      texto('Um passo que falha não impede os outros. O motivo aparece embaixo dos modos e em Ajustes → Histórico. Os mais comuns:'),
+      texto('Um passo que falha não impede os outros. O modo fica com a borda vermelha: toque nele para ver o motivo, que também fica em Ajustes → Histórico. Os mais comuns:'),
       passos(
         '"não está ligado a este PC": o cabo do monitor está solto ou o monitor está sem energia.',
         '"sem entrada definida": escolha a entrada em Ajustes → Monitores.',
         '"PC bloqueado": o Windows está na tela de entrada. Entre nele e tente de novo.',
         'Som indisponível: a tela dona daquele som está desligada no Windows.',
       ),
-      texto('Telas pretas mesmo trocando de modo? No PC, aperte Win+Ctrl+Shift+B. Se não resolver, reinicie pelo app, em Ajustes → Computadores.'),
+      texto('Telas pretas mesmo trocando de modo? No PC, aperte Win+Ctrl+Shift+B. Se não resolver, reinicie pelo app: na aba Telas, toque em PC conectado.'),
     ],
     palavras: 'erro falha tela preta travou',
   },

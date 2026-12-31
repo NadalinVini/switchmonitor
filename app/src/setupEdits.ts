@@ -40,6 +40,16 @@ export function removeModes(s: Setup, ids: string[]): Setup {
   return { ...s, modes: s.modes.filter((m) => !ids.includes(m.id)) };
 }
 
+/**
+ * Põe os modos de `ids` nesta ordem, nos lugares que eles já ocupavam. Um modo fora de `ids` (os que só trocam os monitores, ou um criado
+ * em outro celular no meio tempo) fica onde está.
+ */
+export function orderModes(s: Setup, ids: string[]): Setup {
+  const wanted = [...new Set(ids)].flatMap((id) => s.modes.find((m) => m.id === id) ?? []);
+  const moving = new Set(wanted.map((m) => m.id));
+  return { ...s, modes: s.modes.map((m) => (moving.has(m.id) ? wanted.shift()! : m)) };
+}
+
 /** Um modo a pôr no cadastro. `index`: o lugar que ele tinha (desfazer uma exclusão); sem ele, vai para o fim. */
 export interface ModeToAdd {
   mode: Mode;

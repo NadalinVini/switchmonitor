@@ -7,6 +7,7 @@ import { isDemo } from '../demo/montar';
 import { error as hapticError, success, tapLight } from '../feedback';
 import { audioShort, emptyMode, isDeskPosition, modeChangesNothing, modeProblem, modeWarnings, shortModel, tvActionOf, tvActions, tvSummary, withTvAction } from '../modes';
 import type { AjustesProps } from '../navigation';
+import { modosDoPainel } from '../painel';
 import { audioIcon, ChoiceTiles, kindIcon, KeyPicker, PickerBody, PickerLabel, RankBadge, screenIcon, UseNow } from '../pickers';
 import { nextFreeHotkey, removeMode, upsertMode } from '../setupEdits';
 import { useStore, type AgentView } from '../store';
@@ -355,7 +356,7 @@ function ModeEditor({
             style={[t.type.title, styles.nameInput, { color: t.colors.label }]}
           />
         </Cell>
-        <Disclosure title="Mostrar o modo junto de" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
+        <Disclosure title="Computador do modo" value={computerName(mode.computerId)} open={open === 'computer'} onToggle={() => toggle('computer')}>
           <PickerBody>
             <ChoiceTiles
               tiles={setup.computers.map((c) => ({ key: c.id, label: c.name, icon: kindIcon(c.kind) }))}
@@ -678,7 +679,7 @@ export function ModeEditorScreen({ route, navigation }: AjustesProps<'Modo'>) {
   );
 }
 
-function AgentModes({ view, showName, onOpen, onNew, onReady }: { view: AgentView; showName: boolean; onOpen: (modeId: string) => void; onNew: () => void; /** Ausente na demonstração, que já vem com eles. */ onReady?: () => void }) {
+function AgentModes({ view, showName, onOpen, onNew, onOrder, onReady }: { view: AgentView; showName: boolean; onOpen: (modeId: string) => void; onNew: () => void; onOrder: () => void; /** Ausente na demonstração, que já vem com eles. */ onReady?: () => void }) {
   const t = useTheme();
   const setup = view.setup;
   const header = showName ? view.agent.name : undefined;
@@ -696,15 +697,20 @@ function AgentModes({ view, showName, onOpen, onNew, onReady }: { view: AgentVie
   }
 
   const active = view.status?.activeModes ?? [];
-  const own = setup.modes.filter((m) => !isDeskPosition(m, setup));
+  const own = modosDoPainel(setup);
   const positions = setup.modes.filter((m) => isDeskPosition(m, setup));
   // Ativo: ícone verde e a palavra "Ativo".
   const state = (m: Mode, color: string) =>
     active.includes(m.id) ? { iconColor: t.colors.green, value: 'Ativo', valueTone: 'green' as const } : { iconColor: color };
   return (
     <>
-      {own.length > 0 && (
+      {own.length > 1 && (
         <Group header={header}>
+          <Row icon="swap-vertical" title="Ordem dos modos" subtitle="O que vem primeiro na aba Telas" onPress={onOrder} />
+        </Group>
+      )}
+      {own.length > 0 && (
+        <Group header={own.length > 1 ? undefined : header}>
           {own.map((m) => (
             <Row key={m.id} icon={modeIcon(m)} title={m.name} detail={<ModeFacts mode={m} setup={setup} />} onPress={() => onOpen(m.id)} {...state(m, t.colors.tint)} />
           ))}
@@ -715,7 +721,7 @@ function AgentModes({ view, showName, onOpen, onNew, onReady }: { view: AgentVie
         {onReady && setup.monitors.length > 0 && <Row icon="sparkles-outline" title="Modos prontos" subtitle="Montados com o que o seu PC tem" onPress={onReady} />}
       </Group>
       {positions.length > 0 && (
-        <Group header="Troca dos monitores" footer="São os botões de Monitores, na aba Telas. Ficam aqui para você dar uma tecla a eles ou usá-los nos Atalhos.">
+        <Group header="Troca dos monitores" footer="Fazem o mesmo que tocar num monitor na aba Telas. Ficam aqui para você dar uma tecla a eles ou usá-los nos Atalhos.">
           {positions.map((m) => {
             const to = setup.computers.find((c) => c.id === Object.values(m.desk)[0]);
             return (
@@ -748,6 +754,7 @@ export function ModesScreen({ navigation }: AjustesProps<'Modos'>) {
           showName={views.length > 1}
           onOpen={(modeId) => navigation.navigate('Modo', { agentId: v.agent.id, modeId })}
           onNew={() => navigation.navigate('Modo', { agentId: v.agent.id, modeId: null })}
+          onOrder={() => navigation.navigate('Ordem', { agentId: v.agent.id })}
           onReady={isDemo(v.agent) ? undefined : () => navigation.navigate('Trazer', { agentId: v.agent.id, source: 'pronto' })}
         />
       ))}

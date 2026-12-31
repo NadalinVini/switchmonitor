@@ -23,7 +23,7 @@ CHROME = os.environ.get("CHROME") or next(
     ) if Path(c).exists()), "chrome")
 
 # nome do arquivo -> (tela, tema, JavaScript antes da foto)
-MAC = "document.querySelector('[data-gt=\"mesa-troca\"] [data-to=\"Mac\"]').click();"
+MAC = "document.querySelectorAll('[data-gt-view=\"telas\"] .tile')[2].click();"
 TELAS = {
     "telas": ("telas", "light", ""),
     "telas-mac": ("telas", "light", MAC),
@@ -60,7 +60,7 @@ def celular(tela: str, tema: str, js: str) -> str:
 
 
 def monitor(nome: str, dono: str) -> str:
-    cor = {"PC": "#0a63c9", "Mac": "#1f7a35"}[dono]
+    cor = {"PC": "#0a63c9", "Mac": "#5b6270"}[dono]
     entrada = {"PC": "DisplayPort 1", "Mac": "HDMI 1"}[dono]
     return f"""<div class="m"><div class="t" style="background:{cor}"><b>{dono}</b><span>{entrada}</span></div><i></i><u></u><small>{nome}</small></div>"""
 

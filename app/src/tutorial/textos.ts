@@ -2,7 +2,7 @@ import { BAIXAR_NA_TELA } from '../baixar';
 import type { IconName } from '../ui';
 
 /** Onde o tour pode apontar: cada id é um <Alvo> na aba Telas (ou na barra de abas). */
-export type AlvoId = 'mesa' | 'estado' | 'modos' | 'desligar' | 'ajustes' | 'ligar';
+export type AlvoId = 'mesa' | 'estado' | 'modos' | 'ajustes' | 'ligar';
 
 export interface Passo {
   id: AlvoId;
@@ -15,29 +15,24 @@ export interface Passo {
 /** Tour da aba Telas, na ordem em que a pessoa vai usar. Passo sem o alvo na tela é pulado. */
 export const PASSOS: Passo[] = [
   {
+    id: 'modos',
+    titulo: 'Prepare tudo com um modo',
+    texto: 'Monitores, telas, som, TV e Steam mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde. Em Ver todos, dá para editar e excluir.',
+  },
+  {
     id: 'mesa',
-    titulo: 'Troque os monitores aqui',
-    texto: 'Um toque no nome do computador passa todos os monitores para ele. Para trocar um só, toque na linha embaixo dos botões.',
+    titulo: 'Veja e troque os monitores',
+    texto: 'O desenho mostra qual computador está em cada monitor. Toque num deles para trocar só ele, ou para passar todos de uma vez.',
   },
   {
     id: 'estado',
-    titulo: 'Veja se o PC está pronto',
-    texto: '“Conectado” quer dizer que ele recebe seus pedidos. É o PC que troca as telas, então ele precisa estar ligado até para passar tudo para o Mac.',
-  },
-  {
-    id: 'modos',
-    titulo: 'Prepare tudo com um modo',
-    texto: 'Monitores, telas, som, TV e Steam mudam juntos. Um toque já aplica, sem confirmar. O modo em uso fica com a borda verde. Segure um modo para editar ou excluir.',
-  },
-  {
-    id: 'desligar',
     titulo: 'Desligue o PC daqui',
-    texto: 'O app pede confirmação antes. Salve o que estiver aberto: os programas fecham sem salvar.',
+    texto: '“PC conectado” quer dizer que ele recebe seus pedidos. Toque para desligar ou reiniciar. É o PC que troca as telas, então ele precisa estar ligado até para passar tudo para o Mac.',
   },
   {
     id: 'ajustes',
     titulo: 'O resto fica em Ajustes',
-    texto: 'Crie e mude modos, confira as entradas dos monitores e veja o histórico. Para rever este tutorial, toque em Como usar o app.',
+    texto: 'Crie modos, escolha quais vêm primeiro, confira as entradas dos monitores e veja o histórico. Para rever este tutorial, toque em Como usar o app.',
     fixo: true,
   },
 ];
@@ -46,7 +41,7 @@ export const PASSOS: Passo[] = [
 export const DICA_LIGAR: Passo = {
   id: 'ligar',
   titulo: 'O PC está desligado?',
-  texto: 'Toque aqui para ligá-lo e deixe o app aberto até a barra terminar. Isso usa a ponte no Mac ou um atalho do iPhone, configurados em Ajustes.',
+  texto: 'Toque aqui para ligá-lo e deixe o app aberto até o anel fechar. Isso usa a ponte no Mac ou um atalho do iPhone, configurados em Ajustes.',
 };
 
 export const EXEMPLO_MODO: { nome: string; fatos: { icone: IconName; texto: string }[] } = {

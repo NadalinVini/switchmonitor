@@ -9,6 +9,11 @@ export function tapLight(): void {
   if (native) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
+/** Tique da seleção (um item passa por outro ao arrastar). */
+export function tick(): void {
+  if (native) Haptics.selectionAsync().catch(() => {});
+}
+
 export function success(): void {
   if (native) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }

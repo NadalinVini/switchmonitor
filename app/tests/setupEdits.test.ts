@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyMode } from '../src/modes';
-import { addModes, removeModes, takeModes } from '../src/setupEdits';
+import { addModes, orderModes, removeModes, takeModes } from '../src/setupEdits';
 import type { Mode, Setup } from '../src/types';
 
 const modo = (id: string, name = id, over: Partial<Mode> = {}): Mode => ({ ...emptyMode('pc'), id, name, steam: 'open', ...over });
@@ -38,4 +38,15 @@ test('tecla já usada por outro modo ou pelo desligar fica de fora', () => {
   const s: Setup = { ...cadastro(modo('a', 'a', { hotkey: 'F13' })), power: { deskToMacOnShutdown: true, shutdownHotkey: 'F14' } };
   const r = addModes(s, [{ mode: modo('b', 'b', { hotkey: 'f13' }) }, { mode: modo('c', 'c', { hotkey: 'F14' }) }, { mode: modo('d', 'd', { hotkey: 'F15' }) }]);
   assert.deepEqual(r.modes.map((m) => m.hotkey), ['F13', null, null, 'F15']);
+});
+
+test('a ordem escolhida vale, e os modos que não aparecem na lista ficam onde estavam', () => {
+  const s = cadastro(modo('a'), modo('mesa'), modo('b'), modo('c'));
+  assert.deepEqual(nomes(orderModes(s, ['c', 'a', 'b'])), ['c', 'mesa', 'a', 'b']);
+});
+
+test('ordenar não perde um modo criado ou excluído em outro lugar no meio tempo', () => {
+  const s = cadastro(modo('a'), modo('b'), modo('novo'));
+  assert.deepEqual(nomes(orderModes(s, ['b', 'sumiu', 'a'])), ['b', 'a', 'novo']);
+  assert.deepEqual(nomes(orderModes(s, ['b', 'b', 'a'])), ['b', 'a', 'novo']);
 });

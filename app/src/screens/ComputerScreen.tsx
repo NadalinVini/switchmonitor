@@ -113,7 +113,7 @@ export function ComputerScreen({ route, navigation }: AjustesProps<'Computador'>
 
       {isAgent && kind === 'windows' && (
         <Group>
-          <RestartPc computer={view.agent} row />
+          <RestartPc computer={view.agent} />
         </Group>
       )}
       {/* O PC da demonstração não tem pareamento para esquecer: ela sai pela faixa ou em Ajustes → Demonstração. */}

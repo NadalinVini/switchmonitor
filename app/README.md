@@ -17,13 +17,13 @@ Para parear outro computador ou de novo (ex.: depois de "Gerar novo token"): **A
 ## Demonstração, ajuda e suporte (v0.17.0)
 
 - **Demonstração:** "Experimentar sem o PC", na apresentação e na tela inicial, ou Ajustes → Demonstração. A pessoa escolhe computadores, monitores e TVs. Detalhes em [docs/arquitetura.md](../docs/arquitetura.md).
-- **Excluir modos:** segurar um modo na aba Telas entra em seleção; dá para marcar vários e desfazer por 8 s.
+- **Excluir modos:** na aba Telas, em Ver todos → Selecionar (vários) ou no "i" de um modo; dá para desfazer por 8 s.
 - **Perguntas frequentes:** `src/ajuda/perguntas.ts`. As imagens saem do app com `node scripts/imagens-ajuda.mjs`.
 - **Suporte e relatórios de erro:** copie `env.exemplo` para `.env.local`, que fica fora do git, e preencha o e-mail que recebe os pedidos e o DSN do servidor de erros (o [instalador dele no Mac](../agent/mac-erros/README.md) já o grava). No Mac que serve o app, o arquivo também precisa existir. Quem tem o app consegue ver os dois. Vazios, o pedido abre a folha de compartilhar e nenhum erro sai do celular.
 
 ## Tutorial (v0.12.0)
 
-Quem abre o app pela primeira vez vê uma **apresentação** de três páginas (o que o app faz, o que é um modo, como parear) e, quando o PC pareado responde, um **tour** que destaca as partes reais da aba Telas: monitores, estado do PC, modos, desligar e Ajustes. Na primeira vez que o PC não responde, uma dica aponta o "Ligar o PC". Cada parte aparece uma vez; **Ajustes → Como usar o app** mostra tudo de novo. Quem já tinha um PC pareado não é interrompido.
+Quem abre o app pela primeira vez vê uma **apresentação** de três páginas (o que o app faz, o que é um modo, como parear) e, quando o PC pareado responde, um **tour** que destaca as partes reais da aba Telas: modos, monitores, estado do PC e Ajustes. Na primeira vez que o PC não responde, uma dica aponta o "Ligar o PC". Cada parte aparece uma vez; **Ajustes → Como usar o app** mostra tudo de novo. Quem já tinha um PC pareado não é interrompido.
 
 - Para mudar textos ou a ordem: `src/tutorial/textos.ts`. Para o tour apontar outro elemento, ponha `<Alvo id="...">` em volta dele e um passo em `PASSOS`; passo sem o alvo na tela é pulado.
 - O destaque é da biblioteca `@wrack/react-native-tour-guide` (só JS, com `react-native-svg`). Ele fica num Modal: durante o tour, nenhum toque chega ao app. A rolagem é nossa (`rolagem.ts`): não passe `scrollRef` nem `scrollToTarget` à biblioteca, porque ela chama `measureLayout` com um número, que o React Native novo recusa sem responder.
@@ -35,8 +35,19 @@ Navegação no padrão do iPhone (React Navigation: abas embaixo e telas empilha
 
 | Aba | O que tem |
 |---|---|
-| Telas | começa pelo cartão **Monitores** (a "mesa", no código; v0.9.0): um controle segmentado com um botão por computador ("PC" | "Mac") vira todos os monitores da mesa para ele, com códigos explícitos por monitor; a linha embaixo diz o que cada monitor mostra e, ao tocar, abre um controle por monitor. O botão marcado é sempre o do computador que os monitores mostram; divididos ou sem leitura, nenhum. O modo em uso aparece pela borda verde dele. Desde a v0.9.1 (agente 0.8.0), quando o PC não lê um monitor pelo DDC (ele desliga no Windows a tela que foi para o Mac), vale a última entrada que o PC mandou, com "(última troca)" na linha do monitor; durante a troca, o botão tocado já aparece marcado, e cada computador sem agente próprio (o Mac) mostra "Nos monitores", "Em parte dos monitores" ou "Fora dos monitores". Modos que só posicionam a mesa saem da grade (seguem valendo em teclas, comando, Atalhos e caixa; em Ajustes → Modos aparecem em "Troca dos monitores"). Depois, estado de cada computador, os modos em botões grandes (um toque aplica), "Ligar o PC" com barra de progresso quando o PC não responde, os modos do Mac e "Desligar o PC" no fim; puxe para baixo para atualizar |
+| Telas | uma tela só, sem rolar (v0.19.0): no alto, o estado do PC, que também abre desligar e reiniciar; os **monitores** desenhados, cada um com o logotipo do computador que mostra (tocar abre a janela de troca); e os **modos** em botões, com uma miniatura de como a mesa fica. Um toque aplica. O que é detalhe abre numa janela que sobe de baixo. Puxe para baixo para atualizar |
 | Ajustes | lista agrupada: **Monitores**, **Modos** (com a tecla de atalho), **TV** (v0.15.0), **Ao desligar o PC**, **Ponte no Mac**, **Atalhos do iPhone** (endereço, MAC, URLs e o token oculto), **Computadores** (pareamento por QR code), **Histórico** e **Avançado**; cada linha abre uma tela com "voltar" |
+
+**Aba Telas numa tela só (v0.19.0):**
+
+- **Quanto cabe:** `src/painel.ts` calcula, pela altura do aparelho, a largura dos monitores, as linhas de descrição e quantos modos aparecem (até 8 num iPhone comum, 6 num pequeno). O que não cabe vai para o botão "Mais N", no último lugar, que abre a lista completa e diz qual está em uso. As medidas dos componentes têm de ser as de `MEDIDAS` e `alturaDoModo`.
+- **Texto muito grande** (escala de 1,35 em diante): os modos viram uma coluna com tudo escrito, e a tela volta a rolar.
+- **Ordem:** Ajustes → Modos → Ordem dos modos, arrastando pela alça (`src/components/ListaOrdenavel.tsx`). É a ordem dos modos no cadastro do PC, então vale também no menu do ícone no PC e no comando `switchmonitor modos`.
+- **Janela:** `src/components/Folha.tsx`, uma só para a aba toda, com o conteúdo em `JanelaDasTelas.tsx`. O iPhone não abre um Modal enquanto outro está aberto ou fechando: um Modal novo na aba espera o `onSumiu` dela.
+- **Falha num modo:** abre na janela com cada passo e "Tentar de novo"; o botão do modo fica com a borda vermelha. Se o que falhou foi o som, abre a escolha de outra saída.
+- **Fora da tela:** os modos que só trocam os monitores (tocar num monitor faz o mesmo) e, no botão, a tecla do modo.
+- **Mais de um PC pareado:** um seletor em cima mostra um por vez.
+- "Mostrar o modo junto de" virou "Computador do modo": a aba não separa mais os modos por computador.
 
 **Redesenho da v0.11.0** (componentes em `src/pickers.tsx`): escolhas em **blocos com ícone** (`ChoiceTiles`: logotipo do Windows ou da Apple, monitor, TV) no lugar de listas de texto; o **som do modo** é uma lista só, em que tocar numera as saídas na ordem de preferência (1, 2, 3…) e tocar de novo tira, sem setas; a **tecla de atalho** é uma grade de teclas (`KeyPicker`); **Monitores** tem um cartão por monitor e uma linha por computador com a entrada dele; em **Computadores**, cada computador aparece uma vez e abre a própria tela (nome, entradas, reiniciar, esquecer ou remover), e adicionar um pede o nome antes. Só as abas têm título grande.
 
@@ -94,6 +105,7 @@ Abre em `http://localhost:8081`. Use o modo de dispositivo do navegador em taman
 | `src/macBridge.ts` | Ponte no Mac: endereço e token, `GET /health`, `POST /wol` e o último MAC do PC visto |
 | `src/storage.ts` | Pareamentos no AsyncStorage, sem os tokens |
 | `tests/` | `npm test`: Node, com agentes falsos e módulos nativos em memória |
+| `src/painel.ts` | Regras da aba Telas, sem tela: quanto cabe, dono de cada monitor, miniatura e ordem |
 | `src/inputs.ts` | Nomes dos códigos MCCS (0x0F = DP 1, 0x11 = HDMI 1...) |
 | `src/screens/*` | Telas |
 | `src/tutorial/*` | Tutorial: textos, apresentação, tour e o que já foi visto |

@@ -17,6 +17,7 @@ import { ModeEditorScreen, ModesScreen } from './screens/ModesScreen';
 import { MonitorsScreen } from './screens/MonitorsScreen';
 import { PonteMacScreen } from './screens/PonteMacScreen';
 import { DemoScreen } from './screens/DemoScreen';
+import { OrdemScreen } from './screens/OrdemScreen';
 import { EnergiaScreen } from './screens/PowerSection';
 import { PrivacidadeScreen } from './screens/PrivacidadeScreen';
 import { TelasScreen } from './screens/TelasScreen';
@@ -34,6 +35,8 @@ export type AjustesStack = {
   Modos: undefined;
   /** modeId null = modo novo, ainda rascunho no celular. */
   Modo: { agentId: string; modeId: string | null };
+  /** O que vem primeiro na aba Telas. */
+  Ordem: { agentId: string };
   Energia: undefined;
   Tv: undefined;
   PonteMac: undefined;
@@ -85,12 +88,13 @@ function TelasStackScreen() {
   const options = useStackOptions();
   return (
     <TelasNav.Navigator screenOptions={options}>
-      <TelasNav.Screen name="Telas" component={TelasScreen} options={{ title: 'Telas' }} />
+      <TelasNav.Screen name="Telas" component={TelasScreen} options={{ title: 'Telas', headerShown: false }} />
     </TelasNav.Navigator>
   );
 }
 
 function AjustesStackScreen() {
+  const t = useTheme();
   const options = useStackOptions();
   return (
     // Título grande só na raiz da aba; nas telas empilhadas ele deixava uma faixa vazia no topo.
@@ -100,6 +104,7 @@ function AjustesStackScreen() {
       <AjustesNav.Screen name="Modos" component={ModesScreen} options={{ title: 'Modos' }} />
       {/* Um editor por modo: reaproveitar a tela aberta mostraria um modo e gravaria em outro. */}
       <AjustesNav.Screen name="Modo" component={ModeEditorScreen} getId={({ params }) => `${params.agentId}:${params.modeId}`} options={{ title: 'Modo' }} />
+      <AjustesNav.Screen name="Ordem" component={OrdemScreen} options={{ title: 'Ordem dos modos', headerTransparent: false, headerBlurEffect: undefined, headerStyle: { backgroundColor: Platform.OS === 'ios' ? t.colors.groupedBg : t.colors.cellBg } }} />
       <AjustesNav.Screen name="Energia" component={EnergiaScreen} options={{ title: 'Ao desligar o PC' }} />
       <AjustesNav.Screen name="Tv" component={TvScreen} options={{ title: 'TV' }} />
       <AjustesNav.Screen name="PonteMac" component={PonteMacScreen} options={{ title: 'Ponte no Mac' }} />
